@@ -1,0 +1,36 @@
+node_modules/
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Rust / Anchor. target/deploy/ holds the program keypair: back it up outside
+# the repo (docs/SECURITY.md, key custody).
+target/
+.anchor/
+test-ledger/
+
+# secrets: never commit. Use .env.example as the template.
+.env
+.env.*
+!.env.example
+.keys/
+*-keypair.json
+*.pem
+*.key
+
+# spike output (RPC URLs can carry provider keys)
+spike/out/
+
+# Playwright
+test-results/
+playwright-report/
+
+.DS_Store
+.vercel/
+
+# local tool state: personal Claude Code overrides and design-tool working files
+.claude/settings.local.json
+.impeccable/
