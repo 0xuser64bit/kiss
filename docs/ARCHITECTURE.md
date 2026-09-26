@@ -1,6 +1,6 @@
 # Architecture
 
-How Tripwire's parts fit together, where each one runs, and how it fails. The specs live in
+How Kiss's parts fit together, where each one runs, and how it fails. The specs live in
 [PROTOCOL.md](PROTOCOL.md) and [PRICING.md](PRICING.md); the decisions behind them in [adr/](adr/).
 
 ## 1. System
@@ -20,7 +20,7 @@ flowchart LR
     K["Keeper<br/>prove · settle"]
   end
   subgraph Devnet["Solana devnet"]
-    P["tripwire program"]
+    P["Kiss program"]
     V[("Vault<br/>USDC")]
     R["Pyth receiver"]
   end
@@ -44,7 +44,7 @@ flowchart LR
 
 | Component | Responsibility | State | Secrets | Code |
 |---|---|---|---|---|
-| Program | Escrow, quote verification, proof verification, settlement | All money state: Config, Maker, Cover, vault | None (PDAs) | `programs/tripwire` (M1) |
+| Program | Escrow, quote verification, proof verification, settlement | All money state: Config, Maker, Cover, vault | None (PDAs) | `programs/kiss` (M1) |
 | SDK | IDL, PDAs, the quote codec, instruction builders, account fetchers | None | None | `packages/sdk` (M2) |
 | Pricing | Touch probability, premium, delta, EWMA σ | None | None | `packages/pricing` (M2) |
 | Jupiter reader | Position PDAs, decoding, liquidation price | None | None | `packages/jupiter` (M3) |
@@ -66,7 +66,7 @@ sequenceDiagram
   participant W as Web app
   participant M as Makers A, B
   participant WL as Wallet
-  participant P as tripwire
+  participant P as Kiss
   B->>W: position (or manual), trigger, window, payout
   W->>W: probability table (packages/pricing)
   par each maker, 1.5 s timeout
@@ -90,7 +90,7 @@ sequenceDiagram
   participant H as Hermes stream
   participant K as Keeper
   participant R as Pyth receiver
-  participant P as tripwire
+  participant P as Kiss
   H-->>K: signed update: price, conf, publish_time
   K->>K: for armed covers of this feed: in window? crossed? conf ok?
   K->>R: post update (encoded VAA → verify → post_update)
@@ -150,10 +150,10 @@ flowchart TB
 Each directory is created in the milestone that needs it (ADR 0001).
 
 ```
-tripwire/
+kiss/
 ├── programs/
 │   ├── pyth-spike/         M0 only; deleted after M1 (T-14)
-│   └── tripwire/           M1: src/{lib, constants, state, errors, quote, ed25519}.rs,
+│   └── kiss/           M1: src/{lib, constants, state, errors, quote, ed25519}.rs,
 │                           src/instructions/*.rs (one file per instruction), tests/ (LiteSVM)
 ├── packages/
 │   ├── pricing/            M2: pure math, golden vectors, fast-check properties

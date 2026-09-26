@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Operating manual for coding agents on Tripwire. Claude Code loads it through `CLAUDE.md`. Tripwire
+Operating manual for coding agents on Kiss. Claude Code loads it through `CLAUDE.md`. Kiss
 moves money: every rule here exists because breaking it can lose a trader's or a maker's USDC.
 
 ## Read first, every session
@@ -127,7 +127,7 @@ Scripts run with `node --env-file-if-exists=.env <file>.ts`. Node 24 runs TypeSc
   `errors.rs`, the codec in `quote.rs`, Ed25519 parsing in `ed25519.rs` as pure functions with unit
   tests.
 - **Checks.** Run them in the order PROTOCOL.md lists. Use `require!` / `require_keys_eq!` with the
-  specific `TripwireError`. Put constraints in `#[derive(Accounts)]`, not in handler code.
+  specific `KissError`. Put constraints in `#[derive(Accounts)]`, not in handler code.
 - **Tests.** LiteSVM, in Rust. Assert the exact error. Test boundaries at the exact second and the
   exact unit.
 - **Release profile.** `overflow-checks = true`.
@@ -180,7 +180,7 @@ Details and sources are in docs/RESEARCH.md.
 - **The Ed25519 precompile verifies whatever its offsets point at, even in other instructions.** The
   `0xFFFF` rule is the defence, and the offset-redirection test proves it.
 - **Programs can't read past state.** Anything resolved from raw on-chain state can be manipulated in
-  one transaction or a Jito bundle. Tripwire resolves only from signed oracle updates.
+  one transaction or a Jito bundle. Kiss resolves only from signed oracle updates.
 - **Anchor 1.x.** The TypeScript package is `@anchor-lang/core`, not `@coral-xyz/anchor`. Most
   examples online target 0.29–0.31.
 - **Rent is 5,080 lamports/byte** (live RPC). The docs still say 6,960.
@@ -230,5 +230,5 @@ Details and sources are in docs/RESEARCH.md.
 - **Secret scan.** Run `gitleaks git . --redact` before every push. A public test vector that looks
   like a key gets an inline `gitleaks:allow` with a comment saying what it is.
 - **No secrets, keys or private notes in the repository, ever.** `.env` and `.keys/` are gitignored,
-  and `.env.example` is the template. Back up `target/deploy/tripwire-keypair.json` outside the repo
+  and `.env.example` is the template. Back up `target/deploy/kiss-keypair.json` outside the repo
   before the first deploy.

@@ -1,6 +1,6 @@
 # Protocol
 
-The normative spec for the `tripwire` program, the quote wire format, the maker RFQ API and the
+The normative spec for the `kiss` program, the quote wire format, the maker RFQ API and the
 keeper. Code matches this document. If it can't, change this document first, in the same commit as
 the code, add a row to [STATUS.md](STATUS.md) → Corrections, and write an ADR if the change is a
 design decision.
@@ -16,7 +16,7 @@ Use these names in code, UI copy and docs.
 
 | Term | Meaning | Code |
 |---|---|---|
-| Cover | One fully collateralized one-touch contract between a buyer and a maker. Marketing may say "a tripwire". | `Cover` |
+| Cover | One fully collateralized one-touch contract between a buyer and a maker. Marketing may say "a kiss". | `Cover` |
 | Buyer | The wallet that pays the premium and is paid if the cover trips. | `buyer` |
 | Maker | A liquidity provider identified by its authority key. The same key signs quotes, deposits and withdraws. | `Maker`, `maker` = authority pubkey |
 | Free balance | Maker USDC in the vault that backs no cover. | `Maker.free` |
@@ -38,7 +38,7 @@ Use these names in code, UI copy and docs.
 
 | Name | Value | Why |
 |---|---|---|
-| `QUOTE_DOMAIN` | `b"TRIPWIRE_QUOTE_1"` (16 bytes) | Domain separation and version. A format change bumps it. |
+| `QUOTE_DOMAIN` | `b"KISS_QUOTE_00001"` (16 bytes) | Domain separation and version. A format change bumps the trailing counter. |
 | `QUOTE_LEN` | 229 | §6.1 |
 | `MIN_WINDOW_SECS` | 60 | `window_end − window_start ≥ 60` |
 | `MAX_WINDOW_SECS` | 2,592,000 (30 days) | `window_end − now ≤` this |
@@ -145,7 +145,7 @@ floats.
 | `config` | `init`, seeds `[b"config"]`, payer `admin` |
 | `usdc_mint` | `InterfaceAccount<Mint>` |
 | `vault` | `init`, seeds `[b"vault"]`, `token::mint = usdc_mint`, `token::authority = config`, `token::token_program = token_program` |
-| `program` | `Program<Tripwire>`; `program.programdata_address()? == Some(program_data.key())` |
+| `program` | `Program<Kiss>`; `program.programdata_address()? == Some(program_data.key())` |
 | `program_data` | `Account<ProgramData>`; `upgrade_authority_address == Some(admin.key())` → `NotUpgradeAuthority` |
 | `token_program` | `Interface<TokenInterface>` |
 | `system_program` | `Program<System>` |
@@ -435,8 +435,8 @@ Borsh, little-endian, no padding, 229 bytes.
 
 | Offset | Field | Type | Notes |
 |---|---|---|---|
-| 0 | `domain` | [u8; 16] | `TRIPWIRE_QUOTE_1` in ASCII |
-| 16 | `program_id` | Pubkey | The tripwire program |
+| 0 | `domain` | [u8; 16] | `KISS_QUOTE_00001` in ASCII |
+| 16 | `program_id` | Pubkey | The Kiss program |
 | 48 | `usdc_mint` | Pubkey | Binds the quote to one deployment and cluster |
 | 80 | `maker` | Pubkey | Maker authority = the signing key |
 | 112 | `buyer` | Pubkey | Only this wallet can fill |
@@ -513,22 +513,22 @@ Reproducible with the Appendix A script; every implementation must match it byte
 
 ```
 message (229 bytes, hex):
-54524950574952455f51554f54455f31111111111111111111111111111111111111111111111111111111111111
-11113b442cb3912157f13a933d0134282d032b5ffecd01a2dbf1b7790608df002ea78a88e3dd7409f195fd52db2d
-3cba5d72ca6709bf1d94121bf3748801b40f6f5c8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df6
-0f5b8fc9b394ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d000004f543040000
-00f8ffffff802ec86a0000000000e1f50500000000fef70700000000000addc66a000000002a00000000000000
+4b4953535f51554f54455f30303030311111111111111111111111111111111111111111111111111111111111111111
+3b442cb3912157f13a933d0134282d032b5ffecd01a2dbf1b7790608df002ea78a88e3dd7409f195fd52db2d3cba5d72
+ca6709bf1d94121bf3748801b40f6f5c8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394
+ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d000004f54304000000f8ffffff802ec8
+6a0000000000e1f50500000000fef70700000000000addc66a000000002a00000000000000
 
-message sha256: be0214236f0467d8ba3dccb93ffd68b7cf30839b6615e9eacbb9260dbffc02b4
+message sha256: 3cd85f454b9a37ee4c90563ed8021fa3d4924fbbd4f34df37495daa190a5f3ac
 
 signature (64 bytes, hex; Ed25519 is deterministic, so this is exact):
-17fa053e7d1841d2481c9212facc04e9633e0de45b04b62cbbe76725abe19c96
-d06731f2e5c4da4c2806c6b8ec41feadf47f49cd5d12cd75788fb7e302cc6e0b
+80ae2ff3fc6d4e309af711f25ad1970031355db8b1d394268bb2348cfad6ad37
+9b2b11e0f3cb62093e760e08269135dd02ca5d1c19c8d5715cfe9a779c484106
 
 Ed25519 instruction data: 341 bytes
   header (16 bytes, hex): 01003000ffff1000ffff7000e500ffff
   then public key (32) · signature (64) · message (229)
-  sha256: 21bb11252cec6c3b5e0e55cfc3d1507c8e0af19d3a80bfeeb7ae0e521ab2b52f
+  sha256: c8aced5a3eb0110459d4276d74796fb420c0baef6701558ecc1e2df7ce65ba15
 ```
 
 The message hex is one 458-character string; it's wrapped above for reading.
@@ -537,7 +537,7 @@ Field by field:
 
 | Field | Hex |
 |---|---|
-| `domain` | `54524950574952455f51554f54455f31` |
+| `domain` | `4b4953535f51554f54455f3030303031` |
 | `program_id` | `11` × 32 |
 | `usdc_mint` | `3b442cb3912157f13a933d0134282d032b5ffecd01a2dbf1b7790608df002ea7` |
 | `maker` | `8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c` |
@@ -659,7 +659,7 @@ The normative behaviour of `apps/keeper`.
 
 ## 10. Errors
 
-`TripwireError`, in this order. Anchor numbers custom errors from 6000.
+`KissError`, in this order. Anchor numbers custom errors from 6000.
 
 | Code | Name | Meaning |
 |---|---|---|
@@ -720,7 +720,7 @@ const u64 = (v) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); r
 const i32 = (v) => { const b = Buffer.alloc(4); b.writeInt32LE(v); return b; };
 const u16 = (v) => { const b = Buffer.alloc(2); b.writeUInt16LE(v); return b; };
 const fields = [
-  ['domain', Buffer.from('TRIPWIRE_QUOTE_1', 'ascii')],
+  ['domain', Buffer.from('KISS_QUOTE_00001', 'ascii')],
   ['program_id', Buffer.alloc(32, 0x11)],
   ['usdc_mint', b58dec('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU')],
   ['maker', maker], ['buyer', buyer],

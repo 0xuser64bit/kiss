@@ -1,6 +1,6 @@
-# Tripwire: build brief
+# Kiss: build brief
 
-You are the founding engineer on Tripwire. This file is the source of truth for what we're building,
+You are the founding engineer on Kiss. This file is the source of truth for what we're building,
 why, and the constraints: scope, milestones, gates and hackathon rules. The normative specs are
 [PROTOCOL.md](PROTOCOL.md) (the program, the quote wire format, the maker API) and
 [PRICING.md](PRICING.md) (the math and its golden vectors). Where a spec and this brief disagree, the
@@ -16,13 +16,13 @@ building a real product, not a throwaway demo, but the deadline is fixed.
 
 ## 1. The product in one paragraph
 
-Tripwire is liquidation cover for perpetual-futures traders on Solana. A trader with a leveraged
+Kiss is liquidation cover for perpetual-futures traders on Solana. A trader with a leveraged
 position sets a **trigger price** at, or just before, their liquidation price and picks a **window**
 (one hour to seven days). Competing **makers** quote, over signed RFQ, a price for a contract that pays
 a fixed USDC **payout** if the Pyth price touches the trigger during the window. One transaction buys
 it, and at that moment the whole payout is escrowed on-chain. If the price touches, **anyone** can
 post the signed Pyth price that proves it, and the program pays the buyer in the same instruction. If
-it doesn't, the escrow goes back to the maker after a grace period. Tagline: **"Set a tripwire at your
+it doesn't, the escrow goes back to the maker after a grace period. Tagline: **"Set a kiss at your
 liquidation price."**
 
 ### Why it works
@@ -58,7 +58,7 @@ Sources for every claim: [RESEARCH.md](RESEARCH.md) §7.
   two bots we run with different volatility models, so the RFQ has real competition.
 - **Judges**, chosen by the Solana Foundation. The Foundation's "Build Fully Onchain Perps" call asks
   for fully on-chain execution, "RFQ systems rather than pool-based pricing", Solana-first revenue, and
-  open, verifiable core contracts. Tripwire is all four.
+  open, verifiable core contracts. Kiss is all four.
 
 ### What it is not
 
@@ -112,7 +112,7 @@ specified in [PROTOCOL.md](PROTOCOL.md) §5.
 
 ### MVP (must ship)
 
-1. **Program** `tripwire`: `initialize`, `update_config`, `maker_deposit`, `maker_withdraw`,
+1. **Program** `kiss`: `initialize`, `update_config`, `maker_deposit`, `maker_withdraw`,
    `fill_quote`, `prove_touch`, `settle_expired`, with every test in PROTOCOL.md and the invariant
    property test.
 2. **Two maker bots** (fixed and EWMA volatility) serving signed quotes over HTTP.
@@ -175,7 +175,7 @@ stop point: fill its table, then stop for the owner.
 | Milestone | Dates (2026) | Deliverable | Gate |
 |---|---|---|---|
 | **M0** Spike | 27–28 Sep | Toolchain, workspace, a throwaway program that reads a posted Pyth update, live and historical posts measured | Below |
-| **M1** Program | 28–30 Sep | `programs/tripwire` complete per PROTOCOL.md, invariant test, first audit pass, devnet deploy | Every PROTOCOL.md test and the invariant (≥ 10,000 steps) green; audit findings fixed or ticketed; program initialized on devnet |
+| **M1** Program | 28–30 Sep | `programs/kiss` complete per PROTOCOL.md, invariant test, first audit pass, devnet deploy | Every PROTOCOL.md test and the invariant (≥ 10,000 steps) green; audit findings fixed or ticketed; program initialized on devnet |
 | **M2** Services | 30 Sep – 1 Oct | `packages/pricing`, `packages/sdk`, two makers, keeper, devnet end-to-end script | `pnpm e2e:devnet` green twice in a row: a real touch paid, an expiry credited, the invariant checked on-chain after every step |
 | **M3** Positions | 1–2 Oct | `packages/jupiter`, liquidation probabilities | Liquidation price within 0.5% of Jupiter's UI for the owner's position (O-4), or an exact match to the reference implementation on captured fixtures |
 | **M4** Web | 2–4 Oct | The app, feature freeze at 4 Oct 23:59 UTC | From wallet connect to an armed cover in under 60 s on devnet; a real touch shows its proof card; usable at 375 px; axe clean on key pages |

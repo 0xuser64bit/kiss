@@ -1,6 +1,6 @@
 # Research
 
-The verified external facts Tripwire depends on, with sources and the date they were checked. Labels:
+The verified external facts Kiss depends on, with sources and the date they were checked. Labels:
 
 - **CONFIRMED**: read in official docs or source code.
 - **LIKELY**: strong inference, or a single secondary source.
@@ -103,7 +103,7 @@ Source: [receiver lib.rs](https://github.com/pyth-network/pyth-crosschain/blob/m
 - **Readers.**
   - `get_price_unchecked(feed_id)` checks **only** the feed id: no level, no age.
   - `get_price_no_older_than*` checks age **relative to now**, which is useless for a historical
-    proof. Tripwire reads `price_message` directly and checks the level itself (PROTOCOL.md §4.6).
+    proof. Kiss reads `price_message` directly and checks the level itself (PROTOCOL.md §4.6).
 - **Update accounts.** Anyone can create one; only its `write_authority` can overwrite it;
   `reclaim_rent` closes it to the payer. The docs call these "ephemeral accounts … for a specific
   timestamp".
@@ -213,7 +213,7 @@ The Pyth docs ([Best practices](https://docs.pyth.network/price-feeds/core/best-
 - **No historical state** (CONFIRMED). A program sees only the current state of the accounts passed
   in; no sysvar exposes past state, and SlotHashes is too large to read on-chain. Anything resolved
   from raw on-chain state can be manipulated atomically, in one transaction or a Jito bundle of up to
-  5. Tripwire resolves from signed oracle updates only.
+  5. Kiss resolves from signed oracle updates only.
 - **Faucets** (CONFIRMED/LIKELY).
   - Devnet USDC comes from [faucet.circle.com](https://developers.circle.com/w3s/developer-console-faucet):
     mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`, 6 decimals, per-request cap **(verify)**.

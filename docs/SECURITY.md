@@ -1,6 +1,6 @@
 # Security
 
-What Tripwire protects, how, and what it can't promise. Report a vulnerability privately to the
+What Kiss protects, how, and what it can't promise. Report a vulnerability privately to the
 owner, not in a public issue.
 
 The design decisions behind these controls are in [adr/](adr/); the rules they enforce are in
@@ -57,14 +57,14 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
 | Key | Controls | Held | Rotation |
 |---|---|---|---|
 | Program upgrade authority | Replacing the program | Devnet: `~/.config/solana/id.json`. After the hackathon: hardware wallet or Squads | Transfer authority to the multisig |
-| Program keypair (`target/deploy/tripwire-keypair.json`) | The program address | Gitignored; **back it up outside the repo before the first deploy** | Can't be rotated: the address is permanent |
+| Program keypair (`target/deploy/kiss-keypair.json`) | The program address | Gitignored; **back it up outside the repo before the first deploy** | Can't be rotated: the address is permanent |
 | `Config.admin` | Pause and parameters | Same key as the upgrade authority in the MVP | No admin rotation in the MVP |
 | Maker A and B authorities | Their free balances and their quote signatures | `.keys/maker-{a,b}.json` locally; Fly secrets when hosted | Withdraw, new key, redeposit |
 | Keeper | Transaction fees only | `.keys/keeper.json`; Fly secret | Any time; holds no funds but fees |
 | Pyth API key | Price data | `.env`; Vercel and Fly secrets | Pyth Terminal |
 | RPC provider keys | RPC access | Server-side env only | Provider dashboard |
 
-## What Tripwire can't promise
+## What Kiss can't promise
 
 - **Basis.** The perp venue liquidates on its own oracle and mark; Jupiter's primary oracle is Edge
   by Chaos Labs. A Pyth trigger can miss a venue liquidation, or trip without one. The default 0.5%

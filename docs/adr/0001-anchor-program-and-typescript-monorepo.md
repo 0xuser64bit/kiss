@@ -8,7 +8,7 @@ One developer, twelve days, six deliverables: an on-chain program, an SDK, two m
 
 ## Decision
 
-- **On-chain.** One Anchor 1.2 program, `programs/tripwire`. Its tests are Rust on **LiteSVM**: fast and hermetic, able to write any account (synthetic Pyth updates, `ProgramData`) and to set the clock to the exact second. There are no validator-based TypeScript tests for the program.
+- **On-chain.** One Anchor 1.2 program, `programs/kiss`. Its tests are Rust on **LiteSVM**: fast and hermetic, able to write any account (synthetic Pyth updates, `ProgramData`) and to set the clock to the exact second. There are no validator-based TypeScript tests for the program.
 - **Off-chain.** TypeScript everywhere, strict, in a **pnpm workspace**:
   - `packages/pricing`
   - `packages/sdk`

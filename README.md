@@ -1,6 +1,6 @@
-# Tripwire
+# Kiss
 
-**Set a tripwire at your liquidation price.** Liquidation cover for Solana perps: a fully
+**Set a kiss at your liquidation price.** Liquidation cover for Solana perps: a fully
 collateralized contract that pays you if the price touches your trigger. Competing makers quote it,
 and anyone can resolve it with a signed Pyth price.
 
@@ -10,7 +10,7 @@ and anyone can resolve it with a signed Pyth price.
 
 ## How it works
 
-1. **Connect a wallet.** Tripwire finds your Jupiter Perps positions and shows your liquidation price,
+1. **Connect a wallet.** Kiss finds your Jupiter Perps positions and shows your liquidation price,
    and the chance the price touches it in the next hour, day, three days and week.
 2. **Choose the cover.** Pick a trigger (by default just before your liquidation price), a window and a
    payout.
@@ -31,7 +31,7 @@ every payout is funded before the cover exists.
   on-chain and filled atomically: RFQ with competing makers, settled fully on-chain.
 - **Sub-cent transactions.** Every trader gets a contract with their own trigger, not a shared market
   with a few fixed strikes.
-- **The positions are already here.** Jupiter Perps accounts are public, so Tripwire reads your
+- **The positions are already here.** Jupiter Perps accounts are public, so Kiss reads your
   liquidation price straight from chain.
 
 ## What's here
