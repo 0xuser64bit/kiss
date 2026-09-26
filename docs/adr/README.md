@@ -1,0 +1,19 @@
+# Architecture decision records
+
+One file per decision. A record is Accepted unless it says otherwise. To change a decision, add a new record that supersedes the old one and link the two; don't rewrite history.
+
+| # | Decision |
+|---|---|
+| [0001](0001-anchor-program-and-typescript-monorepo.md) | One Anchor 1.2 program tested on LiteSVM; everything else is a TypeScript monorepo on Node 24, pnpm, no build step |
+| [0002](0002-rfq-with-competing-makers.md) | Price discovery by signed RFQ with competing makers: no pool, AMM or order book |
+| [0003](0003-full-collateral-at-fill.md) | Every payout is escrowed in full at the fill: no leverage, no liquidations, no insurance fund |
+| [0004](0004-one-cover-per-fill.md) | One cover per fill with bespoke terms; the window opens after the fill |
+| [0005](0005-pyth-proof-of-touch.md) | Resolution by permissionless Pyth proof-of-touch; NO by absence after a grace period |
+| [0006](0006-settlement-and-account-lifetime.md) | A proof pays the buyer in the same instruction; expiry credits the maker; covers are never closed |
+| [0007](0007-quote-wire-format-and-ed25519.md) | A 229-byte signed quote, read through Ed25519 instruction introspection |
+| [0008](0008-pyth-receiver-flavour-and-pins.md) | **Proposed:** Pyth receiver flavour and version pins, decided at the M0 gate |
+| [0009](0009-networks.md) | Program on devnet, positions read from mainnet, Surfpool locally, optional capped mainnet canary |
+| [0010](0010-stateless-services.md) | Maker bots and keeper hold no state: the chain is the database |
+| [0011](0011-web-app.md) | Web: Next.js 16, CSS custom properties, wallet-adapter, web3.js 1.x, `@anchor-lang/core`; secrets server-side |
+| [0012](0012-admin-powers.md) | The admin can pause and tune new covers only; it can never move funds |
+| [0013](0013-pricing-numerics.md) | Float64 pricing in a pure package; integers on-chain; maker-safe rounding at the edges |
