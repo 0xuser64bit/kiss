@@ -1,0 +1,93 @@
+# Security
+
+What Tripwire protects, how, and what it can't promise. Report a vulnerability privately to the
+owner, not in a public issue.
+
+The design decisions behind these controls are in [adr/](adr/); the rules they enforce are in
+[PROTOCOL.md](PROTOCOL.md).
+
+## What an attacker would want
+
+USDC in the vault: makers' free balances and every armed cover's escrowed payout. Next after that, a
+maker's authority key, which signs quotes and moves that maker's balance.
+
+## Trust assumptions
+
+- **The Solana runtime** and the Ed25519 precompile.
+- **Pyth Core.** A 3-of-5 router quorum signs prices. A signed but wrong price trips covers wrongly.
+  We filter on confidence; we don't second-guess the aggregate.
+- **The program's upgrade authority** can replace the code. That's the largest trust assumption, and
+  its custody is below.
+- **Not trusted with funds.** The keeper and the makers can't touch anyone else's money. The keeper
+  can't redirect a payout; a maker can only lose its own balance.
+
+## Controls
+
+The test IDs refer to backlog items in [STATUS.md](STATUS.md).
+
+| ID | Threat | Control | Where | Test |
+|---|---|---|---|---|
+| S1 | Forged or altered quote | The Ed25519 precompile verifies; the program reads the verified bytes and binds the public key to `quote.maker` and the maker account | `fill_quote`, `ed25519.rs` | T-10: other signer, altered byte, corrupted signature |
+| S2 | Offset redirection (precompile verifies bytes in another instruction) | All three instruction-index fields must be `0xFFFF`; offsets bounds-checked; key and message read from this instruction | `ed25519.rs` | T-07 unit, T-10 integration |
+| S3 | Quote replay | Cover PDA from (maker, nonce); covers never closed | `fill_quote` | T-10 |
+| S4 | A copier front-runs the buyer's fill | `quote.buyer == signer` | `fill_quote` | T-10 |
+| S5 | Replay across deployments or clusters | `domain`, `program_id` and `usdc_mint` are in the signed bytes | `quote.rs` | T-10 |
+| S6 | Buying after the price already touched | `window_start` = fill time + start delay; proofs need `publish_time ≥ window_start`; 10 s quote TTL; maker-safe pricing from now | `fill_quote`, `prove_touch`, `apps/maker` | T-11 boundaries |
+| S7 | A fake price account | `Account<PriceUpdateV2>` owner check against the ADR 0008 receiver | `prove_touch` | T-11 |
+| S8 | A partially verified update | Require `VerificationLevel::Full` | `prove_touch` | T-11 |
+| S9 | A stale or out-of-window proof | `publish_time` within the window; `ProofTooLate` after grace | `prove_touch` | T-11 |
+| S10 | An outlier tick | `conf × 10,000 ≤ max_conf_bps × price`, with the limit copied in at fill | `prove_touch` | T-11 |
+| S11 | Feed or exponent games | Exact equality with the cover's `feed_id` and `expo` | `prove_touch` | T-11 |
+| S12 | Payout redirected | `buyer_usdc` authority = `cover.buyer`, mint = `config.usdc_mint` | `prove_touch` | T-11 |
+| S13 | Double payout or double settlement | The status machine plus the time partition | `prove_touch`, `settle_expired` | T-12, T-13 |
+| S14 | Maker default | Full collateral at fill | `fill_quote` | T-13 invariant I1 |
+| S15 | A maker's balance taken by others | Withdraw needs the maker's authority; settlement credits only `cover.maker`'s PDA | `maker_withdraw`, `settle_expired` | T-09, T-12 |
+| S16 | Admin rug | No instruction lets the admin move funds; config changes skip existing covers; pause blocks fills only | All | T-08 |
+| S17 | Initialization front-run | `initialize` requires the upgrade authority | `initialize` | T-08 |
+| S18 | Arithmetic overflow | Checked math; u128 for the confidence product | All | Unit and property tests |
+| S19 | Account substitution (vault, mint, token program, PDAs) | `address`, `seeds`, `has_one`, `token::*` constraints; typed accounts | All | T-09 to T-12 |
+| S20 | A secret leaks (Pyth key, RPC key, keypairs) | Server side only; never `NEXT_PUBLIC_*`; logs redact; gitleaks before every push | `apps/*`, CI | `/audit` greps; gitleaks |
+| S21 | A maker's hot key is compromised | The attacker can sell mispriced covers from that maker's balance, bounded by its deposits. Keep hot balances small; rotate by withdrawing and redepositing under a new key | Operations | — |
+| S22 | Quote abuse (free option, spam) | 10 s TTL, minimum distance, per-IP rate limit, maximum payout per quote, body limit | `apps/maker` | T-19 |
+| S23 | Upgrade-authority compromise (Drift, Apr 2026: durable-nonce pre-signing) | Hardware wallet or Squads v4 with a timelock after the hackathon; never pre-sign, never blind-sign, no durable nonces | Operations | — |
+| S24 | Supply chain | Exact pins and lockfiles; pnpm install scripts denied unless approved; `pnpm audit` and gitleaks in CI | Repo | CI (T-22) |
+
+## Key custody
+
+| Key | Controls | Held | Rotation |
+|---|---|---|---|
+| Program upgrade authority | Replacing the program | Devnet: `~/.config/solana/id.json`. After the hackathon: hardware wallet or Squads | Transfer authority to the multisig |
+| Program keypair (`target/deploy/tripwire-keypair.json`) | The program address | Gitignored; **back it up outside the repo before the first deploy** | Can't be rotated: the address is permanent |
+| `Config.admin` | Pause and parameters | Same key as the upgrade authority in the MVP | No admin rotation in the MVP |
+| Maker A and B authorities | Their free balances and their quote signatures | `.keys/maker-{a,b}.json` locally; Fly secrets when hosted | Withdraw, new key, redeposit |
+| Keeper | Transaction fees only | `.keys/keeper.json`; Fly secret | Any time; holds no funds but fees |
+| Pyth API key | Price data | `.env`; Vercel and Fly secrets | Pyth Terminal |
+| RPC provider keys | RPC access | Server-side env only | Provider dashboard |
+
+## What Tripwire can't promise
+
+- **Basis.** The perp venue liquidates on its own oracle and mark; Jupiter's primary oracle is Edge
+  by Chaos Labs. A Pyth trigger can miss a venue liquidation, or trip without one. The default 0.5%
+  trigger buffer narrows the gap and the UI says so; it doesn't close it.
+- **Liveness.** If nobody posts a proof by `window_end + grace`, the cover expires even though the
+  price touched. Our keeper posts in real time, anyone can prove from a historical update, and the
+  grace period is 10 minutes by default.
+- **Tick granularity.** Only published Pyth aggregate ticks count. An exchange wick between ticks
+  doesn't.
+- **One tick is enough.** A single signed tick can trip a cover. Pyth's aggregation and our
+  confidence filter narrow this; a two-tick or TWAP rule is v2.
+- **A frozen buyer USDC account** can't be paid, and the cover then expires to the maker.
+- **Pyth signer rotation.** Updates signed by a rotated-out router set stop verifying after its TTL.
+  The keeper posts in real time, so this only affects late historical proofs.
+- **Legal status.** A cover is a fully collateralized binary contract, not insurance. After the
+  hackathon it may need geographic restrictions. The UI says "cover", never "insurance".
+- **Upgrades.** Until the upgrade authority moves to a multisig or is burned, the owner can change the
+  program.
+
+## Operational checks
+
+- **Invariant monitor.** After every keeper cycle, confirm `vault.amount ≥ Σ Maker.free + Σ armed
+  payouts` from a fresh read. If it ever fails, log an error and alert the owner, who pauses fills
+  with `update_config`. It can only fail if the program is wrong.
+- **Before each push:** `gitleaks git . --redact`.
+- **Before the M1 and M5 gates:** `/audit`.
