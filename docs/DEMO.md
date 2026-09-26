@@ -1,0 +1,93 @@
+# Demo and submission
+
+The demo has to prove the one claim in two minutes: **cover a trader buys in one transaction, that no
+maker can default on, and that anyone can resolve with a signed Pyth price.** Nothing in the video is
+mocked. If something isn't built, it isn't shown.
+
+## 1. Pitch video (≤ 3:00)
+
+| Time | Shot | On screen | Say |
+|---|---|---|---|
+| 0:00–0:15 | Hook | "10 Oct 2025: $3.21B liquidated in 60 seconds." Then a Solana perp position with its liquidation price | "Every perp app shows you your liquidation price. Not one will sell you protection against it." |
+| 0:15–0:40 | Real position | Connect a wallet holding a **small real mainnet Jupiter 10x SOL long** (O-4). Tripwire decodes its `Position` account; the liquidation price matches Jupiter's own UI side by side. The hero number: "Chance SOL touches $182.91 in the next 24 h: 0.47%" | "That's your real position, read straight from chain, and the actual chance you get liquidated today." |
+| 0:40–1:05 | Quote race | "Cover 24 h, $50 payout": two signed quotes arrive (Maker A, Maker B) with different premiums. Buy the cheaper one in one transaction. The escrow card: "Payout fully funded". Explorer link | "Two makers compete for your cover. One transaction, and the whole payout is locked on-chain. No pool. Nobody can default." |
+| 1:05–1:50 | **A real touch** | Switch to a pre-armed 10-minute demo cover (§3) with a trigger 0.15% from spot. The live Pyth line crosses the trigger; the keeper posts the signed update; the cover flips to **TRIPPED** and USDC lands in the buyer's wallet | "The price just touched. Our keeper posted Pyth's signed price, the program checked it, and paid, in one transaction. No committee. No Binance candle." |
+| 1:50–2:15 | Proof | The proof card shows feed, price, confidence, publish time, verification level `Full` and the transaction. Replay an update from outside the window: `OutsideWindow`. "Anyone can post this proof; here's the command." | "You don't have to trust us. That's the proof, and the program rejects anything outside the window." |
+| 2:15–2:40 | Makers | The makers page: exposure by trigger, the premium earned, the delta and suggested hedge. A terminal shows the invariant test passing: vault = free + escrowed payouts | "Makers are fully collateralized and priced honestly: a day at 10x is cheap, a week at 20x isn't. The books balance to the unit, by construction." |
+| 2:40–3:00 | Why Solana, what's next | Pyth pull proofs · Ed25519 RFQ · one market per trader. Next: the payout deposited straight into your Phoenix margin to *save* the position. Repo, program id, live URL | "Tripwire makes Solana leverage survivable. Set a tripwire at your liquidation price." |
+
+Disclose on screen and aloud: **positions are read from mainnet, covers run on devnet**, unless the
+mainnet canary is approved and live (T-33), in which case reshoot 0:40–1:50 on mainnet with covers
+capped at 10 USDC.
+
+## 2. Technical video (≤ 5:00)
+
+1. **Architecture** (ARCHITECTURE.md §1). The chain is the database; services are stateless.
+2. **`fill_quote`.** The 229-byte quote, Ed25519 introspection, the `0xFFFF` rule and why it exists,
+   the bindings (domain, program, mint, buyer, nonce), the window starting after the fill.
+3. **`prove_touch`.** `Full`, feed, exponent, window, confidence, barrier; why not
+   `get_price_no_older_than`; the time partition with settlement.
+4. **The invariant test** running: seeds, steps, I1–I6.
+5. **Pricing.** The first-passage formula, golden vectors, the honest pricing table.
+6. **Threat model highlights.** S2, S6, S16, S23.
+
+## 3. Arming the demo covers
+
+`scripts/arm-demo.ts` (built in T-21):
+- Buys two covers from the two makers, one `Down` at spot × (1 − 0.0015) and one `Up` at
+  spot × (1 + 0.0015), each with a 10-minute window and 5–20 USDC payouts.
+- At σ = 60%, each one touches within 10 minutes about 57% of the time (PRICING.md P7 and P8). It is
+  likely that at least one of the pair touches, but not certain.
+- It prints both cover addresses and a watch URL.
+
+Makers normally refuse triggers this close (`too_close`). The demo makers run with
+`MAKER_MIN_DISTANCE_BPS=5`, and the 0.15% triggers are 15 bps away.
+
+## 4. Preflight (the morning of recording)
+
+- [ ] `pnpm check` green, and the program at the commit you'll show.
+- [ ] The keeper's `/health`: price age under 2 s, watching covers, no errors.
+- [ ] Both makers' `/health` are ok, with `free` at least 3× the demo payouts.
+- [ ] The Pyth API key works: makers quote and the keeper streams.
+- [ ] Devnet RPC healthy. The buyer wallet has SOL for fees and USDC for premiums.
+- [ ] The mainnet Jupiter position (O-4) is open and far from liquidation.
+- [ ] Browser: a clean profile, zoom 110%, notifications off, only the wallet extension.
+- [ ] Screen recorder at 1080p; the terminal font large enough.
+- [ ] A run-through of the full script once, off camera.
+
+## 5. If nothing touches
+
+- Re-arm and take another recording (each pair costs a few USDC of devnet premium).
+- Use whichever of SOL and BTC is moving; BTC has a lower σ, so arm it at ±0.10%.
+- Never fake a touch. As a last resort, show a touch from an earlier recording, clearly labelled
+  with its date and transaction.
+
+## 6. Submission checklist (by 8 Oct 2026, 12:00 UTC)
+
+- [ ] **Rules re-read** on the day they publish (probably around 2 Oct); BRIEF.md §7 corrected.
+- [ ] **Repository**:
+  - public (O-9), MIT, README final (T-34);
+  - the AI disclosure reviewed by the owner (O-10);
+  - the start date (27 Sep) disclosed.
+- [ ] **Program**:
+  - program id, deploy transaction and IDL recorded in the README;
+  - explorer links for one fill, one touch-paid proof and one settlement.
+- [ ] **Live URL**:
+  - works in a fresh browser, on phone width too;
+  - the maker and keeper health endpoints are green.
+- [ ] **Videos**: the pitch video (≤ 3:00) and the technical video (≤ 5:00), uploaded and publicly
+  viewable. Test the links while logged out.
+- [ ] **Submission form**: the links, a short description, the sponsor tracks chosen (up to 3, if
+  any fit).
+- [ ] **Services stay up until 23 Oct**:
+  - the Pyth key is valid through judging;
+  - RPC isn't on the OrbitFlare free week;
+  - makers funded, the keeper funded for fees.
+- [ ] **Colosseum World's Fair** (12 Oct): decide after reading its rules.
+
+## 7. Keep-alive until judging ends (23 Oct)
+
+- No breaking changes on the deployed program. Fixes go behind a new deploy only if they're critical,
+  and are noted in the README.
+- Check the health endpoints daily and top up the maker balances and keeper fees.
+- Keep one maker quoting at all times so judges can buy a cover themselves.
