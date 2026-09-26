@@ -99,7 +99,7 @@ check. Agent: `program` = program-engineer, `offchain` = offchain-engineer, `web
 | T-04 | M0 | `spike/post-proof.ts`: post a live and a ≥ 30-minute-old update on devnet (and Surfpool) and call the spike; measure cost and latency | T-03, O-1, O-2 | offchain | Signatures, `Full`, `publish_time` and measurements recorded in RESEARCH.md §8 | todo |
 | T-05 | M0 | Accept ADR 0008: flavour, exact versions, measurements | T-04 | lead | ADR 0008 says Accepted; lockfiles match it | todo |
 | T-06 | M0 | **M0 gate**: fill the table, report, stop | T-01…T-05 | lead | Owner's go or no-go | todo |
-| T-07 | M1 | `programs/tripwire` skeleton: constants, state in exact field order, errors, the quote codec, the Ed25519 parser as pure functions | T-06 | program | Unit tests: golden message decodes to §6.4 fields; golden Ed25519 data parses; each malformed header, index, offset and length rejected; `InitSpace` sizes are 125, 49 and 189 | todo |
+| T-07 | M1 | `programs/tripwire` skeleton: constants, state in exact field order, errors, the quote codec, the Ed25519 parser as pure functions | T-06 | program | Unit tests: golden message decodes to §6.4 fields; golden Ed25519 data parses; each malformed header, index, offset and length rejected; account sizes (`8 + INIT_SPACE`) are 125, 49 and 189 bytes | todo |
 | T-08 | M1 | `initialize` (upgrade-authority gate) and `update_config`; a LiteSVM harness with `ProgramData` | T-07 | program | PROTOCOL.md §4.1–4.2 tests | todo |
 | T-09 | M1 | `maker_deposit` and `maker_withdraw` | T-08 | program | §4.3–4.4 tests | todo |
 | T-10 | M1 | `fill_quote` | T-09 | program | Every §4.5 test, including offset redirection and replay | todo |
@@ -155,4 +155,4 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Session | What happened |
 |---|---|---|
-| 27 Sep | 0 | Idea chosen (the strategy report is outside the repo, in `../discuss/reports/`). Repository set up: brief, research, protocol and pricing specs with golden vectors, ADRs 0001–0013, architecture, security, demo plan, this backlog, and the agent configuration (AGENTS.md, CLAUDE.md, `.claude/`). No product code. |
+| 27 Sep | 0 | Idea chosen. The strategy report is outside the repo, in `../discuss/reports/`, and calls it AIRBAG; renamed Tripwire because the owner already has a project called Airbag. Repository set up: brief, research, protocol and pricing specs with golden vectors, ADRs 0001–0013, architecture, security, demo plan, this backlog, and the agent configuration (AGENTS.md, CLAUDE.md, `.claude/`). No product code. |
