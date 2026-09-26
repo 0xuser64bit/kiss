@@ -1,0 +1,744 @@
+# Protocol
+
+The normative spec for the `tripwire` program, the quote wire format, the maker RFQ API and the
+keeper. Code matches this document. If it can't, change this document first, in the same commit as
+the code, add a row to [STATUS.md](STATUS.md) → Corrections, and write an ADR if the change is a
+design decision.
+
+Sections: 1 Terms · 2 Constants · 3 Accounts · 4 Instructions · 5 Invariants · 6 Quote wire format ·
+7 Transaction shapes · 8 Maker RFQ API · 9 Keeper · 10 Errors · Appendix A: golden-vector provenance
+
+---
+
+## 1. Terms
+
+Use these names in code, UI copy and docs.
+
+| Term | Meaning | Code |
+|---|---|---|
+| Cover | One fully collateralized one-touch contract between a buyer and a maker. Marketing may say "a tripwire". | `Cover` |
+| Buyer | The wallet that pays the premium and is paid if the cover trips. | `buyer` |
+| Maker | A liquidity provider identified by its authority key. The same key signs quotes, deposits and withdraws. | `Maker`, `maker` = authority pubkey |
+| Free balance | Maker USDC in the vault that backs no cover. | `Maker.free` |
+| Quote | 229 bytes signed by the maker with Ed25519: the only source of a cover's terms. | `Quote` |
+| Feed | A Pyth Core price feed, by its 32-byte id. | `feed_id` |
+| Barrier | The trigger, in the feed's fixed point (`barrier × 10^expo` dollars). The UI calls it the **trigger price**. | `barrier`, `expo` |
+| Direction | `Down` trips at price ≤ barrier (covers a long). `Up` trips at price ≥ barrier (covers a short). | `Direction` |
+| Window | `[window_start, window_end]`, unix seconds, both ends inclusive. `window_start` = fill time + start delay. | |
+| Grace | Seconds after `window_end` during which proofs are still accepted; afterwards only settlement. | `grace_secs` |
+| Proof | A Pyth `PriceUpdateV2` account at `Full` whose price message trips the cover. | `price_update` |
+| Prover | Whoever submits a proof. Our keeper, the buyer, anyone. | |
+| Payout | USDC the buyer receives if the cover trips (6 decimals, base units). | `payout` |
+| Premium | USDC the buyer pays at fill; it joins the escrow. | `premium` |
+| Armed / Tripped / Expired | The cover's states. Tripped and Expired are terminal. | `CoverStatus` |
+
+---
+
+## 2. Constants
+
+| Name | Value | Why |
+|---|---|---|
+| `QUOTE_DOMAIN` | `b"TRIPWIRE_QUOTE_1"` (16 bytes) | Domain separation and version. A format change bumps it. |
+| `QUOTE_LEN` | 229 | §6.1 |
+| `MIN_WINDOW_SECS` | 60 | `window_end − window_start ≥ 60` |
+| `MAX_WINDOW_SECS` | 2,592,000 (30 days) | `window_end − now ≤` this |
+| `MIN_PAYOUT` | 1,000,000 (1 USDC) | No dust covers |
+| `BPS` | 10,000 | |
+| Seeds | `b"config"`, `b"vault"`, `b"maker"`, `b"cover"` | §3 |
+| Ed25519 program | `Ed25519SigVerify111111111111111111111111111` | Take it from the Solana crate; verify the path |
+| Instructions sysvar | `Sysvar1nstructions1111111111111111111111111` | |
+| Pyth receiver | From `PriceUpdateV2`'s `Owner` impl in `pyth-solana-receiver-sdk`, with the flavour ADR 0008 chose | Never hard-code it a second time |
+
+**Config bounds, enforced by `initialize` and `update_config`:**
+- `max_conf_bps` in 1..=1,000
+- `start_delay_secs` in 0..=60
+- `grace_secs` in 60..=86,400
+- `max_payout` ≥ `MIN_PAYOUT`
+
+**Values at `initialize`:**
+- devnet: `max_payout` = 1,000 USDC, `max_conf_bps` = 50, `start_delay_secs` = 3, `grace_secs` = 600.
+- Mainnet canary: `max_payout` = 10 USDC, other values the same.
+- Revisit `max_conf_bps` after M0 measures typical conf/price.
+
+---
+
+## 3. Accounts
+
+Borsh (Anchor `#[account]`), no padding. Declare fields **in exactly this order**: the byte offsets
+are part of the spec, because the keeper and the web app filter on them with `memcmp`. Use
+`#[derive(InitSpace)]` for space. Anchor's default discriminators are shown below; verify them
+against the generated IDL.
+
+### 3.1 `Config`: PDA `[b"config"]`, 125 bytes, discriminator `9b0caae01efacc82`
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| 8 | `admin` | Pubkey | Pause and tune; never moves funds (ADR 0012) |
+| 40 | `usdc_mint` | Pubkey | Fixed at `initialize` |
+| 72 | `vault` | Pubkey | The vault token account |
+| 104 | `max_payout` | u64 | |
+| 112 | `max_conf_bps` | u16 | Copied into each cover at fill |
+| 114 | `start_delay_secs` | u32 | |
+| 118 | `grace_secs` | u32 | Copied into each cover at fill |
+| 122 | `paused` | bool | Blocks `fill_quote` only |
+| 123 | `bump` | u8 | |
+| 124 | `vault_bump` | u8 | |
+
+### 3.2 Vault: token-account PDA `[b"vault"]`
+
+Mint = `Config.usdc_mint`; authority = the Config PDA. It holds every maker's free balance and every
+armed cover's payout.
+
+### 3.3 `Maker`: PDA `[b"maker", authority]`, 49 bytes, discriminator `1fffe83d261cbd93`
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| 8 | `authority` | Pubkey | Signs quotes, deposits, withdraws |
+| 40 | `free` | u64 | USDC base units |
+| 48 | `bump` | u8 | |
+
+### 3.4 `Cover`: PDA `[b"cover", maker authority, nonce as u64 little-endian]`, 189 bytes, discriminator `689da0c16885e44a`
+
+| Offset | Field | Type | Written |
+|---|---|---|---|
+| 8 | `maker` | Pubkey | fill |
+| 40 | `buyer` | Pubkey | fill |
+| 72 | `feed_id` | [u8; 32] | fill |
+| 104 | `direction` | `Direction` (u8: Down 0, Up 1) | fill |
+| 105 | `barrier` | i64 | fill |
+| 113 | `expo` | i32 | fill |
+| 117 | `window_start` | i64 | fill |
+| 125 | `window_end` | i64 | fill |
+| 133 | `grace_secs` | u32 | fill (from Config) |
+| 137 | `max_conf_bps` | u16 | fill (from Config) |
+| 139 | `payout` | u64 | fill |
+| 147 | `premium` | u64 | fill |
+| 155 | `nonce` | u64 | fill |
+| 163 | `status` | `CoverStatus` (u8: Armed 0, Tripped 1, Expired 2) | fill, prove, settle |
+| 164 | `trip_price` | i64 | prove |
+| 172 | `trip_conf` | u64 | prove |
+| 180 | `trip_publish_time` | i64 | prove |
+| 188 | `bump` | u8 | fill |
+
+- **Rent.** The buyer pays it: (189 + 128) × 5,080 ≈ 0.00161 SOL at current rates.
+- **Lifetime.** Covers are never closed in the MVP. The PDA's existence is the replay protection for
+  its nonce (ADR 0006).
+- **`memcmp` filters.** Armed covers: `dataSize 189`, discriminator at 0, `[0]` at 163. By buyer:
+  offset 40. By maker: offset 8. By feed: offset 72.
+
+---
+
+## 4. Instructions
+
+Every instruction lists its accounts in order with their constraints, then its checks **in the
+order they run**, each with its error, then its effects and required tests. A rejection test asserts
+the specific error, never just "fails". All arithmetic is checked (`MathOverflow`); nothing uses
+floats.
+
+### 4.1 `initialize(args: InitializeArgs)`
+
+`InitializeArgs { max_payout: u64, max_conf_bps: u16, start_delay_secs: u32, grace_secs: u32 }`
+
+| Account | Constraints |
+|---|---|
+| `admin` | `Signer`, mut; payer; must be the program's upgrade authority |
+| `config` | `init`, seeds `[b"config"]`, payer `admin` |
+| `usdc_mint` | `InterfaceAccount<Mint>` |
+| `vault` | `init`, seeds `[b"vault"]`, `token::mint = usdc_mint`, `token::authority = config`, `token::token_program = token_program` |
+| `program` | `Program<Tripwire>`; `program.programdata_address()? == Some(program_data.key())` |
+| `program_data` | `Account<ProgramData>`; `upgrade_authority_address == Some(admin.key())` → `NotUpgradeAuthority` |
+| `token_program` | `Interface<TokenInterface>` |
+| `system_program` | `Program<System>` |
+
+**Checks.** Every argument is within the §2 bounds → `InvalidConfig`.
+
+**Effects.** Writes `Config`: `admin`, `usdc_mint`, `vault`, the arguments, `paused = false`, and the
+bumps.
+
+**Why the upgrade-authority gate:** without it, anyone could initialize first with their own mint.
+
+**Tests.**
+- A signer that isn't the upgrade authority → `NotUpgradeAuthority`.
+- A second `initialize` fails (the account already exists).
+- Each bound at its edge passes, and one step past it → `InvalidConfig`.
+- Happy path: every field is set.
+
+The harness needs the program deployed as upgradeable, so that a `ProgramData` account exists. If
+LiteSVM doesn't create one, write it in the harness and say so in the test file (RESEARCH §8 Q10).
+
+### 4.2 `update_config(args: UpdateConfigArgs)`
+
+`UpdateConfigArgs` has one `Option` per knob: `max_payout: Option<u64>`, `max_conf_bps: Option<u16>`,
+`start_delay_secs: Option<u32>`, `grace_secs: Option<u32>`, `paused: Option<bool>`. There is no
+admin rotation in the MVP.
+
+| Account | Constraints |
+|---|---|
+| `admin` | `Signer` |
+| `config` | mut, seeds `[b"config"]`, `has_one = admin` → `Unauthorized` |
+
+**Checks.** Each provided value is within the §2 bounds → `InvalidConfig`.
+
+**Effects.** Sets the provided fields. Existing covers keep the grace and confidence limit they were
+filled with.
+
+**Tests.**
+- Non-admin → `Unauthorized`.
+- Bounds, as in §4.1.
+- `paused = true` blocks `fill_quote` and doesn't block `maker_withdraw`, `prove_touch` or
+  `settle_expired`.
+- Changing `grace_secs` doesn't change an existing cover's `grace_secs`.
+
+### 4.3 `maker_deposit(amount: u64)`
+
+| Account | Constraints |
+|---|---|
+| `authority` | `Signer`, mut; payer |
+| `config` | seeds `[b"config"]` |
+| `maker` | `init_if_needed`, seeds `[b"maker", authority]`, payer `authority` |
+| `authority_usdc` | mut; `token::mint = usdc_mint`, `token::authority = authority` |
+| `vault` | mut; `address = config.vault` |
+| `usdc_mint` | `address = config.usdc_mint` |
+| `token_program`, `system_program` | |
+
+**Checks.** `amount > 0` → `InvalidAmount`.
+
+**Effects.**
+1. `transfer_checked(authority_usdc → vault, amount)`, signed by `authority`.
+2. On first use, set `maker.authority` and `maker.bump`.
+3. `maker.free += amount`.
+
+Allowed while paused.
+
+**Tests.**
+- Zero → `InvalidAmount`.
+- A token account of the wrong mint is rejected.
+- A deposit creates the `Maker` account.
+- A second deposit adds to `free`.
+- Works while paused.
+
+### 4.4 `maker_withdraw(amount: u64)`
+
+| Account | Constraints |
+|---|---|
+| `authority` | `Signer` |
+| `config` | seeds `[b"config"]` |
+| `maker` | mut, seeds `[b"maker", authority]`, bump `maker.bump`, `has_one = authority` → `Unauthorized` |
+| `authority_usdc` | mut; `token::mint = usdc_mint`, `token::authority = authority` |
+| `vault` | mut; `address = config.vault` |
+| `usdc_mint` | `address = config.usdc_mint` |
+| `token_program` | |
+
+**Checks.**
+1. `amount > 0` → `InvalidAmount`.
+2. `amount ≤ maker.free` → `InsufficientFree`.
+
+**Effects.**
+1. `maker.free −= amount`.
+2. `transfer_checked(vault → authority_usdc, amount)`, signed by the Config PDA.
+
+Allowed while paused: funds are never trapped by a pause.
+
+**Tests.**
+- Withdrawing exactly `free` passes; one more unit → `InsufficientFree`.
+- Another signer can't withdraw a maker's balance.
+- Works while paused.
+- `free` never backs covers: after a fill, withdrawing all of `free` leaves every armed payout in the
+  vault.
+
+### 4.5 `fill_quote(nonce: u64)`
+
+The cover's terms come **only** from the Ed25519 instruction immediately before this one (§6.3).
+`nonce` is an argument only so Anchor can derive the `Cover` address, and it must equal the signed
+nonce.
+
+| Account | Constraints |
+|---|---|
+| `buyer` | `Signer`, mut; payer of the cover's rent and the premium |
+| `config` | seeds `[b"config"]` |
+| `maker` | mut, seeds `[b"maker", maker.authority]`, bump `maker.bump` |
+| `cover` | `init`, seeds `[b"cover", maker.authority, nonce.to_le_bytes()]`, payer `buyer`, space `8 + Cover::INIT_SPACE`. Reusing a nonce fails here: this is the replay protection. |
+| `buyer_usdc` | mut; `token::mint = usdc_mint`, `token::authority = buyer` |
+| `vault` | mut; `address = config.vault` |
+| `usdc_mint` | `address = config.usdc_mint` |
+| `instructions` | `UncheckedAccount`, `address = sysvar::instructions::ID`. The address constraint is the check. |
+| `token_program`, `system_program` | |
+
+**Checks**, in order:
+1. `!config.paused` → `Paused`.
+2. The instruction at `current_index − 1` exists and its program id is the Ed25519 program →
+   `MissingEd25519Instruction`.
+3. Parse it per §6.3 → `InvalidEd25519Instruction`.
+4. `message.len() == QUOTE_LEN` and the message Borsh-decodes to a `Quote` → `QuoteMalformed`.
+5. Bindings:
+   - `quote.domain == QUOTE_DOMAIN` → `QuoteDomain`
+   - `quote.program_id == crate::ID` → `QuoteProgram`
+   - `quote.usdc_mint == config.usdc_mint` → `QuoteMint`
+   - the Ed25519 public key == `quote.maker` == `maker.authority` → `QuoteMaker`
+   - `quote.nonce == nonce` → `QuoteNonce`
+   - `quote.buyer == buyer.key()` → `QuoteBuyer`
+6. `now = Clock::get()?.unix_timestamp`; `now ≤ quote.valid_until` → `QuoteExpired`.
+7. The window:
+   - `window_start = now + config.start_delay_secs`
+   - `quote.window_end − window_start ≥ MIN_WINDOW_SECS` → `WindowTooShort`
+   - `quote.window_end − now ≤ MAX_WINDOW_SECS` → `WindowTooLong`
+8. `quote.barrier > 0` → `InvalidBarrier`.
+9. Amounts:
+   - `MIN_PAYOUT ≤ quote.payout ≤ config.max_payout` → `PayoutOutOfRange`
+   - `0 < quote.premium < quote.payout` → `InvalidPremium`
+10. `collateral = payout − premium`; `maker.free ≥ collateral` → `InsufficientFree`.
+
+**Effects.**
+1. `maker.free −= collateral`.
+2. `transfer_checked(buyer_usdc → vault, premium)`, signed by `buyer`.
+3. Write `cover`:
+   - `maker`, `buyer`, `feed_id`, `direction`, `barrier`, `expo`, `window_end`, `payout`, `premium`,
+     `nonce` from the quote
+   - `window_start` as computed in check 7
+   - `grace_secs` and `max_conf_bps` from Config
+   - `status = Armed`, `trip_* = 0`, `bump`
+4. Log: `fill cover=<address> maker=<pubkey> buyer=<pubkey> payout=<u64> premium=<u64> window=<start>..<end>`.
+
+**Tests.**
+- **Happy path:**
+  - Balances: buyer −premium, vault +premium, `maker.free` −(payout − premium).
+  - Every cover field.
+  - The golden vector's message decodes to the §6.4 fields.
+- **Rejections, one test each:**
+  - Paused.
+  - No Ed25519 instruction.
+  - The Ed25519 instruction is not immediately before `fill_quote` (another instruction between).
+  - `num_signatures = 2`.
+  - Each of the three instruction-index fields ≠ `0xFFFF`, pointing at another instruction that
+    carries a validly signed quote. This is the offset-redirection attack.
+  - An out-of-bounds offset.
+  - Message length 228 and 230.
+  - Direction byte 2.
+  - Wrong domain.
+  - Wrong program id.
+  - Wrong mint (a quote for another deployment).
+  - Signed by a key other than `quote.maker`.
+  - `maker` account of another authority.
+  - Nonce argument ≠ signed nonce.
+  - A different buyer submits the quote (a copier front-running).
+  - `now = valid_until` passes; `valid_until + 1` → `QuoteExpired`.
+  - Window exactly `MIN_WINDOW_SECS` passes, one second less → `WindowTooShort`.
+  - Window over 30 days → `WindowTooLong`.
+  - Barrier 0 and −1.
+  - Payout `MIN_PAYOUT − 1` and `max_payout + 1`.
+  - Premium 0 and premium = payout.
+  - `free` exactly equal to the collateral passes, one unit less → `InsufficientFree`.
+  - The same quote filled twice fails the second time.
+  - A corrupted signature fails the transaction in the precompile.
+
+### 4.6 `prove_touch()`
+
+Permissionless. Anyone can call it; the payout always goes to the buyer.
+
+| Account | Constraints |
+|---|---|
+| `cover` | mut, `Account<Cover>` |
+| `price_update` | `Account<PriceUpdateV2>`: Anchor's owner check against the receiver in the ADR 0008 flavour is the first defence |
+| `config` | seeds `[b"config"]` (the vault's authority) |
+| `vault` | mut; `address = config.vault` |
+| `buyer_usdc` | mut; `token::mint = usdc_mint`, `token::authority = cover.buyer`: any USDC account the buyer owns |
+| `usdc_mint` | `address = config.usdc_mint` |
+| `token_program` | |
+
+**Checks**, in order. `m = price_update.price_message`.
+1. `cover.status == Armed` → `NotArmed`.
+2. `now ≤ cover.window_end + cover.grace_secs` → `ProofTooLate`.
+3. `price_update.verification_level` is `VerificationLevel::Full` → `NotFullyVerified`.
+4. `m.feed_id == cover.feed_id` → `FeedMismatch`; `m.exponent == cover.expo` → `ExponentMismatch`.
+5. `cover.window_start ≤ m.publish_time ≤ cover.window_end` → `OutsideWindow`.
+6. `m.price > 0` → `InvalidPrice`, then
+   `(m.conf as u128) × 10,000 ≤ (cover.max_conf_bps as u128) × (m.price as u128)` →
+   `ConfidenceTooWide`.
+7. Direction: `Down` needs `m.price ≤ cover.barrier`; `Up` needs `m.price ≥ cover.barrier` →
+   `NotCrossed`.
+
+**Effects.**
+1. `status = Tripped`.
+2. `trip_price = m.price`, `trip_conf = m.conf`, `trip_publish_time = m.publish_time`.
+3. `transfer_checked(vault → buyer_usdc, payout)`, signed by the Config PDA.
+4. Log: `tripped cover=<address> price=<i64> conf=<u64> expo=<i32> publish_time=<i64>`.
+
+**Don't** use `get_price_no_older_than*`: its age check is relative to *now*, and a valid proof can be
+older than any sensible max age (ADR 0005). **Don't** rely on `get_price_unchecked` alone either: it
+skips the verification level.
+
+**Tests.**
+- **Happy paths:**
+  - `Down` and `Up`.
+  - A price exactly at the barrier trips.
+  - `publish_time == window_start` trips; `publish_time == window_end` trips.
+  - A proof at exactly `window_end + grace` passes.
+  - One `PriceUpdateV2` proves three covers in one transaction.
+- **Rejections:**
+  - `publish_time` one second either side of the window → `OutsideWindow`.
+  - A proof one second after `window_end + grace` → `ProofTooLate`.
+  - `Partial { num_signatures: 3 }` → `NotFullyVerified`.
+  - Wrong feed; wrong exponent.
+  - conf at the limit passes, one unit more → `ConfidenceTooWide`.
+  - Price 0 and −1 → `InvalidPrice`.
+  - Price one unit on the wrong side → `NotCrossed`.
+  - A second proof, and a proof after settlement → `NotArmed`.
+  - `buyer_usdc` owned by someone else is rejected.
+  - A `PriceUpdateV2`-shaped account owned by another program is rejected.
+
+### 4.7 `settle_expired()`
+
+Permissionless.
+
+| Account | Constraints |
+|---|---|
+| `cover` | mut, `Account<Cover>` |
+| `maker` | mut, seeds `[b"maker", cover.maker]`, bump `maker.bump` |
+
+**Checks.**
+1. `cover.status == Armed` → `NotArmed`.
+2. `now > cover.window_end + cover.grace_secs` → `GraceNotElapsed`.
+
+**Effects.**
+1. `maker.free += payout`.
+2. `status = Expired`.
+3. Log: `expired cover=<address>`.
+
+**Tests.**
+- At exactly `window_end + grace` → `GraceNotElapsed`; one second later passes.
+- The wrong maker account is rejected by seeds.
+- Settling twice, or after a trip → `NotArmed`.
+
+---
+
+## 5. Invariants
+
+The property test (T-13) drives seeded random sequences of deposit, withdraw, fill, prove, settle
+and clock warps: at least 10,000 steps over at least 50 seeds. After every step it asserts:
+
+| # | Invariant |
+|---|---|
+| I1 | **Solvency.** `vault.amount == Σ Maker.free + Σ payout of Armed covers`. In tests it's `==`. On-chain monitoring uses `≥`, because anyone can send USDC to the vault. |
+| I2 | **One transition.** A cover moves from Armed to exactly one terminal state, exactly once. |
+| I3 | **Right party, right amount.** The buyer receives exactly `payout` if and only if the cover is Tripped. The maker's `free` gains exactly `payout` if and only if it's Expired. |
+| I4 | **`Maker.free` moves only four ways.** Deposit (+), withdraw (−), fill (−(payout − premium)), settle (+payout). |
+| I5 | **Terms are fixed at fill.** Every `Cover` field except `status` and `trip_*` is written once. |
+| I6 | **Time partition.** For any cover, the instants when `prove_touch` can succeed and the instants when `settle_expired` can succeed never overlap. |
+
+---
+
+## 6. Quote wire format
+
+### 6.1 Layout
+
+Borsh, little-endian, no padding, 229 bytes.
+
+| Offset | Field | Type | Notes |
+|---|---|---|---|
+| 0 | `domain` | [u8; 16] | `TRIPWIRE_QUOTE_1` in ASCII |
+| 16 | `program_id` | Pubkey | The tripwire program |
+| 48 | `usdc_mint` | Pubkey | Binds the quote to one deployment and cluster |
+| 80 | `maker` | Pubkey | Maker authority = the signing key |
+| 112 | `buyer` | Pubkey | Only this wallet can fill |
+| 144 | `feed_id` | [u8; 32] | Pyth Core feed id |
+| 176 | `direction` | u8 | 0 = Down, 1 = Up |
+| 177 | `barrier` | i64 | The feed's fixed point |
+| 185 | `expo` | i32 | Must equal the proving update's exponent |
+| 189 | `window_end` | i64 | Unix seconds |
+| 197 | `payout` | u64 | USDC base units |
+| 205 | `premium` | u64 | USDC base units |
+| 213 | `valid_until` | i64 | Unix seconds; the last second the quote can be filled |
+| 221 | `nonce` | u64 | Random per quote |
+
+### 6.2 Rules
+
+- **Encoding and signing.** Makers encode with the SDK encoder (`packages/sdk`) and sign the raw 229
+  bytes with Ed25519 (RFC 8032, no prehash, no wrapping).
+- **`valid_until`.** Our makers set now + `MAKER_QUOTE_TTL_SECS` (10 s).
+- **`nonce`.** 64 random bits per quote. A collision only wastes the quote: the fill fails at `init`.
+- **Barrier.** Converted from a decimal price string to the feed's fixed point exactly. A price with
+  more decimals than the exponent allows is rejected, never rounded.
+- **One fill per quote.** The Cover PDA guarantees it.
+
+### 6.3 How the program reads it: Ed25519 instruction introspection
+
+The client puts an Ed25519-program instruction **immediately before** `fill_quote`, built exactly
+like `@solana/web3.js` `Ed25519Program.createInstructionWithPublicKey({ publicKey, message,
+signature })`. Its data, for one signature (341 bytes):
+
+| Bytes | Field | Required |
+|---|---|---|
+| 0 | `num_signatures` | `1` |
+| 1 | padding | `0` |
+| 2..4 | `signature_offset` (u16 LE) | in bounds (web3.js: 48) |
+| 4..6 | `signature_instruction_index` | `0xFFFF` |
+| 6..8 | `public_key_offset` | in bounds (web3.js: 16) |
+| 8..10 | `public_key_instruction_index` | `0xFFFF` |
+| 10..12 | `message_data_offset` | in bounds (web3.js: 112) |
+| 12..14 | `message_data_size` | `229` |
+| 14..16 | `message_instruction_index` | `0xFFFF` |
+| 16..48 | public key | |
+| 48..112 | signature | |
+| 112..341 | message | |
+
+The Ed25519 precompile verifies whatever the offsets point at, **including bytes in other
+instructions**. If any index isn't `0xFFFF` ("this instruction"), an attacker can have the precompile
+verify a genuine signature elsewhere in the transaction while our program reads different bytes. So:
+
+1. Reject any index other than `0xFFFF`.
+2. Bounds-check every offset and length against this instruction's data.
+3. Read the public key and the message from this instruction's data.
+
+The precompile has already verified the signature, or the transaction wouldn't be executing.
+Implement the parser as pure functions in `ed25519.rs`, with unit tests on the golden bytes and each
+malformed variant.
+
+### 6.4 Golden vector
+
+Reproducible with the Appendix A script; every implementation must match it byte for byte.
+
+- **Maker key.** The public test key `Keypair.fromSeed(new Uint8Array(32).fill(1))`:
+  `AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9`.
+- **Buyer.** The public key from the seed of 32 bytes of `0x02`:
+  `9hSR6S7WPtxmTojgo6GG3k4yDPecgJY292j7xrsUGWBu`.
+- **`program_id`.** 32 bytes of `0x11` (base58 `29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2`), a
+  placeholder.
+- **`usdc_mint`.** Circle devnet USDC `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`.
+- **`feed_id`.** SOL/USD.
+- **The other fields.**
+  - `direction` Down, `barrier` 18,320,000,000 at `expo` −8 ($183.20).
+  - `window_end` 1,791,504,000 (2026-10-09T00:00:00Z).
+  - `payout` 100,000,000, `premium` 522,238 (PRICING.md golden P1).
+  - `valid_until` 1,791,417,610, `nonce` 42.
+
+```
+message (229 bytes, hex):
+54524950574952455f51554f54455f31111111111111111111111111111111111111111111111111111111111111
+11113b442cb3912157f13a933d0134282d032b5ffecd01a2dbf1b7790608df002ea78a88e3dd7409f195fd52db2d
+3cba5d72ca6709bf1d94121bf3748801b40f6f5c8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df6
+0f5b8fc9b394ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d000004f543040000
+00f8ffffff802ec86a0000000000e1f50500000000fef70700000000000addc66a000000002a00000000000000
+
+message sha256: be0214236f0467d8ba3dccb93ffd68b7cf30839b6615e9eacbb9260dbffc02b4
+
+signature (64 bytes, hex; Ed25519 is deterministic, so this is exact):
+17fa053e7d1841d2481c9212facc04e9633e0de45b04b62cbbe76725abe19c96
+d06731f2e5c4da4c2806c6b8ec41feadf47f49cd5d12cd75788fb7e302cc6e0b
+
+Ed25519 instruction data: 341 bytes
+  header (16 bytes, hex): 01003000ffff1000ffff7000e500ffff
+  then public key (32) · signature (64) · message (229)
+  sha256: 21bb11252cec6c3b5e0e55cfc3d1507c8e0af19d3a80bfeeb7ae0e521ab2b52f
+```
+
+The message hex is one 458-character string; it's wrapped above for reading.
+
+Field by field:
+
+| Field | Hex |
+|---|---|
+| `domain` | `54524950574952455f51554f54455f31` |
+| `program_id` | `11` × 32 |
+| `usdc_mint` | `3b442cb3912157f13a933d0134282d032b5ffecd01a2dbf1b7790608df002ea7` |
+| `maker` | `8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c` |
+| `buyer` | `8139770ea87d175f56a35466c34c7ecccb8d8a91b4ee37a25df60f5b8fc9b394` |
+| `feed_id` | `ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d` |
+| `direction` | `00` |
+| `barrier` | `0004f54304000000` |
+| `expo` | `f8ffffff` |
+| `window_end` | `802ec86a00000000` |
+| `payout` | `00e1f50500000000` |
+| `premium` | `fef7070000000000` |
+| `valid_until` | `0addc66a00000000` |
+| `nonce` | `2a00000000000000` |
+
+---
+
+## 7. Transaction shapes
+
+- **Fill** (built by the web app, signed by the buyer):
+  1. `ComputeBudget.setComputeUnitLimit`
+  2. `ComputeBudget.setComputeUnitPrice`
+  3. Ed25519 verify
+  4. `fill_quote(nonce)`
+
+  The Ed25519 instruction must sit directly before `fill_quote`; check that wallets don't insert
+  anything between them (Phantom, Solflare, Backpack, in M4). About 900 bytes with a legacy
+  message, under the 1,232 limit.
+- **Prove** (keeper, or anyone):
+  1. The Pyth receiver's posting transactions: encoded-VAA write, verify, `post_update` (or
+     `post_update_atomic`).
+  2. `[prove_touch × k]` with k ≤ 4 covers per transaction, all reading the same `PriceUpdateV2`.
+  3. Optionally close the update account (`closeUpdateAccounts`).
+
+  Build it with `PythSolanaReceiver.newTransactionBuilder` → `addPostPriceUpdates` →
+  `addPriceConsumerInstructions`. If the buyer has no USDC token account any more, the keeper adds
+  an idempotent ATA-create ahead of `prove_touch`, paying for it.
+- **Settle** (keeper, or anyone): `[settle_expired × k]`.
+
+---
+
+## 8. Maker RFQ API
+
+HTTP and JSON, one server per maker (`apps/maker`, `node:http`). Amounts and `i64`s travel as decimal
+strings.
+
+**`GET /health`.** Returns 200:
+
+```json
+{ "ok": true, "maker": "<base58>", "name": "A", "feeds": ["0xef0d…"], "free": "250.000000", "priceAgeMs": 412, "version": "1" }
+```
+
+It returns 503 if the price feed is stale (older than 5 s).
+
+**`POST /quote`.** Request, body ≤ 4 KB:
+
+```json
+{
+  "buyer": "<base58 pubkey>",
+  "feedId": "0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d",
+  "direction": "down",
+  "barrier": "18320000000",
+  "expo": -8,
+  "windowEnd": 1791504000,
+  "payout": "100000000"
+}
+```
+
+200 response:
+
+```json
+{
+  "message": "<base64, 229 bytes>",
+  "signature": "<base64, 64 bytes>",
+  "maker": "<base58>",
+  "premium": "522238",
+  "validUntil": 1791417610,
+  "model": { "spot": "200.00000000", "sigma": 0.6, "tSeconds": 86400, "fair": 0.0028020658, "ask": 0.0052223757 }
+}
+```
+
+- **`model` is informational.** Clients **decode `message`**, check that every field matches the
+  request (`buyer`, `feed_id`, `direction`, `barrier`, `expo`, `window_end`, `payout`), and display
+  the decoded premium. They never display the JSON `premium`.
+- **Errors:**
+  - `400 {"error":"bad_request","detail":"…"}`
+  - `409 {"error":"no_quote","reason":…}`, where `reason` is one of `unsupported_feed`,
+    `barrier_crossed`, `too_close`, `window_out_of_range`, `payout_too_large`, `prob_too_high`,
+    `wide_confidence`
+  - `429 {"error":"rate_limited"}`
+  - `503 {"error":"stale_price"}`
+- **Limits:** CORS for `MAKER_ALLOWED_ORIGINS` only; a per-IP token bucket.
+- **Pricing and refusals:** [PRICING.md](PRICING.md) §3–4.
+
+---
+
+## 9. Keeper
+
+The normative behaviour of `apps/keeper`.
+
+- **Watch.** Every `KEEPER_POLL_MS`, `getProgramAccounts(program)` with the Armed-cover filters (§3.4).
+  Keep an in-memory map. Rebuild it from chain on restart; no database (ADR 0010).
+- **Stream.** Subscribe to Hermes for the feeds in use (server-side API key). For each update and each
+  watched cover of that feed, prove it with **that exact update** when all of these hold:
+  - `window_start ≤ publish_time ≤ window_end`
+  - the price is at or beyond the barrier in the cover's direction
+  - `conf × 10,000 ≤ max_conf_bps × price`
+- **Post promptly.** Batch up to `KEEPER_BATCH` covers that the same update trips. A failure because
+  a cover is no longer Armed is normal: drop it. Other failures retry with backoff until
+  `window_end + grace`.
+- **Settle.** For covers with now > `window_end + grace` + 5 s, send `settle_expired` in batches.
+- **CLI**, "prove it yourself": `node apps/keeper/src/cli.ts prove --cover <address> --at <unix> [--dry-run]`.
+  It fetches signed updates around `--at` (Benchmarks interval ≤ 60 s, or Hermes by timestamp),
+  picks one that satisfies the cover, and posts and proves it. `--dry-run` prints the chosen tick
+  and stops.
+- **Logs and health.** JSON lines; never the API key or a keypair. `GET /health` reports the watched
+  count, the last tick age, the last proof and the last error.
+
+---
+
+## 10. Errors
+
+`TripwireError`, in this order. Anchor numbers custom errors from 6000.
+
+| Code | Name | Meaning |
+|---|---|---|
+| 6000 | `Paused` | Fills are paused |
+| 6001 | `NotUpgradeAuthority` | `initialize` signer isn't the program's upgrade authority |
+| 6002 | `Unauthorized` | Signer isn't the admin or the maker's authority |
+| 6003 | `InvalidConfig` | A config value is out of bounds |
+| 6004 | `InvalidAmount` | Zero amount |
+| 6005 | `InsufficientFree` | The maker's free balance is too low |
+| 6006 | `MissingEd25519Instruction` | No Ed25519 instruction directly before `fill_quote` |
+| 6007 | `InvalidEd25519Instruction` | Header, count, instruction indices or offsets invalid |
+| 6008 | `QuoteMalformed` | Message isn't 229 bytes or doesn't decode |
+| 6009 | `QuoteDomain` | Wrong domain or version |
+| 6010 | `QuoteProgram` | Quote is for another program |
+| 6011 | `QuoteMint` | Quote is for another USDC mint (deployment) |
+| 6012 | `QuoteMaker` | Signer ≠ `quote.maker` ≠ maker account |
+| 6013 | `QuoteNonce` | Nonce argument ≠ signed nonce |
+| 6014 | `QuoteBuyer` | Transaction signer ≠ `quote.buyer` |
+| 6015 | `QuoteExpired` | Now > `valid_until` |
+| 6016 | `WindowTooShort` | Window under `MIN_WINDOW_SECS` after the start delay |
+| 6017 | `WindowTooLong` | `window_end` more than `MAX_WINDOW_SECS` away |
+| 6018 | `InvalidBarrier` | Barrier ≤ 0 |
+| 6019 | `PayoutOutOfRange` | Payout below `MIN_PAYOUT` or above `max_payout` |
+| 6020 | `InvalidPremium` | Premium is 0 or ≥ payout |
+| 6021 | `NotArmed` | The cover already tripped or expired |
+| 6022 | `ProofTooLate` | Now > `window_end + grace` |
+| 6023 | `NotFullyVerified` | The price update isn't `Full` |
+| 6024 | `FeedMismatch` | Wrong feed |
+| 6025 | `ExponentMismatch` | Wrong exponent |
+| 6026 | `OutsideWindow` | `publish_time` outside the window |
+| 6027 | `InvalidPrice` | Price ≤ 0 |
+| 6028 | `ConfidenceTooWide` | `conf/price` above the cover's limit |
+| 6029 | `NotCrossed` | The price doesn't reach the barrier |
+| 6030 | `GraceNotElapsed` | Too early to settle |
+| 6031 | `MathOverflow` | Checked arithmetic failed |
+
+---
+
+## Appendix A: golden-vector provenance (Node 24, stdlib only)
+
+<details>
+<summary><code>quote-vector.mjs</code>: prints the fields, message, signature and Ed25519 instruction header of §6.4</summary>
+
+```js
+import { createPrivateKey, createPublicKey, sign, verify, createHash } from 'node:crypto';
+const A = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const b58dec = (s) => { let n = 0n; for (const c of s) n = n * 58n + BigInt(A.indexOf(c)); const out = []; while (n > 0n) { out.unshift(Number(n & 255n)); n >>= 8n; } for (const c of s) { if (c !== '1') break; out.unshift(0); } return Buffer.from(out); };
+const b58enc = (buf) => { let n = BigInt('0x' + (buf.toString('hex') || '0')); let s = ''; while (n > 0n) { s = A[Number(n % 58n)] + s; n /= 58n; } for (const b of buf) { if (b !== 0) break; s = '1' + s; } return s; };
+// PKCS#8 DER prefix for a raw 32-byte Ed25519 seed (public test seeds only)
+const fromSeed = (seed) => createPrivateKey({ key: Buffer.concat([Buffer.from('302e020100300506032b657004220420', 'hex'), seed]), format: 'der', type: 'pkcs8' });
+const rawPub = (k) => createPublicKey(k).export({ format: 'der', type: 'spki' }).subarray(12);
+
+const makerSigner = fromSeed(Buffer.alloc(32, 1));
+const maker = rawPub(makerSigner);
+const buyer = rawPub(fromSeed(Buffer.alloc(32, 2)));
+const i64 = (v) => { const b = Buffer.alloc(8); b.writeBigInt64LE(BigInt(v)); return b; };
+const u64 = (v) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(v)); return b; };
+const i32 = (v) => { const b = Buffer.alloc(4); b.writeInt32LE(v); return b; };
+const u16 = (v) => { const b = Buffer.alloc(2); b.writeUInt16LE(v); return b; };
+const fields = [
+  ['domain', Buffer.from('TRIPWIRE_QUOTE_1', 'ascii')],
+  ['program_id', Buffer.alloc(32, 0x11)],
+  ['usdc_mint', b58dec('4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU')],
+  ['maker', maker], ['buyer', buyer],
+  ['feed_id', Buffer.from('ef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d', 'hex')],
+  ['direction', Buffer.from([0])], ['barrier', i64(18320000000n)], ['expo', i32(-8)],
+  ['window_end', i64(1791504000)], ['payout', u64(100000000)], ['premium', u64(522238)],
+  ['valid_until', i64(1791417610)], ['nonce', u64(42)],
+];
+let off = 0;
+for (const [n, b] of fields) { console.log(n.padEnd(12), off, b.length, b.toString('hex')); off += b.length; }
+const msg = Buffer.concat(fields.map((f) => f[1]));
+const sig = sign(null, msg, makerSigner);
+console.log('len', msg.length, 'maker', b58enc(maker), 'buyer', b58enc(buyer));
+console.log('message', msg.toString('hex'));
+console.log('sha256', createHash('sha256').update(msg).digest('hex'));
+console.log('signature', sig.toString('hex'), 'verifies', verify(null, msg, createPublicKey(makerSigner), sig));
+const ix = Buffer.concat([Buffer.from([1, 0]), u16(48), u16(0xffff), u16(16), u16(0xffff), u16(112), u16(msg.length), u16(0xffff), maker, sig, msg]);
+console.log('ed25519 ix', ix.length, 'bytes; header', ix.subarray(0, 16).toString('hex'), 'sha256', createHash('sha256').update(ix).digest('hex'));
+```
+
+</details>
