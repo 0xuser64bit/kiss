@@ -289,7 +289,13 @@ The Pyth docs ([Best practices](https://docs.pyth.network/price-feeds/core/best-
   - `realisedPnlUsd: i64`
   - `cumulativeInterestSnapshot: u128`
   - `lockedAmount: u64`, `bump: u8`
-  - Discriminator `aabc8fe47a40f7d0` (sha256 of `account:Position`; **verify** against live data).
+  - Discriminator `aabc8fe47a40f7d0` (sha256 of `account:Position`). **CONFIRMED 27 Sep** on live
+    accounts, which are **216 bytes**: the IDL's 210 bytes are a prefix and decode correctly
+    (575,400 SOL-custody Position accounts exist, most closed with `sizeUsd` 0).
+- **`Custody`** (CONFIRMED 27 Sep, all five live custodies): discriminator `01b830515d833f91`;
+  `decimals` at byte 104; `pricing.tradeImpactFeeScalar` at 151; `pricing.maxLeverage` at 175
+  (5,000,000 = 500x in BPS); `fundingRateState.cumulativeInterestRate` (u128) at 262;
+  `decreasePositionBps` at 304 (6, Jupiter's 0.06%).
 - **Liquidation price** (reference: [get-liquidation-price.ts](https://github.com/julianfssen/jupiter-perps-anchor-idl-parsing/blob/main/src/examples/get-liquidation-price.ts)):
   ```
   priceImpactFeeBps = ceil(sizeUsd * BPS_POWER / custody.pricing.tradeImpactFeeScalar)
@@ -301,8 +307,9 @@ The Pyth docs ([Best practices](https://docs.pyth.network/price-feeds/core/best-
   long:  liq = maxLossUsd <= collateralUsd ? price - maxPriceDiff : price + maxPriceDiff
   short: mirrored
   ```
-  The `Pricing` struct layout and the `BPS_POWER`/`RATE_POWER` values were not captured
-  **(verify at T-23)**.
+  `BPS_POWER` = 10,000 and `RATE_POWER` = 10^9 (CONFIRMED, the reference's `constants.ts`); the
+  `PricingParams` layout is in the `Custody` bullet above. `packages/jupiter` matches an independent
+  Python implementation of this formula exactly on two live positions (a 40x long, a 2x short).
 - **Borrow fees move the liquidation price over time.** Jupiter charges a utilization-based hourly
   borrow fee, not trader-to-trader funding ([Jupiter docs](https://docs.jup.ag/user-docs/trade/perps)),
   so the liquidation price drifts toward the mark over a long window.
