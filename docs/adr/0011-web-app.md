@@ -13,6 +13,7 @@ Date: 27 Sep 2026
 - `apps/web` uses the Next.js 16 App Router, with design tokens as CSS custom properties (no Tailwind).
 - Wallets: `@solana/wallet-adapter-react`, with Wallet Standard auto-detection.
 - Transactions are built by `packages/sdk` (`@solana/web3.js` 1.99 and `@anchor-lang/core` 1.2).
+  *Superseded in part by ADR 0015: the SDK encodes instructions itself, without `@anchor-lang/core`.*
 - `lightweight-charts` 5 draws price against the barrier.
 - **Server route handlers own the secrets:**
   - `/api/pyth/*` proxies Hermes (latest and SSE) with the API key.

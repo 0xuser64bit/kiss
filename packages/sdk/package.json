@@ -1,0 +1,14 @@
+{
+  "name": "@kiss/sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kiss client: PDAs, the quote codec, Ed25519 instruction, instruction builders and account fetchers (PROTOCOL.md)",
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "dependencies": {
+    "@solana/web3.js": "1.99.0"
+  }
+}

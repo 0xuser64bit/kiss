@@ -1,0 +1,1205 @@
+{
+  "address": "KissHwgk2Zaa98ZhVweTL2L3FjXNGYg3HBDv3g5pkpD",
+  "metadata": {
+    "name": "kiss",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Fully collateralized one-touch cover, resolved by permissionless Pyth proofs"
+  },
+  "instructions": [
+    {
+      "name": "fill_quote",
+      "discriminator": [
+        12,
+        116,
+        225,
+        132,
+        142,
+        74,
+        167,
+        253
+      ],
+      "accounts": [
+        {
+          "name": "buyer",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "maker",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  107,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "maker.authority",
+                "account": "Maker"
+              }
+            ]
+          }
+        },
+        {
+          "name": "cover",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  118,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "maker.authority",
+                "account": "Maker"
+              },
+              {
+                "kind": "arg",
+                "path": "nonce"
+              }
+            ]
+          }
+        },
+        {
+          "name": "buyer_usdc",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "instructions",
+          "address": "Sysvar1nstructions1111111111111111111111111"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "nonce",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "initialize",
+      "discriminator": [
+        175,
+        175,
+        109,
+        31,
+        13,
+        152,
+        155,
+        237
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "vault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "program",
+          "address": "KissHwgk2Zaa98ZhVweTL2L3FjXNGYg3HBDv3g5pkpD"
+        },
+        {
+          "name": "program_data"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "InitializeArgs"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "maker_deposit",
+      "discriminator": [
+        46,
+        129,
+        250,
+        94,
+        253,
+        139,
+        132,
+        180
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "maker",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  107,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "authority"
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority_usdc",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "maker_withdraw",
+      "discriminator": [
+        242,
+        250,
+        84,
+        3,
+        174,
+        189,
+        194,
+        43
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "maker"
+          ]
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "maker",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  107,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "maker.authority",
+                "account": "Maker"
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority_usdc",
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "prove_touch",
+      "discriminator": [
+        185,
+        63,
+        164,
+        110,
+        251,
+        155,
+        91,
+        9
+      ],
+      "accounts": [
+        {
+          "name": "cover",
+          "writable": true
+        },
+        {
+          "name": "price_update",
+          "docs": [
+            "Anchor's owner check against the ADR 0008 receiver is the first defence."
+          ]
+        },
+        {
+          "name": "config",
+          "docs": [
+            "The vault's authority."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "writable": true
+        },
+        {
+          "name": "buyer_usdc",
+          "docs": [
+            "Any USDC account the buyer owns."
+          ],
+          "writable": true
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "settle_expired",
+      "discriminator": [
+        187,
+        68,
+        57,
+        40,
+        121,
+        72,
+        73,
+        161
+      ],
+      "accounts": [
+        {
+          "name": "cover",
+          "writable": true
+        },
+        {
+          "name": "maker",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  107,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "cover.maker",
+                "account": "Cover"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "update_config",
+      "discriminator": [
+        29,
+        158,
+        252,
+        191,
+        10,
+        83,
+        219,
+        99
+      ],
+      "accounts": [
+        {
+          "name": "admin",
+          "signer": true,
+          "relations": [
+            "config"
+          ]
+        },
+        {
+          "name": "config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "args",
+          "type": {
+            "defined": {
+              "name": "UpdateConfigArgs"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "Config",
+      "discriminator": [
+        155,
+        12,
+        170,
+        224,
+        30,
+        250,
+        204,
+        130
+      ]
+    },
+    {
+      "name": "Cover",
+      "discriminator": [
+        104,
+        157,
+        160,
+        193,
+        104,
+        133,
+        228,
+        74
+      ]
+    },
+    {
+      "name": "Maker",
+      "discriminator": [
+        31,
+        255,
+        232,
+        61,
+        38,
+        28,
+        189,
+        147
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "Paused",
+      "msg": "Fills are paused"
+    },
+    {
+      "code": 6001,
+      "name": "NotUpgradeAuthority",
+      "msg": "Signer is not the program's upgrade authority"
+    },
+    {
+      "code": 6002,
+      "name": "Unauthorized",
+      "msg": "Signer is not the admin or the maker's authority"
+    },
+    {
+      "code": 6003,
+      "name": "InvalidConfig",
+      "msg": "A config value is out of bounds"
+    },
+    {
+      "code": 6004,
+      "name": "InvalidAmount",
+      "msg": "Amount must be greater than zero"
+    },
+    {
+      "code": 6005,
+      "name": "InsufficientFree",
+      "msg": "The maker's free balance is too low"
+    },
+    {
+      "code": 6006,
+      "name": "MissingEd25519Instruction",
+      "msg": "No Ed25519 instruction directly before fill_quote"
+    },
+    {
+      "code": 6007,
+      "name": "InvalidEd25519Instruction",
+      "msg": "Ed25519 instruction header, count, indices or offsets are invalid"
+    },
+    {
+      "code": 6008,
+      "name": "QuoteMalformed",
+      "msg": "Quote is not 229 bytes or doesn't decode"
+    },
+    {
+      "code": 6009,
+      "name": "QuoteDomain",
+      "msg": "Quote has the wrong domain or version"
+    },
+    {
+      "code": 6010,
+      "name": "QuoteProgram",
+      "msg": "Quote is for another program"
+    },
+    {
+      "code": 6011,
+      "name": "QuoteMint",
+      "msg": "Quote is for another USDC mint"
+    },
+    {
+      "code": 6012,
+      "name": "QuoteMaker",
+      "msg": "Quote signer, quote maker and maker account disagree"
+    },
+    {
+      "code": 6013,
+      "name": "QuoteNonce",
+      "msg": "Nonce argument differs from the signed nonce"
+    },
+    {
+      "code": 6014,
+      "name": "QuoteBuyer",
+      "msg": "Transaction signer is not the quote's buyer"
+    },
+    {
+      "code": 6015,
+      "name": "QuoteExpired",
+      "msg": "Quote has expired"
+    },
+    {
+      "code": 6016,
+      "name": "WindowTooShort",
+      "msg": "Window is shorter than the minimum after the start delay"
+    },
+    {
+      "code": 6017,
+      "name": "WindowTooLong",
+      "msg": "Window ends too far in the future"
+    },
+    {
+      "code": 6018,
+      "name": "InvalidBarrier",
+      "msg": "Barrier must be positive"
+    },
+    {
+      "code": 6019,
+      "name": "PayoutOutOfRange",
+      "msg": "Payout is out of range"
+    },
+    {
+      "code": 6020,
+      "name": "InvalidPremium",
+      "msg": "Premium must be positive and below the payout"
+    },
+    {
+      "code": 6021,
+      "name": "NotArmed",
+      "msg": "Cover is not armed"
+    },
+    {
+      "code": 6022,
+      "name": "ProofTooLate",
+      "msg": "Proof submitted after the grace period"
+    },
+    {
+      "code": 6023,
+      "name": "NotFullyVerified",
+      "msg": "Price update is not fully verified"
+    },
+    {
+      "code": 6024,
+      "name": "FeedMismatch",
+      "msg": "Price update is for another feed"
+    },
+    {
+      "code": 6025,
+      "name": "ExponentMismatch",
+      "msg": "Price update has another exponent"
+    },
+    {
+      "code": 6026,
+      "name": "OutsideWindow",
+      "msg": "Price update was published outside the window"
+    },
+    {
+      "code": 6027,
+      "name": "InvalidPrice",
+      "msg": "Price must be positive"
+    },
+    {
+      "code": 6028,
+      "name": "ConfidenceTooWide",
+      "msg": "Price confidence is wider than the cover allows"
+    },
+    {
+      "code": 6029,
+      "name": "NotCrossed",
+      "msg": "Price does not reach the barrier"
+    },
+    {
+      "code": 6030,
+      "name": "GraceNotElapsed",
+      "msg": "Too early to settle"
+    },
+    {
+      "code": 6031,
+      "name": "MathOverflow",
+      "msg": "Arithmetic overflow"
+    }
+  ],
+  "types": [
+    {
+      "name": "Config",
+      "docs": [
+        "PDA `[b\"config\"]`, 125 bytes."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "admin",
+            "type": "pubkey"
+          },
+          {
+            "name": "usdc_mint",
+            "type": "pubkey"
+          },
+          {
+            "name": "vault",
+            "type": "pubkey"
+          },
+          {
+            "name": "max_payout",
+            "type": "u64"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u16"
+          },
+          {
+            "name": "start_delay_secs",
+            "type": "u32"
+          },
+          {
+            "name": "grace_secs",
+            "type": "u32"
+          },
+          {
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          },
+          {
+            "name": "vault_bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Cover",
+      "docs": [
+        "PDA `[b\"cover\", maker authority, nonce as u64 LE]`, 189 bytes. Never closed in the MVP: its",
+        "existence is the replay protection for the quote's nonce (ADR 0006)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "maker",
+            "type": "pubkey"
+          },
+          {
+            "name": "buyer",
+            "type": "pubkey"
+          },
+          {
+            "name": "feed_id",
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "direction",
+            "type": {
+              "defined": {
+                "name": "Direction"
+              }
+            }
+          },
+          {
+            "name": "barrier",
+            "type": "i64"
+          },
+          {
+            "name": "expo",
+            "type": "i32"
+          },
+          {
+            "name": "window_start",
+            "type": "i64"
+          },
+          {
+            "name": "window_end",
+            "type": "i64"
+          },
+          {
+            "name": "grace_secs",
+            "type": "u32"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u16"
+          },
+          {
+            "name": "payout",
+            "type": "u64"
+          },
+          {
+            "name": "premium",
+            "type": "u64"
+          },
+          {
+            "name": "nonce",
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "type": {
+              "defined": {
+                "name": "CoverStatus"
+              }
+            }
+          },
+          {
+            "name": "trip_price",
+            "type": "i64"
+          },
+          {
+            "name": "trip_conf",
+            "type": "u64"
+          },
+          {
+            "name": "trip_publish_time",
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "CoverStatus",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Armed"
+          },
+          {
+            "name": "Tripped"
+          },
+          {
+            "name": "Expired"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Direction",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Down"
+          },
+          {
+            "name": "Up"
+          }
+        ]
+      }
+    },
+    {
+      "name": "InitializeArgs",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "max_payout",
+            "type": "u64"
+          },
+          {
+            "name": "max_conf_bps",
+            "type": "u16"
+          },
+          {
+            "name": "start_delay_secs",
+            "type": "u32"
+          },
+          {
+            "name": "grace_secs",
+            "type": "u32"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Maker",
+      "docs": [
+        "PDA `[b\"maker\", authority]`, 49 bytes."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "free",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PriceFeedMessage",
+      "repr": {
+        "kind": "c"
+      },
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "feed_id",
+            "docs": [
+              "`FeedId` but avoid the type alias because of compatibility issues with Anchor's `idl-build` feature."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "price",
+            "type": "i64"
+          },
+          {
+            "name": "conf",
+            "type": "u64"
+          },
+          {
+            "name": "exponent",
+            "type": "i32"
+          },
+          {
+            "name": "publish_time",
+            "docs": [
+              "The timestamp of this price update in seconds"
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "prev_publish_time",
+            "docs": [
+              "The timestamp of the previous price update. This field is intended to allow users to",
+              "identify the single unique price update for any moment in time:",
+              "for any time t, the unique update is the one such that prev_publish_time < t <= publish_time.",
+              "",
+              "Note that there may not be such an update while we are migrating to the new message-sending logic,",
+              "as some price updates on pythnet may not be sent to other chains (because the message-sending",
+              "logic may not have triggered). We can solve this problem by making the message-sending mandatory",
+              "(which we can do once publishers have migrated over).",
+              "",
+              "Additionally, this field may be equal to publish_time if the message is sent on a slot where",
+              "where the aggregation was unsuccesful. This problem will go away once all publishers have",
+              "migrated over to a recent version of pyth-agent."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "ema_price",
+            "type": "i64"
+          },
+          {
+            "name": "ema_conf",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PriceUpdateV2",
+      "docs": [
+        "A price update account. This account is used by the Pyth Receiver program to store a verified price update from a Pyth price feed.",
+        "It contains:",
+        "- `write_authority`: The write authority for this account. This authority can close this account to reclaim rent or update the account to contain a different price update.",
+        "- `verification_level`: The [`VerificationLevel`] of this price update. This represents how many Wormhole guardian signatures have been verified for this price update.",
+        "- `price_message`: The actual price update.",
+        "- `posted_slot`: The slot at which this price update was posted."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "write_authority",
+            "type": "pubkey"
+          },
+          {
+            "name": "verification_level",
+            "type": {
+              "defined": {
+                "name": "VerificationLevel"
+              }
+            }
+          },
+          {
+            "name": "price_message",
+            "type": {
+              "defined": {
+                "name": "PriceFeedMessage"
+              }
+            }
+          },
+          {
+            "name": "posted_slot",
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "UpdateConfigArgs",
+      "docs": [
+        "One `Option` per knob; `None` leaves it unchanged. There is no admin rotation in the MVP."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "max_payout",
+            "type": {
+              "option": "u64"
+            }
+          },
+          {
+            "name": "max_conf_bps",
+            "type": {
+              "option": "u16"
+            }
+          },
+          {
+            "name": "start_delay_secs",
+            "type": {
+              "option": "u32"
+            }
+          },
+          {
+            "name": "grace_secs",
+            "type": {
+              "option": "u32"
+            }
+          },
+          {
+            "name": "paused",
+            "type": {
+              "option": "bool"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "VerificationLevel",
+      "docs": [
+        "Pyth price updates are bridged to all blockchains via Wormhole.",
+        "Using the price updates on another chain requires verifying the signatures of the Wormhole guardians.",
+        "The usual process is to check the signatures for two thirds of the total number of guardians, but this can be cumbersome on Solana because of the transaction size limits,",
+        "so we also allow for partial verification.",
+        "",
+        "This enum represents how much a price update has been verified:",
+        "- If `Full`, we have verified the signatures for two thirds of the current guardians.",
+        "- If `Partial`, only `num_signatures` guardian signatures have been checked.",
+        "",
+        "# Warning",
+        "Using partially verified price updates is dangerous, as it lowers the threshold of guardians that need to collude to produce a malicious price update."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Partial",
+            "fields": [
+              {
+                "name": "num_signatures",
+                "type": "u8"
+              }
+            ]
+          },
+          {
+            "name": "Full"
+          }
+        ]
+      }
+    }
+  ],
+  "constants": [
+    {
+      "name": "CONFIG_SEED",
+      "type": "bytes",
+      "value": "[99, 111, 110, 102, 105, 103]"
+    },
+    {
+      "name": "COVER_SEED",
+      "type": "bytes",
+      "value": "[99, 111, 118, 101, 114]"
+    },
+    {
+      "name": "MAKER_SEED",
+      "type": "bytes",
+      "value": "[109, 97, 107, 101, 114]"
+    },
+    {
+      "name": "MAX_WINDOW_SECS",
+      "type": "i64",
+      "value": "2592000"
+    },
+    {
+      "name": "MIN_PAYOUT",
+      "type": "u64",
+      "value": "1000000"
+    },
+    {
+      "name": "MIN_WINDOW_SECS",
+      "type": "i64",
+      "value": "60"
+    },
+    {
+      "name": "QUOTE_DOMAIN",
+      "docs": [
+        "Domain separation and version of the signed quote (PROTOCOL.md §6.1). A format change bumps the",
+        "trailing counter."
+      ],
+      "type": {
+        "array": [
+          "u8",
+          16
+        ]
+      },
+      "value": "[75, 73, 83, 83, 95, 81, 85, 79, 84, 69, 95, 48, 48, 48, 48, 49]"
+    },
+    {
+      "name": "VAULT_SEED",
+      "type": "bytes",
+      "value": "[118, 97, 117, 108, 116]"
+    }
+  ]
+}

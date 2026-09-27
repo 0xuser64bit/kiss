@@ -14,7 +14,8 @@ One file per decision. A record is Accepted unless it says otherwise. To change 
 | [0008](0008-pyth-receiver-flavour-and-pins.md) | **Proposed:** Pyth receiver flavour and version pins, decided at the M0 gate |
 | [0009](0009-networks.md) | Program on devnet, positions read from mainnet, Surfpool locally, optional capped mainnet canary |
 | [0010](0010-stateless-services.md) | Maker bots and keeper hold no state: the chain is the database |
-| [0011](0011-web-app.md) | Web: Next.js 16, CSS custom properties, wallet-adapter, web3.js 1.x, `@anchor-lang/core`; secrets server-side |
+| [0011](0011-web-app.md) | Web: Next.js 16, CSS custom properties, wallet-adapter, web3.js 1.x; secrets server-side (the `@anchor-lang/core` part superseded by 0015) |
 | [0012](0012-admin-powers.md) | The admin can pause and tune new covers only; it can never move funds |
 | [0013](0013-pricing-numerics.md) | Float64 pricing in a pure package; integers on-chain; maker-safe rounding at the edges |
 | [0014](0014-spl-token-only.md) | Classic SPL Token only: Token-2022 mints and accounts are rejected |
+| [0015](0015-sdk-without-anchor-client.md) | The SDK encodes instructions and accounts itself, pinned to the IDL by tests (supersedes part of 0011) |
