@@ -11,6 +11,7 @@ next-env.d.ts
 target/
 .anchor/
 test-ledger/
+.surfpool/
 
 # secrets: never commit. Use .env.example as the template.
 .env
