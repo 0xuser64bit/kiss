@@ -5,11 +5,15 @@ Updated every session (`/status`). Newest first within each section. The Session
 
 ## Now
 
-- **Milestone:** M0, the spike. Not started.
-- **Next:** T-01 (toolchain), then T-02 (workspace).
-- **Waiting on the owner:** O-1 (Pyth API key) and O-2 (devnet SOL) before T-04.
-- **Last session:** 27 Sep, session 0. Repository set up: docs, ADRs, agent configuration. No product
-  code.
+- **Milestone:** M1 to M4 are built and verified on a local validator (Surfpool). M3's check is
+  met, M1's is 3 of 4 (the devnet deploy), and no gate has the owner's go yet.
+- **Next, with the owner's yes:** push `main` (O-9) so CI runs; deploy to devnet and initialize
+  (T-16); then the devnet scripts and `e2e:devnet` (T-21). With O-1: M0's live and historical
+  proofs, and accepting ADR 0008.
+- **Waiting on the owner:** O-1 (Pyth API key), O-9 (a yes to push), a yes to the devnet deploy,
+  O-13 (Playwright and axe as dev dependencies).
+- **Last session:** 27 Sep, session 2. Program, packages, maker, keeper, web app, local stack and
+  CI. Audit 1 recorded below. Nothing deployed and nothing pushed.
 
 ## Owner checklist
 
@@ -18,17 +22,18 @@ Things only Arth can do. An agent that needs one stops and asks with the exact s
 | # | Needed by | What | State |
 |---|---|---|---|
 | O-1 | T-04 | Pyth Terminal account and API key (free trial) → `PYTH_API_KEY` in `.env`. Confirm the trial lasts until 23 Oct, or approve Starter at $500 a month for one month. | Open |
-| O-2 | T-04, T-16 | About 6 devnet SOL to the deployer (`solana address`) via faucet.solana.com with GitHub sign-in | Open |
+| O-2 | T-04, T-16 | About 6 devnet SOL to the deployer (`solana address`) via faucet.solana.com with GitHub sign-in | Done: 9.9955 SOL on `3bdgsL3C…xb6CP` (27 Sep) |
 | O-3 | T-16 | Devnet USDC from faucet.circle.com for the makers and a buyer, or approve a tUSDC test mint | Open |
 | O-4 | M3 gate, demo | A small real Jupiter Perps SOL long on mainnet (5–10x, $10–20 collateral). Optional; the owner's own money. | Open |
 | O-5 | ~2 Oct | Register on hackathons.solana.com; share the rules text and any bounties when they're published | Open |
-| O-6 | T-25 | Approve the design direction | Open |
+| O-6 | T-25 | Approve the design direction | Done: "The Depth Ladder", chosen in chat (27 Sep) |
 | O-7 | T-32 | Hosting and RPC accounts: Vercel, Fly.io, an RPC provider's free tier | Open |
 | O-8 | T-33 | Mainnet canary go or no-go (about 2.5 SOL of rent plus about 20 USDC) | Open |
-| O-9 | T-22, T-34 | Create the GitHub repository (public at submission) and approve pushes | Open |
+| O-9 | T-22, T-34 | Create the GitHub repository (public at submission) and approve pushes | Repo exists (private; `main` at `b583e5d`). Pushes wait for a yes |
 | O-10 | T-34 | Review the README's AI disclosure table | Open |
 | O-11 | T-35 | Record the videos, or approve the agent's narration | Open |
 | O-12 | After judging | Move the upgrade authority to a hardware wallet or Squads v4 with a timelock | Open |
+| O-13 | T-30 | Approve `@playwright/test` and `axe-core` as dev dependencies for the smoke and axe checks | Open |
 
 ## Gates
 
@@ -38,43 +43,43 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 
 | Check | State | Result |
 |---|---|---|
-| A live update posted and read at `Full` by our program on devnet (or Surfpool) | — | |
-| A historical update (≥ 30 min old) posted and read at `Full` | — | |
-| One receiver flavour end to end; crates and npm resolve with Anchor 1.2 (ADR 0008) | — | |
-| The Pyth API key works for the stream and for history; rate limits noted | — | |
-| Cost (lamports, transactions, compute units) and latency (tick → confirmed) per proof | — | |
-| RESEARCH.md §8 questions 1–10 answered | — | |
+| A live update posted and read at `Full` by our program on devnet (or Surfpool) | Partial | On Surfpool, `prove_touch` reads a push-feed account in the receiver's exact layout (`e2e:local`), and a real mainnet `PriceUpdateV2` decodes in the SDK tests. Nothing posted through the receiver yet (O-1) |
+| A historical update (≥ 30 min old) posted and read at `Full` | Blocked | O-1 |
+| One receiver flavour end to end; crates and npm resolve with Anchor 1.2 (ADR 0008) | Partial | `pro-compatible` everywhere. Crates resolve (§8 Q3), and the npm receiver loads through its CommonJS build. Posting is unverified live (O-1) |
+| The Pyth API key works for the stream and for history; rate limits noted | Blocked | O-1 |
+| Cost (lamports, transactions, compute units) and latency (tick → confirmed) per proof | Partial | LiteSVM: a fill is 900 bytes and ~49k CU; three proofs in one transaction ~74k CU. Devnet latency not measured |
+| RESEARCH.md §8 questions 1–10 answered | Partial | 3, 5, 9 and 10 answered; 1, 2, 4 and 6 need O-1; 7 and 8 open |
 
 ### M1 gate: the program (target 30 Sep)
 
 | Check | State | Result |
 |---|---|---|
-| Every PROTOCOL.md §4 test green | — | |
-| The invariant test green: ≥ 10,000 steps, ≥ 50 seeds | — | |
-| Audit #1 findings fixed or ticketed | — | |
-| Deployed and initialized on devnet; program id recorded | — | |
+| Every PROTOCOL.md §4 test green | Done | `cargo test -p kiss`: 11 unit, 83 LiteSVM (27 Sep, `56280f7`) |
+| The invariant test green: ≥ 10,000 steps, ≥ 50 seeds | Done | 64 seeds × 200 steps = 12,800 in the suite; a 128,000-step run also green |
+| Audit #1 findings fixed or ticketed | Done | Audit 1 below: no program findings; the open items are ticketed (T-37, T-38) |
+| Deployed and initialized on devnet; program id recorded | Blocked | Needs the owner's yes. Program id `KissHwgk2Zaa98ZhVweTL2L3FjXNGYg3HBDv3g5pkpD` |
 
 ### M2 gate: the services (target 1 Oct)
 
 | Check | State | Result |
 |---|---|---|
-| `pnpm e2e:devnet` green twice in a row: a real touch paid, an expiry credited, the invariant checked on-chain after every step | — | |
-| Transaction signatures recorded here | — | |
+| `pnpm e2e:devnet` green twice in a row: a real touch paid, an expiry credited, the invariant checked on-chain after every step | Blocked | T-16, T-21. The local equivalent, `pnpm e2e:local`, was green 4 times (27 Sep), the last with the maker's cluster-clock change |
+| Transaction signatures recorded here | — | Local-validator signatures only, which prove nothing on a shared cluster |
 
 ### M3 gate: positions (target 2 Oct)
 
 | Check | State | Result |
 |---|---|---|
-| Liquidation price within 0.5% of Jupiter's UI (O-4), or an exact match to the reference on fixtures | — | |
+| Liquidation price within 0.5% of Jupiter's UI (O-4), or an exact match to the reference on fixtures | Done | Fixture parity: two live mainnet positions match an independent Python implementation to the micro-dollar (`0a4ebb8`) |
 
 ### M4 gate: the web app and feature freeze (4 Oct, 23:59 UTC)
 
 | Check | State | Result |
 |---|---|---|
-| Wallet connect → armed cover in under 60 s on devnet | — | |
-| A real touch shows its proof card | — | |
-| Usable at 375 px; axe clean on key pages | — | |
-| Ed25519 → `fill_quote` adjacency survives Phantom, Solflare and Backpack | — | |
+| Wallet connect → armed cover in under 60 s on devnet | Local only | On Surfpool with the dev wallet: faucet, offers, buy (mouse and keyboard-only) in well under 60 s. Devnet not deployed |
+| A real touch shows its proof card | Local only | A touch from an injected price, proven by the keeper, shows its proof card. Not a market touch |
+| Usable at 375 px; axe clean on key pages | Partial | 375 px checked on every page. axe not run (O-13). Instead: a structural check on 6 pages and computed WCAG contrast for every token pair |
+| Ed25519 → `fill_quote` adjacency survives Phantom, Solflare and Backpack | — | Not tested: no extension wallets in the agent's browser |
 
 ### M5 gate: ship (8 Oct, 12:00 UTC)
 
@@ -93,42 +98,44 @@ check. Agent: `program` = program-engineer, `offchain` = offchain-engineer, `web
 
 | ID | M | Work | Depends | Agent | Verify | State |
 |---|---|---|---|---|---|---|
-| T-01 | M0 | Toolchain: `avm install 1.2.0 && avm use 1.2.0`; record the versions in RESEARCH.md §1 | — | lead | `anchor --version` is 1.2.0; the table updated | todo |
-| T-02 | M0 | Workspace: root `package.json` scripts (AGENTS.md → Commands), `pnpm-workspace.yaml`, `tsconfig.json`, `biome.json`, `vitest.config.ts`, `Anchor.toml`, Cargo workspace (release `overflow-checks = true`), `programs/pyth-spike` | T-01 | lead | `pnpm check` runs; `anchor build` builds the spike | todo |
-| T-03 | M0 | `pyth-spike`: one instruction running PROTOCOL.md §4.6 checks 3–7 on a `PriceUpdateV2` and logging the result; LiteSVM tests with synthetic updates (`Full` passes, `Partial` fails, window edges) | T-02 | program | `cargo test` green; the fixture helper reusable in M1 | todo |
-| T-04 | M0 | `spike/post-proof.ts`: post a live and a ≥ 30-minute-old update on devnet (and Surfpool) and call the spike; measure cost and latency | T-03, O-1, O-2 | offchain | Signatures, `Full`, `publish_time` and measurements recorded in RESEARCH.md §8 | todo |
-| T-05 | M0 | Accept ADR 0008: flavour, exact versions, measurements | T-04 | lead | ADR 0008 says Accepted; lockfiles match it | todo |
-| T-06 | M0 | **M0 gate**: fill the table, report, stop | T-01…T-05 | lead | Owner's go or no-go | todo |
-| T-07 | M1 | `programs/kiss` skeleton: constants, state in exact field order, errors, the quote codec, the Ed25519 parser as pure functions | T-06 | program | Unit tests: golden message decodes to §6.4 fields; golden Ed25519 data parses; each malformed header, index, offset and length rejected; account sizes (`8 + INIT_SPACE`) are 125, 49 and 189 bytes | todo |
-| T-08 | M1 | `initialize` (upgrade-authority gate) and `update_config`; a LiteSVM harness with `ProgramData` | T-07 | program | PROTOCOL.md §4.1–4.2 tests | todo |
-| T-09 | M1 | `maker_deposit` and `maker_withdraw` | T-08 | program | §4.3–4.4 tests | todo |
-| T-10 | M1 | `fill_quote` | T-09 | program | Every §4.5 test, including offset redirection and replay | todo |
-| T-11 | M1 | `prove_touch` | T-10 | program | Every §4.6 test, including window edges, grace edge and the batch of 3 | todo |
-| T-12 | M1 | `settle_expired` | T-11 | program | §4.7 tests; the time partition | todo |
-| T-13 | M1 | The invariant property test, I1–I6 | T-12 | program | ≥ 10,000 steps over ≥ 50 seeds, green | todo |
-| T-14 | M1 | Delete `programs/pyth-spike`; move the fixture helper into the kiss tests | T-11 | program | The workspace builds; all tests green | todo |
-| T-15 | M1 | `/audit` #1 on the program; one commit per fix | T-13 | lead | Findings table in Audits; none open above Low without a ticket | todo |
-| T-16 | M1 | Devnet deploy (owner approves) and `initialize` with the devnet defaults; decide Circle USDC or tUSDC; record the program id in `.env.example`, README and here | T-15, O-2, O-3 | lead | `solana program show`; Config read back; **M1 gate** | todo |
-| T-17 | M2 | `packages/pricing`: touch probability, ask, premium, delta, EWMA, liquidation readout | T-06 | offchain | PRICING.md golden vectors at the stated tolerances; fast-check properties | todo |
-| T-18 | M2 | `packages/sdk`: IDL copy script, PDAs, `encodeQuote`/`decodeQuote`, the Ed25519 instruction builder, builders for all 7 instructions, account fetchers with `memcmp` | T-12 | offchain | Golden vector round trip; the builder's Ed25519 data matches the golden sha256; offsets match §3 | todo |
-| T-19 | M2 | `apps/maker`: `/health`, `/quote`, Hermes prices, the policy, `node:crypto` signing, rate limit, CORS, JSON logs; runs as A (fixed) and B (EWMA) | T-17, T-18 | offchain | Unit tests (validation, each refusal, the signature verifies, the message decodes to the request); a local quote decodes in the SDK | todo |
-| T-20 | M2 | `apps/keeper`: watch, stream, prove (batching, idempotent ATA create), settle, `/health`, and the CLI `prove --cover --at [--dry-run]` | T-18 | offchain | Unit tests for trigger selection; exercised by T-21 | todo |
-| T-21 | M2 | `scripts/`: `init-config`, `fund-maker`, `arm-demo`, `e2e-devnet` | T-16, T-19, T-20 | offchain | **M2 gate**: `pnpm e2e:devnet` green twice; signatures recorded | todo |
-| T-22 | M2 | CI (GitHub Actions): lint, typecheck, Vitest, program tests, gitleaks over the full history, `pnpm audit`; actions pinned by SHA | T-17, O-9 | lead | A green run on GitHub | todo |
-| T-23 | M3 | `packages/jupiter`: 9 position PDAs, `Position`/`Custody` decode (IDL vendored with attribution), liquidation price, mainnet fixtures | T-06 | offchain | Fixture tests; `BPS_POWER`/`RATE_POWER` and the `Pricing` layout verified from the IDL (RESEARCH.md §4) | todo |
-| T-24 | M3 | Liquidation readout: Jupiter + pricing, with the trigger buffer | T-17, T-23 | offchain | **M3 gate** (O-4, or fixture parity) | todo |
-| T-25 | M4 | Design direction with the impeccable skill: tokens, key screens, the proof card; owner approval | O-6 | web | Owner approves | todo |
-| T-26 | M4 | `apps/web` shell: Next.js 16, CSS tokens, wallet-adapter, network badges, env validation, `/api/pyth/*` and `/api/positions`, CSP | T-18, T-25 | web | Builds; route handlers keep secrets server-side (grep the client bundle) | todo |
-| T-27 | M4 | Cover ticket: position or manual → trigger (buffer) → window → payout → probability table → quote race (decode, compare, TTL) → buy | T-19, T-24, T-26 | web | A buy on devnet from the UI in under 60 s | todo |
-| T-28 | M4 | My covers and cover detail: price-versus-trigger chart, window shading, proof card, live status | T-20, T-26 | web | A demo touch shows up with its proof card | todo |
-| T-29 | M4 | Makers page (balances, exposure, delta and hedge as display) and the how-it-works page | T-26 | web | Numbers match the SDK and pricing outputs | todo |
-| T-30 | M4 | Playwright smoke and axe (no wallet), 375 px; manual wallet adjacency check (ADR 0007) | T-27…T-29 | web | **M4 gate**; feature freeze | todo |
+| T-01 | M0 | Toolchain: `avm install 1.2.0 && avm use 1.2.0`; record the versions in RESEARCH.md §1 | — | lead | `anchor --version` is 1.2.0; the table updated | done · anchor-cli 1.2.0 |
+| T-02 | M0 | Workspace: root `package.json` scripts (AGENTS.md → Commands), `pnpm-workspace.yaml`, `tsconfig.json`, `biome.json`, `vitest.config.ts`, `Anchor.toml`, Cargo workspace (release `overflow-checks = true`), `programs/pyth-spike` | T-01 | lead | `pnpm check` runs; `anchor build` builds the spike | done · `7a2031e`, `0ff3e40` |
+| T-03 | M0 | `pyth-spike`: one instruction running PROTOCOL.md §4.6 checks 3–7 on a `PriceUpdateV2` and logging the result; LiteSVM tests with synthetic updates (`Full` passes, `Partial` fails, window edges) | T-02 | program | `cargo test` green; the fixture helper reusable in M1 | skipped · `prove_touch`'s LiteSVM tests cover checks 3–7 with synthetic `Full`/`Partial` updates |
+| T-04 | M0 | `spike/post-proof.ts`: post a live and a ≥ 30-minute-old update on devnet (and Surfpool) and call the spike; measure cost and latency | T-03, O-1, O-2 | offchain | Signatures, `Full`, `publish_time` and measurements recorded in RESEARCH.md §8 | blocked · O-1 |
+| T-05 | M0 | Accept ADR 0008: flavour, exact versions, measurements | T-04 | lead | ADR 0008 says Accepted; lockfiles match it | blocked · T-04 |
+| T-06 | M0 | **M0 gate**: fill the table, report, stop | T-01…T-05 | lead | Owner's go or no-go | open · partial table above |
+| T-07 | M1 | `programs/kiss` skeleton: constants, state in exact field order, errors, the quote codec, the Ed25519 parser as pure functions | T-06 | program | Unit tests: golden message decodes to §6.4 fields; golden Ed25519 data parses; each malformed header, index, offset and length rejected; account sizes (`8 + INIT_SPACE`) are 125, 49 and 189 bytes | done · `7a2031e` |
+| T-08 | M1 | `initialize` (upgrade-authority gate) and `update_config`; a LiteSVM harness with `ProgramData` | T-07 | program | PROTOCOL.md §4.1–4.2 tests | done · `52ba704` |
+| T-09 | M1 | `maker_deposit` and `maker_withdraw` | T-08 | program | §4.3–4.4 tests | done · `52ba704` |
+| T-10 | M1 | `fill_quote` | T-09 | program | Every §4.5 test, including offset redirection and replay | done · `52ba704` |
+| T-11 | M1 | `prove_touch` | T-10 | program | Every §4.6 test, including window edges, grace edge and the batch of 3 | done · `52ba704` |
+| T-12 | M1 | `settle_expired` | T-11 | program | §4.7 tests; the time partition | done · `52ba704` |
+| T-13 | M1 | The invariant property test, I1–I6 | T-12 | program | ≥ 10,000 steps over ≥ 50 seeds, green | done · `730a436`, `e6c7d1c` |
+| T-14 | M1 | Delete `programs/pyth-spike`; move the fixture helper into the kiss tests | T-11 | program | The workspace builds; all tests green | n/a · no spike program was created |
+| T-15 | M1 | `/audit` #1 on the program; one commit per fix | T-13 | lead | Findings table in Audits; none open above Low without a ticket | done · Audit 1 (lead session) |
+| T-16 | M1 | Devnet deploy (owner approves) and `initialize` with the devnet defaults; decide Circle USDC or tUSDC; record the program id in `.env.example`, README and here | T-15, O-2, O-3 | lead | `solana program show`; Config read back; **M1 gate** | blocked · the owner's yes |
+| T-17 | M2 | `packages/pricing`: touch probability, ask, premium, delta, EWMA, liquidation readout | T-06 | offchain | PRICING.md golden vectors at the stated tolerances; fast-check properties | done · `0ff3e40` |
+| T-18 | M2 | `packages/sdk`: IDL copy script, PDAs, `encodeQuote`/`decodeQuote`, the Ed25519 instruction builder, builders for all 7 instructions, account fetchers with `memcmp` | T-12 | offchain | Golden vector round trip; the builder's Ed25519 data matches the golden sha256; offsets match §3 | done · `2548dc8` |
+| T-19 | M2 | `apps/maker`: `/health`, `/quote`, Hermes prices, the policy, `node:crypto` signing, rate limit, CORS, JSON logs; runs as A (fixed) and B (EWMA) | T-17, T-18 | offchain | Unit tests (validation, each refusal, the signature verifies, the message decodes to the request); a local quote decodes in the SDK | done · `fa36d17`, `e174bf6` |
+| T-20 | M2 | `apps/keeper`: watch, stream, prove (batching, idempotent ATA create), settle, `/health`, and the CLI `prove --cover --at [--dry-run]` | T-18 | offchain | Unit tests for trigger selection; exercised by T-21 | done · `2a80f38`; the Hermes path is unverified live (O-1) |
+| T-21 | M2 | `scripts/`: `init-config`, `fund-maker`, `arm-demo`, `e2e-devnet` | T-16, T-19, T-20 | offchain | **M2 gate**: `pnpm e2e:devnet` green twice; signatures recorded | todo · local counterparts exist (`scripts/local-stack.ts`, `e2e:local`) |
+| T-22 | M2 | CI (GitHub Actions): lint, typecheck, Vitest, program tests, gitleaks over the full history, `pnpm audit`; actions pinned by SHA | T-17, O-9 | lead | A green run on GitHub | partial · `56280f7`, every step green locally; a GitHub run needs a push |
+| T-23 | M3 | `packages/jupiter`: 9 position PDAs, `Position`/`Custody` decode (IDL vendored with attribution), liquidation price, mainnet fixtures | T-06 | offchain | Fixture tests; `BPS_POWER`/`RATE_POWER` and the `Pricing` layout verified from the IDL (RESEARCH.md §4) | done · `0a4ebb8` |
+| T-24 | M3 | Liquidation readout: Jupiter + pricing, with the trigger buffer | T-17, T-23 | offchain | **M3 gate** (O-4, or fixture parity) | done · fixture parity; the ticket's position mode puts the trigger 0.5% before liquidation |
+| T-25 | M4 | Design direction with the impeccable skill: tokens, key screens, the proof card; owner approval | O-6 | web | Owner approves | done · O-6; `apps/web/DESIGN.md` (`455be9e`) |
+| T-26 | M4 | `apps/web` shell: Next.js 16, CSS tokens, wallet-adapter, network badges, env validation, `/api/pyth/*` and `/api/positions`, CSP | T-18, T-25 | web | Builds; route handlers keep secrets server-side (grep the client bundle) | done · `7314ffe`; no server-only env name in the client bundle |
+| T-27 | M4 | Cover ticket: position or manual → trigger (buffer) → window → payout → probability table → quote race (decode, compare, TTL) → buy | T-19, T-24, T-26 | web | A buy on devnet from the UI in under 60 s | done locally · `4170756`, `1cd7978` |
+| T-28 | M4 | My covers and cover detail: price-versus-trigger chart, window shading, proof card, live status | T-20, T-26 | web | A demo touch shows up with its proof card | done locally · `033cabb` |
+| T-29 | M4 | Makers page (balances, exposure, delta and hedge as display) and the how-it-works page | T-26 | web | Numbers match the SDK and pricing outputs | done · `7af6209`, `7314ffe` |
+| T-30 | M4 | Playwright smoke and axe (no wallet), 375 px; manual wallet adjacency check (ADR 0007) | T-27…T-29 | web | **M4 gate**; feature freeze | partial · 375 px, keyboard and contrast checked by hand; Playwright and axe wait on O-13; wallets untested |
 | T-31 | M5 | `/audit` #2 across everything; one commit per fix | T-30 | lead | Audits table clean | todo |
 | T-32 | M5 | Hosting: web on Vercel; makers and keeper on Fly.io; RPC provider; secrets; health checks; alive until 23 Oct | O-7, T-30 | lead | The live URL and health endpoints green from outside | todo |
 | T-33 | M5 | Mainnet canary: deploy, `initialize` with `max_payout` 10 USDC, one real cover | O-8, T-31 | lead | Mainnet signatures recorded | todo |
 | T-34 | M5 | README final (why Solana, verify a proof yourself, ids, links, AI disclosure, disclosures); consolidate the docs | T-31, O-10 | lead | Owner read-through | todo |
 | T-35 | M5 | Pitch (≤ 3:00) and technical (≤ 5:00) videos per DEMO.md | T-32, O-11 | lead | Uploaded; links work logged out | todo |
 | T-36 | M5 | Submit by 8 Oct 12:00 UTC; the keep-alive plan | T-34, T-35 | lead | **M5 gate** | todo |
+| T-37 | M5 | Throttle `/api/positions` before a public deploy (A1-4): per-client limit behind the host's trusted proxy header, plus a global cap on in-flight mainnet reads | T-32 | web | A spray of random wallets gets 429 while one wallet's polling still works | todo |
+| T-38 | M2 | Makers refuse to quote while the cluster clock lags this machine's by more than the start delay (A1-3); spec first (PRICING.md §4, PROTOCOL.md §8) | T-19 | offchain | A maker test with the cluster clock behind refuses with the new reason | todo |
 
 **Stretch, only after the M4 gate:** S-1 Phoenix positions (Hawkeye) · S-2 auto-rescue into Phoenix
 margin (Rise CPI) · S-3 a Blink for a cover · S-4 a two-tick or TWAP trip rule · S-5 closing covers
@@ -141,8 +148,43 @@ the videos.
 
 ## Audits
 
-None yet. `/audit` appends a table here: date, commit range, and for each finding its ID, severity,
-area, finding, fix commit and state.
+### Audit 1: 27 Sep, 562af45..7ae8ae0, all
+
+Run by the lead session. The `security-auditor` subagent was not used: the owner hadn't asked for
+subagents this session. It read the whole money path: the seven instructions, the Ed25519 parser,
+the quote codec, the SDK's `verifyQuote`, the keeper's proof path and the web app's server routes.
+Items 1, 2 and 5 were found and fixed during the web work; the audit confirmed the fixes.
+
+| ID | Severity | Area | Finding | Fix commit | State |
+|---|---|---|---|---|---|
+| A1-1 | Medium | web | Offers were rendered inside the trigger rung, so clicking Buy or Ask again also picked the rung and moved the trigger. Quote answers arriving after the terms changed were still shown, beside terms they weren't signed for. A buyer could see one trigger and buy another | `4170756` | fixed |
+| A1-2 | Medium | maker | `valid_until` and the window checks used the machine clock; the program uses the cluster's. On Surfpool (5 s ahead) quotes lived ~5 s; on a real cluster, validity would move with its drift | `e174bf6` | fixed |
+| A1-3 | Medium | protocol | If the cluster clock lags real time by more than the start delay, a price published before the fill lands inside the window (past-posting against the maker) | `7ae8ae0` documents it | open → T-38 |
+| A1-4 | Medium | web | `/api/positions` isn't throttled: spraying wallet addresses spends the server's mainnet RPC quota | — | open → T-37 |
+| A1-5 | Low | web | The API routes returned upstream error messages, which could carry a keyed RPC URL | `7314ffe` | fixed |
+| A1-6 | Low | keeper | Keyless proofs can miss a touch that lasts a single push-feed update (5 s on mainnet, ~320 s on devnet). PROTOCOL.md §9 already says so; Hermes closes it | — | open · O-1 |
+
+Checked and fine:
+- **`fill_quote`.** Terms come only from the Ed25519 instruction at current − 1: exactly one
+  signature, all three indices `0xFFFF`, bounds-checked offsets, a 229-byte message. Domain,
+  program, mint, maker (signer and account), nonce and buyer are all bound. The cover PDA's `init`
+  blocks replay. A CPI caller gains nothing, since the quote binds the buyer signer. I1 holds: vault
+  +premium, free −(payout − premium), escrow +payout.
+- **`prove_touch`.** It checks `Full`, feed, exponent, window, confidence, direction and the
+  deadline. The payout can only go to a USDC account whose authority is `cover.buyer`. The owner
+  check pins the `pro-compatible` receiver.
+- **`settle_expired`.** It credits only `cover.maker`'s PDA, and `≤`/`>` on the same deadline makes
+  prove and settle disjoint.
+- **Withdraw and admin.** `maker_withdraw` needs the maker's authority and free balance.
+  `update_config` needs the admin and tunes new covers only.
+- **`verifyQuote`.** It decodes the signed bytes (length, domain, direction byte), verifies against
+  `quote.maker`, and matches every term to the request. The UI shows only the signed premium.
+- **Keeper.** It recreates a missing buyer USDC account, idempotently, before proving.
+- **Web.** No server-only env name reaches the client bundle. The CSP uses a per-request nonce, a
+  `connect-src` allowlist and `frame-ancestors 'none'`. The faucet answers 404 unless the app points
+  at localnet over loopback, and the dev wallet exists only on localnet.
+- **Supply chain and secrets.** gitleaks is clean over 35 commits and the working tree. `pnpm
+  audit` finds 4 advisories, all assessed unreachable (SECURITY.md S26).
 
 ## Corrections
 
@@ -162,4 +204,5 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 | Date | Session | What happened |
 |---|---|---|
 | 27 Sep | 0 | Idea chosen. The strategy report is outside the repo, in `../discuss/reports/`, and calls it AIRBAG; renamed Tripwire because the owner already has a project called Airbag. Repository set up: brief, research, protocol and pricing specs with golden vectors, ADRs 0001–0013, architecture, security, demo plan, this backlog, and the agent configuration (AGENTS.md, CLAUDE.md, `.claude/`). No product code. |
+| 27 Sep | 2 | The build, M1 to M4, on a local validator. Program: Anchor 1.2, SBPF v2; 11 unit, 83 LiteSVM and the invariant test. Packages: pricing (40 tests), sdk (41) and jupiter (6, with live parity). Services: maker (15) and keeper (4) on keyless push feeds; `e2e:local` and `dev:local` on Surfpool. Web app: Next.js 16 with the Depth Ladder design, checked in a browser (mouse and keyboard buys, the proof card, 375 px, contrast). CI and Audit 1. Fixed along the way: the keeper's and the maker's clocks, the offers bubbling into the ladder, stale quote answers, echoed upstream errors, and AA contrast on the trigger wash. Nothing deployed, pushed or funded. The spike (T-03 to T-05) is skipped or blocked, pending O-1. |
 | 27 Sep | 1 | Rename: repository `tripwire/` → `kiss/`; brand Tripwire → Kiss everywhere, including `programs/kiss`, `KISS_*` env vars and the `KissError` type; `QUOTE_DOMAIN` → `KISS_QUOTE_00001` with §6.4 golden vectors regenerated from the Appendix A script (same seeds, `verifies true`). No product code exists yet, so the rename touches docs and config only. |
