@@ -56,19 +56,18 @@ export interface Stack {
 
 export function requireBuild() {
   const so = join(ROOT, 'target/deploy/kiss.so');
-  const programKeypair = join(ROOT, 'target/deploy/kiss-keypair.json');
-  if (!existsSync(so) || !existsSync(programKeypair)) {
+  if (!existsSync(so)) {
     console.error('Build the program first: pnpm program:build');
     process.exit(2);
   }
-  return { so, programKeypair };
+  return { so };
 }
 
 export async function startStack(
   o: StackOptions,
   onStep: (message: string) => void = () => {},
 ): Promise<Stack> {
-  const { so, programKeypair } = requireBuild();
+  const { so } = requireBuild();
   mkdirSync(o.dir, { recursive: true });
   const children: ChildProcess[] = [];
   const rpc = `http://127.0.0.1:${o.rpcPort}`;
@@ -137,13 +136,16 @@ export async function startStack(
       );
     }
 
+    // The vanity program keypair never leaves the owner's machine, so the build is deployed under a
+    // throwaway id and Surfpool clones it to the declared id, upgrade authority included.
     onStep('Deploy the program (upgradeable; the admin is its upgrade authority)');
+    const staging = Keypair.generate();
     const deploy = start('deploy', 'solana', [
       'program',
       'deploy',
       so,
       '--program-id',
-      programKeypair,
+      writeKeypair(o.dir, 'program-staging', staging),
       '--keypair',
       writeKeypair(o.dir, 'admin', admin),
       '--url',
@@ -153,6 +155,10 @@ export async function startStack(
     ]);
     const code = await new Promise<number | null>((r) => deploy.on('exit', r));
     if (code !== 0) throw new Error(`deploy failed:\n${log('deploy')}`);
+    await cheat('surfnet_cloneProgramAccount', [
+      staging.publicKey.toBase58(),
+      KISS_PROGRAM_ID.toBase58(),
+    ]);
 
     onStep('tUSDC, funded makers, initialize, deposits');
     const mint = await createMint(connection, admin, mintAuthority.publicKey);
