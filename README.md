@@ -4,9 +4,13 @@
 collateralized contract that pays you if the price touches your trigger. Competing makers quote it,
 and anyone can resolve it with a signed Pyth price.
 
-> **Status, 27 Sep 2026: design and plan only.** This repository holds the specs, decisions and
-> backlog; no program is deployed yet. Built for the Solana Foundation Perps and Prediction Markets
-> hackathon, and meant to outlive it. Work started on 27 Sep 2026.
+> **Status, 27 Sep 2026: built and tested on a local validator; not deployed anywhere.**
+> - The program, the SDK, two makers, the keeper and the web app work end to end on an offline
+>   Surfpool validator, with real mainnet prices and positions.
+> - Devnet and mainnet deploys, the Pyth API path (historical proofs) and real browser wallets are
+>   still ahead; [docs/STATUS.md](docs/STATUS.md) has the details.
+>
+> Built for the Solana Foundation Perps and Prediction Markets hackathon, and meant to outlive it.
 
 ## How it works
 
@@ -34,6 +38,33 @@ every payout is funded before the cover exists.
 - **The positions are already here.** Jupiter Perps accounts are public, so Kiss reads your
   liquidation price straight from chain.
 
+## Run it locally
+
+You need Node 24 and pnpm 11. For the program you also need Rust (the repository pins 1.89.0),
+Solana CLI 3.1.15, anchor-cli 1.2.0 and Surfpool 1.2.1. No accounts, keys or tokens are required.
+
+```bash
+pnpm install
+pnpm check            # lint, typecheck, 106 TypeScript tests, program build and 94 Rust tests
+pnpm e2e:local        # the whole system on an offline validator, checked step by step
+```
+
+`pnpm e2e:local` deploys the real program to Surfpool and starts both makers and the keeper from
+their production entry points. A buyer then races the two makers' signed quotes and buys a cover. A
+price touch follows, which the keeper proves and pays, then an expiry, which the keeper settles.
+Solvency is checked to the unit after every step.
+
+To use the web app against the same kind of stack:
+
+```bash
+pnpm dev:local        # validator, makers and keeper; prices mirrored from mainnet every 2 s
+pnpm dev:web          # then open http://localhost:3000
+```
+
+On a local validator the app offers a throwaway keypair wallet and a faucet (2 SOL and 1,000 test
+USDC), so the whole flow works without a browser extension. `KISS_LOCAL_PRICE=walk pnpm dev:local`
+replaces the mirrored prices with a synthetic random walk, for touching a trigger quickly.
+
 ## What's here
 
 | Path | What |
@@ -47,6 +78,10 @@ every payout is funded before the cover exists.
 | [docs/adr/](docs/adr/) | Design decisions |
 | [docs/STATUS.md](docs/STATUS.md) | Backlog, gates and progress |
 | [docs/DEMO.md](docs/DEMO.md) | The demo script and submission checklist |
+| `programs/kiss` | The Anchor program and its LiteSVM tests, including the invariant test |
+| `packages/` | `pricing` (the model), `sdk` (quote codec, instructions, accounts), `jupiter` (positions) |
+| `apps/` | `maker` (the RFQ server), `keeper` (proofs and settlement), `web` (the Next.js app) |
+| `scripts/` | The local stack, `e2e:local` and `dev:local` |
 | [AGENTS.md](AGENTS.md) | How coding agents work in this repository |
 
 ## AI disclosure
@@ -58,7 +93,8 @@ This project is built with AI coding tools. What was made by whom:
 | The idea and the choice to build it | Owner (Arth), from an AI-assisted strategy review | n/a |
 | Research, specs, ADRs and all documentation in `docs/` | Claude Code (Anthropic, Claude Opus 5.5) | Pending |
 | Agent configuration (`AGENTS.md`, `CLAUDE.md`, `.claude/`) | Claude Code (Anthropic, Claude Opus 5.5) | Pending |
-| All code, tests and CI | Not written yet | — |
+| The program, packages, services, web app, tests and CI | Claude Code (Anthropic, Claude Opus 5.5) | Pending |
+| The web app's design direction ("The Depth Ladder") | Owner's choice among directions Claude Code proposed | Chosen in chat, 27 Sep |
 
 Commits carry no co-author trailer (the owner's convention, carried over from Airbag), so this table is
 the disclosure of record. It's updated as the owner reviews each part.

@@ -24,33 +24,37 @@ first, in the same commit as the code, and log it in STATUS.md → Corrections.
 
 ## Commands
 
-The workspace is scaffolded in T-02. Until then, only the docs exist and none of these scripts do.
 Keep this block in sync with `package.json`.
 
 ```bash
 pnpm install
-pnpm check            # lint + typecheck + test + program:test (what CI runs)
+pnpm check            # lint + typecheck + test + program:test (CI also runs audit, gitleaks, build:web)
 pnpm lint             # biome check .
 pnpm format           # biome check --write .
-pnpm typecheck        # tsc --noEmit across packages and apps
+pnpm typecheck        # tsc over the workspace, then over apps/web
 pnpm test             # vitest run (TypeScript)
-pnpm program:build    # anchor build, then copy the IDL into packages/sdk
-pnpm program:test     # anchor build && cargo test (LiteSVM, including the invariant test)
+pnpm program:build    # anchor build --arch v2, then copy the IDL into packages/sdk
+pnpm program:test     # program:build && cargo test -p kiss (LiteSVM, including the invariant test)
 pnpm dev:maker        # apps/maker as A on :8787 (MAKER_NAME=B MAKER_PORT=8788 for B)
-pnpm dev:keeper       # apps/keeper on :8790, against $SOLANA_CLUSTER
+pnpm dev:keeper       # apps/keeper on :8790, against $SOLANA_RPC_URL
+pnpm e2e:local        # the whole system on an offline Surfpool: race, fill, proof, expiry, I1 each step
+pnpm dev:local        # a long-running local stack for the web app; writes apps/web/.env.local
 pnpm dev:web          # apps/web on :3000
-pnpm e2e:devnet       # scripts/e2e-devnet.ts: the M2 gate
-surfpool start        # local mainnet fork: real Pyth receiver and Jupiter accounts
+pnpm build:web        # next build
+pnpm audit --prod     # fails on any advisory not assessed in pnpm-workspace.yaml (SECURITY.md S26)
 gitleaks git . --redact              # secret scan over the history (before every push)
 gitleaks git . --redact --pre-commit # secret scan over uncommitted changes
 ```
+
+`pnpm e2e:devnet` (the M2 gate) doesn't exist yet: T-21 writes it after the devnet deploy.
 
 Scripts run with `node --env-file-if-exists=.env <file>.ts`. Node 24 runs TypeScript directly.
 
 ## This machine
 
 - **Node** v24.21.0 via nvm; **pnpm** 11.24.0.
-- **Rust** 1.98.0; **Solana CLI** 3.1.15 (Agave).
+- **Rust** 1.98.0 (the repository pins 1.89.0 in `rust-toolchain.toml`); **Solana CLI** 3.1.15
+  (Agave).
 - **anchor-cli** 1.2.0 (via avm; T-01 done). It builds with platform tools v1.57.
 - **Surfpool** 1.2.1; **gitleaks** 8.30.1; **python3** 3.14 (only for the golden-vector provenance
   scripts).

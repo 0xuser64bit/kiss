@@ -12,7 +12,7 @@ flowchart LR
     WA["Wallet<br/>Phantom · Solflare · Backpack"]
   end
   subgraph Vercel
-    RH["Route handlers<br/>/api/pyth/* · /api/positions"]
+    RH["Route handlers<br/>/api/price · /api/positions"]
   end
   subgraph Fly["Fly.io"]
     MA["Maker A<br/>fixed σ"]
@@ -28,15 +28,18 @@ flowchart LR
     J["Jupiter Perps<br/>Position · Custody"]
   end
   H["Pyth Hermes / Benchmarks<br/>API key"]
+  PF["Pyth push feeds<br/>mainnet, keyless, ~5 s"]
 
   W -- "POST /quote" --> MA & MB
   W --> RH
-  RH -- "prices (SSE)" --> H
+  RH -- "prices: Hermes with a key, else" --> H
+  RH -- "push feeds" --> PF
   RH -- "getMultipleAccounts" --> J
   W -- "fill tx" --> WA -- "sign" --> P
-  MA & MB -- "prices" --> H
-  K -- "stream" --> H
+  MA & MB -- "prices: Hermes or push feeds" --> H & PF
+  K -- "stream (with a key)" --> H
   K -- "post update" --> R
+  K -- "or prove with the cluster's push-feed account" --> P
   K -- "prove_touch · settle_expired" --> P
   P --- V
   P -. "reads PriceUpdateV2" .-> R
@@ -100,8 +103,14 @@ sequenceDiagram
   P->>P: Cover = Tripped; vault → buyer USDC: payout
 ```
 
+Without a Pyth key the keeper uses the keyless path. It polls the sponsored push-feed account on
+the program's cluster, which is itself a `Full` `PriceUpdateV2`, and passes that account straight to
+`prove_touch`, with nothing to post. If the feed moves on before the transaction lands, the proof
+fails harmlessly and the next tick is tried (PROTOCOL.md §9).
+
 "Prove it yourself" is the same flow started from the CLI with a historical update:
-`node apps/keeper/src/cli.ts prove --cover <address> --at <unix>`.
+`node apps/keeper/src/cli.ts prove --cover <address> --at <unix>` (`--push-feed` for the keyless
+path).
 
 ### 2.3 No touch
 
@@ -114,7 +123,7 @@ After `window_end + grace`, anyone, usually the keeper, calls `settle_expired`, 
 | Environment | Used for | Program | Pyth | Jupiter | USDC |
 |---|---|---|---|---|---|
 | LiteSVM (in-process) | Program tests, invariant test | Loaded `.so` | Synthetic `PriceUpdateV2` accounts | — | Test mint |
-| Surfpool (mainnet fork, local) | Integration: real receiver, real Jupiter accounts | Local deploy | Real updates posted locally (verify at M0) | Real accounts, lazily fetched | Test mint |
+| Surfpool (offline, local) | `pnpm e2e:local`, `pnpm dev:local` for the web app | Deployed under a throwaway id, then cloned to the declared id (`surfnet_cloneProgramAccount`) | Push-feed accounts written in the receiver's exact layout: mainnet prices mirrored every 2 s, a synthetic walk, or scripted prints | Read from mainnet by the web app | Test mint (faucet in the web app) |
 | Devnet | End-to-end gate, demo, judging | Deployed, upgradeable | Real updates | — | Circle devnet USDC or tUSDC |
 | Mainnet | Position reads; optional canary (owner-approved) | Canary only, `max_payout` 10 USDC | Real updates | Real positions, read-only | USDC |
 
@@ -147,13 +156,14 @@ flowchart TB
 
 ## 5. Repository layout
 
-Each directory is created in the milestone that needs it (ADR 0001).
+Each directory is created in the milestone that needs it (ADR 0001). The M0 spike (`pyth-spike`,
+`spike/`) was never created: the program's LiteSVM tests cover its checks, and its live half waits
+on the Pyth key (STATUS.md, M0 gate).
 
 ```
 kiss/
 ├── programs/
-│   ├── pyth-spike/         M0 only; deleted after M1 (T-14)
-│   └── kiss/           M1: src/{lib, constants, state, errors, quote, ed25519}.rs,
+│   └── kiss/               M1: src/{lib, constants, state, errors, quote, ed25519}.rs,
 │                           src/instructions/*.rs (one file per instruction), tests/ (LiteSVM)
 ├── packages/
 │   ├── pricing/            M2: pure math, golden vectors, fast-check properties
@@ -163,8 +173,7 @@ kiss/
 │   ├── maker/              M2: node:http RFQ server (runs as A and B)
 │   ├── keeper/             M2: watcher, prover, settler, CLI
 │   └── web/                M4: Next.js 16
-├── spike/                  M0: post-proof scripts; output in spike/out/ (gitignored)
-├── scripts/                M1–M2: init-config, fund-maker, arm-demo, e2e-devnet
+├── scripts/                lib, local-stack (Surfpool), e2e-local, dev-local; devnet scripts in T-21
 ├── docs/                   this documentation
 └── .claude/                agent configuration (AGENTS.md → Claude Code)
 ```
