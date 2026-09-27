@@ -24,8 +24,16 @@ export async function verifyEd25519(
   signature: Uint8Array,
 ): Promise<boolean> {
   try {
-    const key = await crypto.subtle.importKey('raw', publicKey, 'Ed25519', false, ['verify']);
-    return await crypto.subtle.verify('Ed25519', key, signature, message);
+    // Copies: WebCrypto's DOM typing accepts only ArrayBuffer-backed views.
+    const key = await crypto.subtle.importKey('raw', new Uint8Array(publicKey), 'Ed25519', false, [
+      'verify',
+    ]);
+    return await crypto.subtle.verify(
+      'Ed25519',
+      key,
+      new Uint8Array(signature),
+      new Uint8Array(message),
+    );
   } catch {
     return false;
   }
