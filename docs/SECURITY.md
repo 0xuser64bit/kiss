@@ -81,6 +81,13 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
 - **One tick is enough.** A single signed tick can trip a cover. Pyth's aggregation and our
   confidence filter narrow this; a two-tick or TWAP rule is v2.
 - **A frozen buyer USDC account** can't be paid, and the cover then expires to the maker.
+- **Cluster clock lag.** A window opens at the fill's `Clock` time plus the start delay (3 s), but
+  Pyth stamps prices in real time. If the cluster's clock lags real time by more than the start
+  delay, a price published just before the fill lands inside the window. A buyer who saw it could
+  then buy a cover that is already touched. The maker carries that risk, so the start delay must
+  exceed the cluster's lag. Makers (every 5 s) and the keeper (every cycle) track the cluster
+  clock's offset from their own. Refusing to quote while the lag exceeds the start delay is
+  proposed, not built.
 - **Pyth signer rotation.** Updates signed by a rotated-out router set stop verifying after its TTL.
   The keeper posts in real time, so this only affects late historical proofs.
 - **Legal status.** A cover is a fully collateralized binary contract, not insurance. After the
