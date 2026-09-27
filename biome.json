@@ -2,7 +2,16 @@
   "$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!**/idl/*.json", "!**/fixtures/*.json", "!.claude", "!target", "!**/.next"]
+    "includes": [
+      "**",
+      "!**/idl/*.json",
+      "!**/fixtures/*.json",
+      "!.claude",
+      "!.codex",
+      "!.agents",
+      "!target",
+      "!**/.next"
+    ]
   },
   "formatter": {
     "enabled": true,
