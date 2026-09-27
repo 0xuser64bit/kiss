@@ -51,7 +51,7 @@ Scripts run with `node --env-file-if-exists=.env <file>.ts`. Node 24 runs TypeSc
 
 - **Node** v24.21.0 via nvm; **pnpm** 11.24.0.
 - **Rust** 1.98.0; **Solana CLI** 3.1.15 (Agave).
-- **anchor-cli** 1.0.1: move to **1.2.0** in T-01 (`avm install 1.2.0 && avm use 1.2.0`).
+- **anchor-cli** 1.2.0 (via avm; T-01 done). It builds with platform tools v1.57.
 - **Surfpool** 1.2.1; **gitleaks** 8.30.1; **python3** 3.14 (only for the golden-vector provenance
   scripts).
 - **Solana CLI config.** `solana config get` points at devnet with `~/.config/solana/id.json`,
@@ -183,6 +183,9 @@ Details and sources are in docs/RESEARCH.md.
   one transaction or a Jito bundle. Kiss resolves only from signed oracle updates.
 - **Anchor 1.x.** The TypeScript package is `@anchor-lang/core`, not `@coral-xyz/anchor`. Most
   examples online target 0.29–0.31.
+- **Build the program as SBPF v2.** Anchor 1.2 defaults to `--arch v3`, which is inactive on devnet
+  and mainnet (27 Sep 2026) and which LiteSVM 0.10 won't load. `pnpm program:build` passes
+  `--arch v2`; never run a bare `anchor build` for anything you'll test or deploy.
 - **Rent is 5,080 lamports/byte** (live RPC). The docs still say 6,960.
 - **Jupiter Perps** is mainnet-only. The liquidation price isn't stored, so compute it (RESEARCH.md
   §4). Borrow fees move it over time, and Jupiter's primary oracle is Edge by Chaos Labs, not Pyth.

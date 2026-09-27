@@ -20,7 +20,7 @@ code that found out, and add a row to [STATUS.md](STATUS.md) → Corrections.
 | pnpm | 11.24.0 | Same as Airbag |
 | Rust | 1.98.0 stable; platform tools `1.89.0-sbpf-solana-v1.52` present | |
 | Solana CLI | 3.1.15 (Agave) | `solana config get`: devnet, `~/.config/solana/id.json` |
-| anchor-cli / avm | 1.0.1 / 1.0.1 | **Upgrade to 1.2.0** with `avm install 1.2.0 && avm use 1.2.0` (T-01) |
+| anchor-cli / avm | 1.2.0 / 1.0.1 | Installed with `avm install 1.2.0 && avm use 1.2.0` (T-01, 27 Sep). Anchor 1.2 builds with platform tools v1.57 (fetched on the first build) and **SBPF v3 by default: build with `--arch v2`** (§3) |
 | Surfpool | 1.2.1 | Local mainnet-fork validator, fetches accounts lazily |
 | gitleaks | 8.30.1 | `gitleaks git . --redact` before every push |
 | gh | 2.93.0 | Unauthenticated use only with owner approval |
@@ -197,6 +197,14 @@ The Pyth docs ([Best practices](https://docs.pyth.network/price-feeds/core/best-
     the external `solana` CLI, made LiteSVM the default test template, and "removed program account
     info from CPI context".
   - A 2.0.0-rc.1 exists: don't use it.
+- **SBPF version** (CONFIRMED 27 Sep 2026, `solana feature status -u mainnet-beta` and feature-account
+  balances on devnet).
+  - SBPFv1 (`JE86Wk…`) is active on mainnet since epoch 809, SBPFv2 (`F6UVKh…`) since epoch 825; both
+    feature accounts exist on devnet.
+  - SBPFv3 (`BUwGLeF3Lxyfv1J1wY8biFHBB2hrk2QhbNftQf3VV3cC`, SIMD-0178/0179/0189) is **inactive** on
+    mainnet and absent on devnet.
+  - Anchor 1.2 builds `--arch v3` by default. Neither cluster can deploy that, and LiteSVM 0.10 refuses
+    to load it (`InvalidAccountData`). Kiss builds with `anchor build --arch v2` (`pnpm program:build`).
 - **Solana crates** (verify at T-07). In 3.x, import paths moved (for example the Ed25519 program id
   and the instructions-sysvar helpers). Check the installed crate sources, not examples.
 - **Rent fell** (CONFIRMED by live RPC on mainnet and devnet, 26 Sep: 5,080 lamports/byte). The docs
@@ -373,6 +381,11 @@ STATUS.md.
    timestamp) post and read at `Full`? What is the Benchmarks base URL now?
 3. Do `anchor-lang` 1.2.0, `pyth-solana-receiver-sdk` 2.0.0 (with and without `pro-compatible`) and a
    Solana-3-compatible `litesvm` resolve in one workspace?
+   **Answered 27 Sep (CONFIRMED, `cargo tree`).** Yes: `anchor-lang` and `anchor-spl` 1.2.0,
+   `pyth-solana-receiver-sdk` 2.0.0 with `pro-compatible`, and `litesvm` 0.10.0 (the version Anchor
+   1.2's own LiteSVM template pins) resolve with a single `anchor-lang`. Some Solana crates appear in
+   two majors (`solana-instruction` 3.5.1 and 4.0.0): 3.x re-exports the 4.x types, so they unify.
+   LiteSVM verifies Ed25519 instructions only with its `precompiles` feature.
 4. What does one proof cost (lamports, transactions, compute units), and how long from Hermes tick
    to confirmed `prove_touch`?
 5. The SOL/USD and BTC/USD exponents (−8?) and the typical conf/price in bps, to set `max_conf_bps`.
@@ -381,5 +394,9 @@ STATUS.md.
 8. The Circle devnet USDC faucet's per-request cap; decide Circle USDC vs a tUSDC test mint for devnet.
 9. The Solana 3.x import paths for the Ed25519 program id and `load_instruction_at_checked` /
    `load_current_index_checked`.
+   **Answered 27 Sep (CONFIRMED, crate source).** `anchor-lang` 1.2 doesn't re-export them. Use
+   `solana_instructions_sysvar::{load_current_index_checked, load_instruction_at_checked, ID}` from the
+   `solana-instructions-sysvar` 3.0.1 crate, and `solana_sdk_ids::ed25519_program::ID` from
+   `solana-sdk-ids` 3.1.0. Both are already in the tree through `anchor-lang`.
 10. Does LiteSVM create a `ProgramData` account for programs added in tests (needed by `initialize`'s
     upgrade-authority check)?

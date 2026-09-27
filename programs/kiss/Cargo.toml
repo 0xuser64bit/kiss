@@ -1,0 +1,46 @@
+[package]
+name = "kiss"
+version = "0.1.0"
+description = "Fully collateralized one-touch cover, resolved by permissionless Pyth proofs"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "kiss"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = { version = "=1.2.0", features = ["init-if-needed"] }
+# `token_2022` only because the `init` codegen for token accounts calls `token_interface`;
+# every account type here is classic SPL Token (ADR 0014).
+anchor-spl = { version = "=1.2.0", default-features = false, features = ["token", "token_2022"] }
+# ADR 0008: the upgraded ("pro-compatible") receiver, end to end.
+pyth-solana-receiver-sdk = { version = "=2.0.0", features = ["pro-compatible"] }
+# Solana 3.x paths for the instructions sysvar and the Ed25519 program id (RESEARCH.md §8 Q9);
+# already in the tree through anchor-lang.
+solana-instructions-sysvar = "3.0.1"
+solana-sdk-ids = "3.1.0"
+
+[dev-dependencies]
+# The set Anchor 1.2's LiteSVM template pins.
+litesvm = { version = "=0.10.0", features = ["precompiles"] }
+solana-account = "3.2.0"
+solana-keypair = "3.0.1"
+solana-message = "3.0.1"
+solana-signer = "3.0.0"
+solana-transaction = "3.0.2"
+solana-transaction-error = "3.0.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }
