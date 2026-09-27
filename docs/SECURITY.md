@@ -54,6 +54,7 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
 | S23 | Upgrade-authority compromise (Drift, Apr 2026: durable-nonce pre-signing) | Hardware wallet or Squads v4 with a timelock after the hackathon; never pre-sign, never blind-sign, no durable nonces | Operations | — |
 | S24 | Supply chain | Exact pins and lockfiles; pnpm install scripts denied unless approved; `pnpm audit` and gitleaks in CI | Repo | CI (T-22) |
 | S25 | A Token-2022 mint (transfer fee breaks solvency; permanent delegate drains the vault; transfer hook runs foreign code) | Classic SPL Token only: `Account<Mint>`, `Account<TokenAccount>`, `Program<Token>` (ADR 0014) | All | T-08: a non-SPL-Token mint fails `initialize` |
+| S26 | A known advisory in a transitive dependency | `pnpm audit --prod` fails CI on any advisory not yet assessed. Assessed ones are listed by GHSA ID in `pnpm-workspace.yaml`, each with why it can't be reached here: toml 3 via Anchor 0.29 in the keeper parses no untrusted input; uuid 8 and stream-json 1 sit in web3.js's JSON-RPC client | Repo | CI |
 
 ## Key custody
 

@@ -16,3 +16,16 @@ allowBuilds:
 # rpc-websockets/dist/lib/client no longer resolves. One web3.js for the whole tree.
 overrides:
   jito-ts>@solana/web3.js: 1.99.0
+
+# Advisories assessed as unreachable here (SECURITY.md S26); pnpm audit fails on anything else.
+auditConfig:
+  ignoreGhsas:
+    # toml 3.0.0 via @coral-xyz/anchor 0.29 (the Pyth receiver SDK, keeper only): it parses only
+    # local Anchor.toml files, which the keeper never loads. No untrusted TOML reaches it.
+    - GHSA-82x6-q7mm-w9cf
+    - GHSA-v5mp-jgw5-2x6j
+    # uuid 8.3.2 via web3.js's JSON-RPC client: v4 ids only, never with a caller-supplied buffer.
+    - GHSA-w5hq-g745-h8pq
+    # stream-json 1.9.1 via web3.js's JSON-RPC client: parses responses from our own configured
+    # RPC only; the worst case is a slow parse of a hostile RPC's reply.
+    - GHSA-528h-pc64-c93x

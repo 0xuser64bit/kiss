@@ -1,0 +1,100 @@
+# What `pnpm check` runs locally, plus the dependency audit, the secret scan over the whole history
+# and a production build of the web app. Actions are pinned by commit SHA (SECURITY.md S24).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typescript:
+    name: Lint, typecheck, tests, audit, secrets, web build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans every commit
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0, pnpm from packageManager
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Dependency audit (assessed advisories are listed in pnpm-workspace.yaml)
+        run: pnpm audit --prod
+      - name: Secret scan over the full history
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git . --redact
+      - name: Web production build (devnet defaults; no secrets)
+        run: pnpm build:web
+
+  program:
+    name: Program build, IDL drift, LiteSVM tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      SOLANA_VERSION: 3.1.15
+      ANCHOR_REV: 84a63f9f7112b23581816436fbcf3f6c515779f9 # solana-foundation/anchor v1.2.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache the Solana and Anchor toolchains
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/anchor
+            ~/.local/share/solana/install
+            ~/.cache/solana
+          key: tools-${{ runner.os }}-solana-${{ env.SOLANA_VERSION }}-anchor-${{ env.ANCHOR_REV }}
+      - name: Cache Cargo downloads and the build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: Solana CLI (Agave)
+        run: |
+          if [ ! -x "$HOME/.local/share/solana/install/active_release/bin/solana" ]; then
+            sh -c "$(curl -sSfL "https://release.anza.xyz/v${SOLANA_VERSION}/install")"
+          fi
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+      - name: Anchor CLI
+        run: |
+          if ! anchor --version 2>/dev/null | grep -qx "anchor-cli 1.2.0"; then
+            cargo install --git https://github.com/solana-foundation/anchor --rev "$ANCHOR_REV" \
+              anchor-cli --locked --force
+          fi
+          anchor --version
+      # --ignore-keys: the vanity program keypair is never in the repository. The tests load the
+      # build at declare_id, so the keypair isn't needed to test it.
+      - name: Build (SBPF v2) and check the committed IDL matches the program
+        run: |
+          anchor build --arch v2 --ignore-keys
+          cp target/idl/kiss.json packages/sdk/src/idl/kiss.json
+          git diff --exit-code -- packages/sdk/src/idl/kiss.json
+      - name: LiteSVM tests, including the invariant property test
+        run: cargo test -p kiss
