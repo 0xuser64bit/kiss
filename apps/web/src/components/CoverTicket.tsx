@@ -412,40 +412,6 @@ export function CoverTicket() {
     <div className={styles.page}>
       <ProgramNotice state={programState} error={config.error} />
       <div className={styles.grid}>
-        <section className={styles.ladderColumn} aria-labelledby="ladder-title">
-          <h2 id="ladder-title" className="visually-hidden">
-            Price ladder
-          </h2>
-          {prices.error && !spot ? (
-            <p className="notice" data-tone="warn">
-              <strong>No live price.</strong> {prices.error} Kiss retries every few seconds.
-            </p>
-          ) : null}
-          <Ladder
-            symbol={`${market}/USD`}
-            spot={spot?.price}
-            trigger={triggerValid ? trigger : undefined}
-            direction={direction}
-            directionLocked={mode === 'position'}
-            liquidation={position ? Number(position.liquidation) / 1e6 : undefined}
-            entry={position ? Number(position.entry) / 1e6 : undefined}
-            sigma={sigma}
-            windowSecs={windowSecs}
-            windowLabel={windowKey}
-            onPick={(p, d) => {
-              setDirection(d);
-              setTriggerInput(p.toFixed(2));
-            }}
-            offers={offersView}
-          />
-          {spot ? (
-            <p className="source">
-              Spot: Pyth {market}/USD, {spot.source === 'hermes' ? 'Hermes' : 'on-chain push feed'},{' '}
-              {Math.max(0, now - spot.publishTime)}s old, ± {confidence(spot.conf)}.
-            </p>
-          ) : null}
-        </section>
-
         <section className={styles.ticket} aria-labelledby="ticket-title">
           <div className={styles.readout}>
             <h1 id="ticket-title" className={styles.sentence}>
@@ -632,6 +598,40 @@ export function CoverTicket() {
           </div>
           <PurchaseStatus purchase={purchase} />
           {CLUSTER === 'localnet' && walletKey ? <DevFaucet wallet={walletKey} /> : null}
+        </section>
+
+        <section className={styles.ladderColumn} aria-labelledby="ladder-title">
+          <h2 id="ladder-title" className="visually-hidden">
+            Price ladder
+          </h2>
+          {prices.error && !spot ? (
+            <p className="notice" data-tone="warn">
+              <strong>No live price.</strong> {prices.error} Kiss retries every few seconds.
+            </p>
+          ) : null}
+          <Ladder
+            symbol={`${market}/USD`}
+            spot={spot?.price}
+            trigger={triggerValid ? trigger : undefined}
+            direction={direction}
+            directionLocked={mode === 'position'}
+            liquidation={position ? Number(position.liquidation) / 1e6 : undefined}
+            entry={position ? Number(position.entry) / 1e6 : undefined}
+            sigma={sigma}
+            windowSecs={windowSecs}
+            windowLabel={windowKey}
+            onPick={(p, d) => {
+              setDirection(d);
+              setTriggerInput(p.toFixed(2));
+            }}
+            offers={offersView}
+          />
+          {spot ? (
+            <p className="source">
+              Spot: Pyth {market}/USD, {spot.source === 'hermes' ? 'Hermes' : 'on-chain push feed'},{' '}
+              {Math.max(0, now - spot.publishTime)}s old, ± {confidence(spot.conf)}.
+            </p>
+          ) : null}
         </section>
       </div>
     </div>

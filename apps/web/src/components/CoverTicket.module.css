@@ -13,13 +13,19 @@
   align-items: start;
 }
 
+/* The ticket comes first in the DOM (its h1, then the ladder its offers land on); on a wide screen
+   the ladder takes the left column. */
 .ladderColumn {
+  grid-row: 1;
+  grid-column: 1;
   display: grid;
   gap: var(--space-3);
   min-width: 0;
 }
 
 .ticket {
+  grid-row: 1;
+  grid-column: 2;
   position: sticky;
   top: var(--space-4);
   display: grid;
@@ -284,9 +290,14 @@
     gap: var(--space-5);
   }
 
+  .ladderColumn,
+  .ticket {
+    grid-row: auto;
+    grid-column: auto;
+  }
+
   .ticket {
     position: static;
-    order: -1;
     padding-left: 0;
     border-left: 0;
   }
