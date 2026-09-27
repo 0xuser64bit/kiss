@@ -52,8 +52,10 @@ export interface Priced {
 }
 
 /**
- * Checks in PRICING.md §4's order, then prices. `now` is unix seconds; `sigma` is undefined for a
- * feed this maker doesn't quote; `free` is the maker's last-read free balance.
+ * Checks in PRICING.md §4's order, then prices. `sigma` is undefined for a feed this maker doesn't
+ * quote; `free` is the maker's last-read free balance. Both clocks are unix seconds: windows are
+ * judged by the cluster's, as the program judges them, and price age by the machine's, because Pyth
+ * stamps prices in real time.
  */
 export function priceCover(
   request: CoverRequest,
@@ -61,11 +63,12 @@ export function priceCover(
   sigma: number | undefined,
   free: bigint,
   policy: Policy,
-  now: number,
+  clock: { chain: number; machine: number },
 ): { ok: true; priced: Priced } | { ok: false; reason: Refusal } {
+  const now = clock.chain;
   const refuse = (reason: Refusal) => ({ ok: false as const, reason });
   if (sigma === undefined || !tick) return refuse('unsupported_feed');
-  if (now - tick.publishTime > policy.maxPriceAgeSecs) return refuse('stale_price');
+  if (clock.machine - tick.publishTime > policy.maxPriceAgeSecs) return refuse('stale_price');
   if (tick.price <= 0n || tick.conf * 10_000n > BigInt(policy.maxConfBps) * tick.price) {
     return refuse('wide_confidence');
   }

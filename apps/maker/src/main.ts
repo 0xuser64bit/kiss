@@ -4,6 +4,7 @@
 import { checkPolicy, ewmaTracker } from '@kiss/pricing';
 import {
   FEEDS,
+  fetchChainTime,
   fetchMaker,
   type Hermes,
   type PriceTick,
@@ -83,18 +84,21 @@ if (useHermes) {
   setInterval(poll, envNumber('MAKER_PRICE_POLL_MS', 1_000, 250, 60_000)).unref();
 }
 
-// The maker's free balance, for /health and the capital check.
+// The maker's free balance, for /health and the capital check, and the cluster clock's offset from
+// this machine's, which quotes expire and windows open by (PROTOCOL.md §6.2).
 const cluster = new Connection(env('SOLANA_RPC_URL', 'https://api.devnet.solana.com'), 'confirmed');
 let free: bigint | undefined;
-const refreshFree = async () => {
+let clockOffset = 0;
+const refreshChain = async () => {
   try {
     free = (await fetchMaker(cluster, deployment.programId, keypair.publicKey))?.free ?? 0n;
+    clockOffset = (await fetchChainTime(cluster)) - Math.floor(Date.now() / 1000);
   } catch (e) {
-    log.warn('free_balance', { message: (e as Error).message });
+    log.warn('chain_read', { message: (e as Error).message });
   }
 };
-void refreshFree();
-setInterval(refreshFree, 5_000).unref();
+void refreshChain();
+setInterval(refreshChain, 5_000).unref();
 
 const server = createMakerServer({
   name,
@@ -111,6 +115,7 @@ const server = createMakerServer({
   rateLimit: { burst: 10, perSecond: 1 },
   trustProxy: env('MAKER_TRUST_PROXY', 'false') === 'true',
   log,
+  chainNow: () => Math.floor(Date.now() / 1000) + clockOffset,
 });
 const port = envNumber('MAKER_PORT', 8787, 1, 65_535);
 server.listen(port, () =>

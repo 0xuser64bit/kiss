@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { type CoverRequest, type Policy, priceCover } from '../src/policy.ts';
 
 const NOW = 1_790_000_000;
+const CLOCK = { chain: NOW, machine: NOW };
 const policy: Policy = {
   ...DEFAULT_POLICY,
   minDistanceBps: 50,
@@ -32,7 +33,7 @@ const price = (
   t: Partial<PriceTick> = {},
   free = 10n ** 12n,
   sigma: number | undefined = 0.6,
-) => priceCover({ ...p1, ...over }, { ...tick, ...t }, sigma, free, policy, NOW);
+) => priceCover({ ...p1, ...over }, { ...tick, ...t }, sigma, free, policy, CLOCK);
 
 describe('maker policy (PRICING.md §3–4)', () => {
   it('prices P1 at the golden premium, from now to window end', () => {
@@ -45,11 +46,11 @@ describe('maker policy (PRICING.md §3–4)', () => {
   });
 
   it('refuses in the spec order', () => {
-    expect(priceCover(p1, tick, undefined, 10n ** 12n, policy, NOW)).toEqual({
+    expect(priceCover(p1, tick, undefined, 10n ** 12n, policy, CLOCK)).toEqual({
       ok: false,
       reason: 'unsupported_feed',
     });
-    expect(priceCover(p1, undefined, 0.6, 10n ** 12n, policy, NOW)).toEqual({
+    expect(priceCover(p1, undefined, 0.6, 10n ** 12n, policy, CLOCK)).toEqual({
       ok: false,
       reason: 'unsupported_feed',
     });
@@ -88,6 +89,28 @@ describe('maker policy (PRICING.md §3–4)', () => {
     const r = price({ windowEnd: NOW + 600, barrier: 19_700_000_000n });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.priced.tSeconds).toBe(600);
+  });
+
+  it('judges the window by the cluster clock and the price age by the machine clock', () => {
+    // The cluster runs 30 s ahead of this machine. Pyth stamps prices in real time, so the tick is
+    // 2 s old; the window must still be measured from the cluster's now, as the program does.
+    const ahead = { chain: NOW + 30, machine: NOW };
+    const at = (windowEnd: number) =>
+      priceCover(
+        { ...p1, windowEnd, barrier: 19_700_000_000n },
+        tick,
+        0.6,
+        10n ** 12n,
+        policy,
+        ahead,
+      );
+    expect(at(NOW + 30 + 3 + 59)).toEqual({ ok: false, reason: 'window_out_of_range' });
+    const r = at(NOW + 30 + 3 + 60);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.priced.tSeconds).toBe(63);
+    expect(priceCover(p1, tick, 0.6, 10n ** 12n, policy, { chain: NOW, machine: NOW + 9 })).toEqual(
+      { ok: false, reason: 'stale_price' },
+    );
   });
 
   it('quotes up covers', () => {

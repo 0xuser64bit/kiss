@@ -155,6 +155,7 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 | 27 Sep | PROTOCOL.md §4 | `InterfaceAccount<Mint>`, `Interface<TokenInterface>` | Classic SPL Token only (ADR 0014) | Token-2022 transfer fees break I1; a permanent delegate could drain the vault |
 | 27 Sep | ADR 0011 | Transactions built with `@anchor-lang/core` | The SDK encodes them itself, pinned to the IDL by tests (ADR 0015) | 41 SDK tests incl. IDL conformance |
 | 27 Sep | Product name; PROTOCOL.md §2, §6.1, §6.4 + App. A | Tripwire; `QUOTE_DOMAIN` = `TRIPWIRE_QUOTE_1` | Kiss; `QUOTE_DOMAIN` = `KISS_QUOTE_00001` | Golden vectors regenerated from the App. A script with the same seeds (`verifies true`) |
+| 27 Sep | PROTOCOL.md §6.2, PRICING.md §4 | `valid_until` = now + TTL, windows from "now" (the maker used its machine clock) | `valid_until` and windows by the cluster's `Clock` (an offset refreshed every 5 s); price age stays on the machine clock | On Surfpool the chain ran 5 s ahead, so 10 s quotes lived ~5 s and expired in the browser before a click; maker tests pin both clocks |
 
 ## Session log
 

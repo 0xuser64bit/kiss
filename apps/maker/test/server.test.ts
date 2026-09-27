@@ -61,7 +61,8 @@ async function start(over: Partial<MakerDeps> = {}) {
     rateLimit: { burst: 100, perSecond: 100 },
     trustProxy: false,
     log: silent,
-    now: () => NOW,
+    chainNow: () => NOW,
+    machineNow: () => NOW,
     ...over,
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -140,10 +141,16 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
     const btc = await quote({ ...request, feedId: FEEDS['BTC/USD'] });
     expect(await btc.json()).toEqual({ error: 'no_quote', reason: 'unsupported_feed' });
 
-    const stale = await start({ now: () => NOW + 60 });
+    const stale = await start({ machineNow: () => NOW + 60 });
     const s = await stale.quote({ ...request, windowEnd: NOW + 86_400 });
     expect(s.status).toBe(503);
     expect(await s.json()).toEqual({ error: 'stale_price' });
+  });
+
+  it('dates validUntil by the cluster clock, which is what fill_quote checks', async () => {
+    const { quote } = await start({ chainNow: () => NOW + 30 });
+    const body = (await (await quote(request)).json()) as QuoteResponse;
+    expect(body.validUntil).toBe(NOW + 40);
   });
 
   it('rate-limits per client', async () => {

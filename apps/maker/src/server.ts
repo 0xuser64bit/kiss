@@ -37,7 +37,9 @@ export interface MakerDeps {
   rateLimit: { burst: number; perSecond: number };
   trustProxy: boolean;
   log: Logger;
-  now?: () => number;
+  /** The cluster's clock, unix seconds: quotes expire and windows open by it. */
+  chainNow?: () => number;
+  machineNow?: () => number;
   nonce?: () => bigint;
 }
 
@@ -128,7 +130,8 @@ function rateLimiter(burst: number, perSecond: number, now: () => number) {
 }
 
 export function createMakerServer(deps: MakerDeps): Server {
-  const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
+  const machineNow = deps.machineNow ?? (() => Math.floor(Date.now() / 1000));
+  const chainNow = deps.chainNow ?? machineNow;
   const nonce = deps.nonce ?? randomNonce;
   const allow = rateLimiter(
     deps.rateLimit.burst,
@@ -206,14 +209,14 @@ export function createMakerServer(deps: MakerDeps): Server {
         throw e instanceof BadRequest ? e : new BadRequest('body must be JSON');
       }
       const request = parseRequest(body);
-      const t = now();
+      const t = chainNow();
       const result = priceCover(
         request.parsed,
         deps.price(request.feedId),
         deps.sigma(request.feedId),
         deps.free() ?? 0n,
         deps.policy,
-        t,
+        { chain: t, machine: machineNow() },
       );
       if (!result.ok) {
         deps.log.info('refused', { reason: result.reason, feed: request.feedId });

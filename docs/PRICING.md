@@ -118,18 +118,19 @@ Golden premiums at the defaults, payout 100 USDC = 100,000,000 units, asserted e
 
 1. The feed isn't configured → `unsupported_feed`.
 2. The latest Pyth price is older than `MAKER_MAX_PRICE_AGE_SECS` (default 10 s, because the keyless
-   push feeds update every ~5 s) → **503** `stale_price`. Its `conf/price` above
+   push feeds update every ~5 s) by the machine clock, since Pyth stamps prices in real time →
+   **503** `stale_price`. Its `conf/price` above
    `MAKER_MAX_CONF_BPS` → `wide_confidence`.
 3. The barrier is already crossed → `barrier_crossed`.
 4. `|ln(B/S)| < MAKER_MIN_DISTANCE_BPS / 10,000` → `too_close`.
-5. The window, measured from now + 3 s start delay to `windowEnd`, is under 60 s or over 30 days →
-   `window_out_of_range`.
+5. The window, measured from the cluster's now (its `Clock`, as the program measures it) + 3 s start
+   delay to `windowEnd`, is under 60 s or over 30 days → `window_out_of_range`.
 6. The payout is above `MAKER_MAX_PAYOUT_USDC` → `payout_too_large`.
 7. `fair > MAKER_MAX_PROB` → `prob_too_high` (also if the premium isn't strictly inside
    `(0, payout)`, which a valid policy never produces).
 8. `payout − premium` above the maker's last-read free balance → `insufficient_capital`.
 
-**Maker-safe `t`.** The quote is priced from **now** to `windowEnd`. The real window starts later, at
+**Maker-safe `t`.** The quote is priced from the cluster's **now** to `windowEnd`. The real window starts later, at
 the fill plus the start delay, so the maker never under-prices by the quote's latency.
 
 ## 5. Volatility

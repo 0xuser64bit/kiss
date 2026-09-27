@@ -460,7 +460,10 @@ Borsh, little-endian, no padding, 229 bytes.
 
 - **Encoding and signing.** Makers encode with the SDK encoder (`packages/sdk`) and sign the raw 229
   bytes with Ed25519 (RFC 8032, no prehash, no wrapping).
-- **`valid_until`.** Our makers set now + `MAKER_QUOTE_TTL_SECS` (10 s).
+- **`valid_until`.** Our makers set the cluster's now + `MAKER_QUOTE_TTL_SECS` (10 s). The cluster's
+  now is the `Clock` sysvar, tracked as an offset from the machine clock and refreshed every 5 s.
+  `fill_quote` checks `valid_until` against that clock, so a quote dated by the machine clock would
+  be shortened or stretched by the cluster's drift (a local Surfpool validator runs about 5 s ahead).
 - **`nonce`.** 64 random bits per quote. A collision only wastes the quote: the fill fails at `init`.
 - **Barrier.** Converted from a decimal price string to the feed's fixed point exactly. A price with
   more decimals than the exponent allows is rejected, never rounded.
