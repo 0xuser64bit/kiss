@@ -1,6 +1,6 @@
 ---
 name: status
-description: Close out a Tripwire working session — update docs/STATUS.md (Now block, backlog states and evidence, gate results, owner items, corrections, session log) so the next session can resume cold, then commit it. Use at the end of a session, before a context reset, or when asked for a status update.
+description: Close out a Kiss working session — update docs/STATUS.md (Now block, backlog states and evidence, gate results, owner items, corrections, session log) so the next session can resume cold, then commit it. Use at the end of a session, before a context reset, or when asked for a status update.
 ---
 
 # /status

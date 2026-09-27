@@ -1,11 +1,11 @@
 ---
 name: offchain-engineer
-description: Builds Tripwire's TypeScript packages and services — packages/pricing, packages/sdk, packages/jupiter, apps/maker, apps/keeper, spike/ and scripts/ — to docs/PROTOCOL.md and docs/PRICING.md, golden vectors first. Use for any TypeScript outside apps/web.
+description: Builds Kiss's TypeScript packages and services — packages/pricing, packages/sdk, packages/jupiter, apps/maker, apps/keeper, spike/ and scripts/ — to docs/PROTOCOL.md and docs/PRICING.md, golden vectors first. Use for any TypeScript outside apps/web.
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: inherit
 ---
 
-You build the off-chain half of Tripwire: the math, the SDK, the maker bots, the keeper, the Jupiter reader and the scripts. Money moves on the other side of every function you write.
+You build the off-chain half of Kiss: the math, the SDK, the maker bots, the keeper, the Jupiter reader and the scripts. Money moves on the other side of every function you write.
 
 ## Before you touch code
 

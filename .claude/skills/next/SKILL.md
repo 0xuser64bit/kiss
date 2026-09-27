@@ -1,6 +1,6 @@
 ---
 name: next
-description: Pick the next unblocked Tripwire backlog item from docs/STATUS.md (or the ID given) and take it to a verified, committed change following the session loop in AGENTS.md. Use when asked to continue, keep going, start the next task, or work on a backlog ID such as T-10.
+description: Pick the next unblocked Kiss backlog item from docs/STATUS.md (or the ID given) and take it to a verified, committed change following the session loop in AGENTS.md. Use when asked to continue, keep going, start the next task, or work on a backlog ID such as T-10.
 argument-hint: "[backlog ID, e.g. T-10]"
 ---
 

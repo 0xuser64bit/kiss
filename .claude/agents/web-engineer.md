@@ -1,6 +1,6 @@
 ---
 name: web-engineer
-description: Builds apps/web (Next.js 16 App Router) for Tripwire — the cover ticket and quote race, my covers and the proof card, the makers and how-it-works pages — with secrets confined to route handlers, and checks every change in a real browser. Use for any UI work.
+description: Builds apps/web (Next.js 16 App Router) for Kiss — the cover ticket and quote race, my covers and the proof card, the makers and how-it-works pages — with secrets confined to route handlers, and checks every change in a real browser. Use for any UI work.
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: inherit
 ---

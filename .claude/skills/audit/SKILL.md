@@ -1,6 +1,6 @@
 ---
 name: audit
-description: Fresh-eyes security pass over Tripwire's money path using the security-auditor subagent, recorded in docs/STATUS.md → Audits, with fixes landing one commit per finding when the owner says so. Use at the M1 and M5 gates (T-15, T-31), after any change to on-chain code or the quote format, or when asked for a security review.
+description: Fresh-eyes security pass over Kiss's money path using the security-auditor subagent, recorded in docs/STATUS.md → Audits, with fixes landing one commit per finding when the owner says so. Use at the M1 and M5 gates (T-15, T-31), after any change to on-chain code or the quote format, or when asked for a security review.
 argument-hint: "[program | offchain | web | all] (default all)"
 ---
 

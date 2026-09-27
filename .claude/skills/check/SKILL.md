@@ -1,6 +1,6 @@
 ---
 name: check
-description: Run Tripwire's full verification suite — Biome, typecheck, Vitest, the program build and LiteSVM tests including the invariant test, clippy, rustfmt, gitleaks — and report a pass/fail table. Use before every commit, whenever asked to verify, and as step 5 of /next.
+description: Run Kiss's full verification suite — Biome, typecheck, Vitest, the program build and LiteSVM tests including the invariant test, clippy, rustfmt, gitleaks — and report a pass/fail table. Use before every commit, whenever asked to verify, and as step 5 of /next.
 ---
 
 # /check: verify everything that exists

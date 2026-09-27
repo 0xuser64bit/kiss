@@ -119,7 +119,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" 2>/dev/null || exit 0; echo '## Tripwire session context (SessionStart hook)'; awk '/^## Now/{f=1} f&&/^## /&&!/^## Now/{exit} f' docs/STATUS.md 2>/dev/null; echo; echo 'Recent commits:'; git log --oneline -8 2>/dev/null; echo; echo 'Uncommitted changes:'; git status --short 2>/dev/null | head -20; exit 0"
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" 2>/dev/null || exit 0; echo '## Kiss session context (SessionStart hook)'; awk '/^## Now/{f=1} f&&/^## /&&!/^## Now/{exit} f' docs/STATUS.md 2>/dev/null; echo; echo 'Recent commits:'; git log --oneline -8 2>/dev/null; echo; echo 'Uncommitted changes:'; git status --short 2>/dev/null | head -20; exit 0"
           }
         ]
       }
