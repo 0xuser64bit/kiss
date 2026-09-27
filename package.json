@@ -10,13 +10,15 @@
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm program:test",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p apps/web/tsconfig.json",
     "test": "vitest run",
     "program:build": "anchor build --arch v2 && cp target/idl/kiss.json packages/sdk/src/idl/kiss.json",
     "program:test": "pnpm program:build && cargo test -p kiss",
     "dev:maker": "node --env-file-if-exists=.env apps/maker/src/main.ts",
     "dev:keeper": "node --env-file-if-exists=.env apps/keeper/src/main.ts",
-    "e2e:local": "node scripts/e2e-local.ts"
+    "e2e:local": "node scripts/e2e-local.ts",
+    "dev:web": "pnpm --filter @kiss/web dev",
+    "build:web": "pnpm --filter @kiss/web build"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

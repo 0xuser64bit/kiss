@@ -1,0 +1,369 @@
+/* Kiss: the depth ladder. Night-desk dark by default (a trader at a desk at night beside a
+   terminal); a daytime light variant from the same tokens. One accent, only for the live price
+   and the trigger. Every number is tabular. */
+
+:root {
+  color-scheme: dark;
+  --ground: #0e0f11;
+  --panel: #17191c;
+  --panel-2: #1d2024;
+  --rung: #26292e;
+  --rung-strong: #353a41;
+  --ink: #ebe8e3;
+  --ink-2: #b4b8be;
+  --ink-3: #8a9098;
+  --accent: #ff5a5f;
+  --accent-ink: #ff7b7f;
+  --accent-wash: rgb(255 90 95 / 0.1);
+  --accent-wash-strong: rgb(255 90 95 / 0.18);
+  --bar: #3a3f46;
+  --ok: #7fd4a3;
+  --warn: #e8b54d;
+  --focus: #ebe8e3;
+
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
+  --text-2xs: 0.6875rem;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 2rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  --radius: 6px;
+  --rung-h: 30px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --page-max: 1320px;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --ground: #f6f5f2;
+    --panel: #ffffff;
+    --panel-2: #f0eeea;
+    --rung: #e2dfda;
+    --rung-strong: #cfcbc4;
+    --ink: #16171a;
+    --ink-2: #454a51;
+    --ink-3: #636a73;
+    --accent: #d8323a;
+    --accent-ink: #c0272f;
+    --accent-wash: rgb(216 50 58 / 0.08);
+    --accent-wash-strong: rgb(216 50 58 / 0.14);
+    --bar: #c9c5bf;
+    --ok: #1f7a4d;
+    --warn: #8a5a00;
+    --focus: #16171a;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scrollbar-color: var(--rung-strong) var(--ground);
+  scrollbar-width: thin;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgb(235 232 227 / 0.22);
+  color: var(--ink);
+}
+
+@media (prefers-color-scheme: light) {
+  ::selection {
+    background: rgb(22 23 26 / 0.14);
+  }
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--rung-strong);
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-color: var(--ink-2);
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+.mono,
+code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+code {
+  font-size: 0.92em;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* A source label: where a number came from (mainnet position, devnet cover, model). */
+.source {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* Buttons: one shape across the app. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--rung-strong);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background 160ms var(--ease),
+    border-color 160ms var(--ease);
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+
+.btn:disabled {
+  color: var(--ink-3);
+  border-color: var(--rung);
+}
+
+.btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--ink-2);
+  border-color: var(--ink-2);
+}
+
+.btn-primary:disabled {
+  background: var(--panel-2);
+  border-color: var(--rung);
+  color: var(--ink-3);
+}
+
+.btn-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--ink-2);
+  padding: 0 var(--space-2);
+}
+
+.btn-quiet:hover:not(:disabled) {
+  color: var(--ink);
+  border-color: transparent;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.input {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--rung-strong);
+  border-radius: var(--radius);
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--ink);
+}
+
+.input:hover {
+  border-color: var(--ink-3);
+}
+
+.input:focus-visible {
+  outline-offset: 0;
+}
+
+.input[aria-invalid="true"] {
+  border-color: var(--warn);
+}
+
+.label {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.hint {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+/* Status words carry the meaning; the mark only reinforces it. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.status::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 1px;
+}
+
+.status[data-status="armed"] {
+  color: var(--ink);
+}
+
+.status[data-status="armed"]::before {
+  background: transparent;
+}
+
+.status[data-status="tripped"] {
+  color: var(--ok);
+}
+
+.status[data-status="tripped"]::before {
+  background: currentColor;
+}
+
+.status[data-status="expired"] {
+  color: var(--ink-3);
+}
+
+.status[data-status="expired"]::before {
+  border-style: dashed;
+}
+
+.notice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rung-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.notice strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.notice[data-tone="warn"] {
+  border-color: color-mix(in srgb, var(--warn) 55%, var(--rung));
+}
+
+.notice[data-tone="warn"] strong {
+  color: var(--warn);
+}
+
+.skeleton {
+  display: block;
+  border-radius: 3px;
+  background: var(--panel-2);
+  animation: pulse 1.4s var(--ease) infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* biome-ignore-start lint/complexity/noImportantStyles: reduced motion must override every component's transitions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: see above */

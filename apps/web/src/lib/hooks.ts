@@ -1,0 +1,93 @@
+'use client';
+
+import { fetchChainTime } from '@kiss/sdk';
+import { useConnection } from '@solana/wallet-adapter-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+export interface Polled<T> {
+  data: T | undefined;
+  error: string | undefined;
+  loading: boolean;
+  refresh: () => void;
+}
+
+/** Runs `load` now and every `ms` (slower while the tab is hidden); `null` skips it. */
+export function usePoll<T>(load: (() => Promise<T>) | null, ms: number, key: string): Polled<T> {
+  const [data, setData] = useState<T>();
+  const [error, setError] = useState<string>();
+  const [loading, setLoading] = useState(Boolean(load));
+  const [tick, setTick] = useState(0);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+
+  // `key` names what `load` reads (load itself is kept in a ref); `tick` forces a refresh.
+  useEffect(() => {
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setData(undefined);
+    setError(undefined);
+    const run = async () => {
+      const fn = loadRef.current;
+      if (!fn) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const value = await fn();
+        if (alive) {
+          setData(value);
+          setError(undefined);
+        }
+      } catch (e) {
+        if (alive) setError((e as Error).message || 'request failed');
+      } finally {
+        if (alive) {
+          setLoading(false);
+          timer = setTimeout(run, document.hidden ? ms * 4 : ms);
+        }
+      }
+    };
+    setLoading(Boolean(loadRef.current));
+    void run();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [key, ms, tick]);
+
+  const refresh = useCallback(() => setTick((t) => t + 1), []);
+  return { data, error, loading, refresh };
+}
+
+/**
+ * The cluster's clock, which is what quotes expire and windows open by. Returns unix seconds on
+ * that clock, updated every second.
+ */
+export function useChainNow(): number {
+  const { connection } = useConnection();
+  const [offset, setOffset] = useState(0);
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    let alive = true;
+    const sync = async () => {
+      try {
+        const chain = await fetchChainTime(connection);
+        if (alive) setOffset(chain - Date.now() / 1000);
+      } catch {
+        // Keep the last offset; the machine clock is a fine fallback for display.
+      }
+    };
+    void sync();
+    const every = setInterval(sync, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(every);
+    };
+  }, [connection]);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000 + offset)), 1_000);
+    setNow(Math.floor(Date.now() / 1000 + offset));
+    return () => clearInterval(t);
+  }, [offset]);
+  return now;
+}

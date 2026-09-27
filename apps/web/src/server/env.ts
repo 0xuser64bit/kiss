@@ -1,0 +1,21 @@
+// Server-only configuration: imported by route handlers alone. A secret here must never be copied
+// into a NEXT_PUBLIC_* variable (ADR 0011).
+export const MAINNET_RPC_URL =
+  process.env.MAINNET_RPC_URL?.trim() || 'https://api.mainnet-beta.solana.com';
+/** Where the keyless push feeds are read; a local run points this at its validator. */
+export const PRICE_RPC_URL = process.env.PRICE_RPC_URL?.trim() || MAINNET_RPC_URL;
+export const PYTH_API_KEY = process.env.PYTH_API_KEY?.trim() || undefined;
+export const PYTH_HERMES_URL =
+  process.env.PYTH_HERMES_URL?.trim() || 'https://pyth.dourolabs.app/hermes';
+
+/**
+ * Logs an upstream failure as a JSON line, with the RPC URLs (which can carry an API key) and the
+ * Pyth key redacted. Route handlers answer with an error code only, never the upstream message.
+ */
+export function logUpstreamError(route: string, e: unknown) {
+  let message = e instanceof Error ? e.message : String(e);
+  for (const secret of [MAINNET_RPC_URL, PRICE_RPC_URL, PYTH_API_KEY]) {
+    if (secret) message = message.replaceAll(secret, '<redacted>');
+  }
+  console.error(JSON.stringify({ level: 'error', route, message }));
+}
