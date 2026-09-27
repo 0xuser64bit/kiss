@@ -7,6 +7,7 @@ export * from './fill.ts';
 export * from './instructions.ts';
 export * from './pda.ts';
 export * from './price.ts';
+export * from './prices.ts';
 export * from './pyth.ts';
 export * from './quote.ts';
 export * from './spl.ts';

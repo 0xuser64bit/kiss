@@ -1,0 +1,277 @@
+// The maker's RFQ API (PROTOCOL.md §8): GET /health and POST /quote over node:http.
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import {
+  type Deployment,
+  encodeQuote,
+  FEED_EXPO,
+  formatUsdc,
+  MIN_PAYOUT,
+  normalizeFeedId,
+  type PriceTick,
+  type QuoteRequest,
+  toBase64,
+} from '@kiss/sdk';
+import type { Ed25519Signer, Logger } from '@kiss/sdk/node';
+import { PublicKey } from '@solana/web3.js';
+import { type CoverRequest, type Policy, priceCover } from './policy.ts';
+
+export const API_VERSION = '1';
+const MAX_BODY_BYTES = 4_096;
+const I64_MAX = (1n << 63n) - 1n;
+
+export interface MakerDeps {
+  name: string;
+  signer: Ed25519Signer;
+  deployment: Deployment;
+  policy: Policy;
+  ttlSecs: number;
+  /** Latest price per normalized feed id. */
+  price: (feedId: string) => PriceTick | undefined;
+  /** σ per normalized feed id; undefined for a feed this maker doesn't quote. */
+  sigma: (feedId: string) => number | undefined;
+  /** The maker's last-read free balance, or undefined before the first read. */
+  free: () => bigint | undefined;
+  priceSource: string;
+  feeds: readonly string[];
+  allowedOrigins: readonly string[];
+  rateLimit: { burst: number; perSecond: number };
+  trustProxy: boolean;
+  log: Logger;
+  now?: () => number;
+  nonce?: () => bigint;
+}
+
+class BadRequest extends Error {}
+
+function randomNonce(): bigint {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return new DataView(bytes.buffer).getBigUint64(0, true);
+}
+
+function parseRequest(body: unknown): QuoteRequest & { parsed: CoverRequest; buyerKey: PublicKey } {
+  if (typeof body !== 'object' || body === null) throw new BadRequest('body must be a JSON object');
+  const b = body as Record<string, unknown>;
+  const str = (k: string) => {
+    if (typeof b[k] !== 'string') throw new BadRequest(`${k} must be a string`);
+    return b[k] as string;
+  };
+  const int = (k: string) => {
+    if (!Number.isSafeInteger(b[k])) throw new BadRequest(`${k} must be an integer`);
+    return b[k] as number;
+  };
+  const decimalInteger = (k: string) => {
+    const v = str(k);
+    if (!/^[1-9]\d{0,18}$/.test(v) || BigInt(v) > I64_MAX) {
+      throw new BadRequest(`${k} must be a positive integer string`);
+    }
+    return BigInt(v);
+  };
+  let buyerKey: PublicKey;
+  try {
+    buyerKey = new PublicKey(str('buyer'));
+  } catch {
+    throw new BadRequest('buyer must be a base58 public key');
+  }
+  let feedId: string;
+  try {
+    feedId = normalizeFeedId(str('feedId'));
+  } catch {
+    throw new BadRequest('feedId must be 32 bytes of hex');
+  }
+  const direction = str('direction');
+  if (direction !== 'down' && direction !== 'up')
+    throw new BadRequest('direction must be down or up');
+  const barrier = decimalInteger('barrier');
+  const expo = int('expo');
+  if (expo !== FEED_EXPO) throw new BadRequest(`expo must be ${FEED_EXPO}`);
+  const windowEnd = int('windowEnd');
+  const payout = decimalInteger('payout');
+  if (payout < MIN_PAYOUT) throw new BadRequest('payout must be at least 1 USDC (1000000)');
+  return {
+    buyer: buyerKey.toBase58(),
+    buyerKey,
+    feedId,
+    direction,
+    barrier: barrier.toString(),
+    expo,
+    windowEnd,
+    payout: payout.toString(),
+    parsed: { direction, barrier, expo, windowEnd, payout },
+  };
+}
+
+async function readBody(req: IncomingMessage): Promise<string> {
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY_BYTES) throw new BadRequest('body larger than 4 KB');
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+/** A token bucket per client address. */
+function rateLimiter(burst: number, perSecond: number, now: () => number) {
+  const buckets = new Map<string, { tokens: number; at: number }>();
+  return (client: string): boolean => {
+    const t = now();
+    const b = buckets.get(client) ?? { tokens: burst, at: t };
+    b.tokens = Math.min(burst, b.tokens + (t - b.at) * perSecond);
+    b.at = t;
+    buckets.set(client, b);
+    if (buckets.size > 10_000) buckets.clear(); // ponytail: crude bound; an LRU if abused
+    if (b.tokens < 1) return false;
+    b.tokens -= 1;
+    return true;
+  };
+}
+
+export function createMakerServer(deps: MakerDeps): Server {
+  const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
+  const nonce = deps.nonce ?? randomNonce;
+  const allow = rateLimiter(
+    deps.rateLimit.burst,
+    deps.rateLimit.perSecond,
+    () => Date.now() / 1000,
+  );
+  const maker = deps.signer.publicKey.toBase58();
+
+  const send = (res: ServerResponse, status: number, body: unknown) => {
+    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(body));
+  };
+
+  const health = () => {
+    const ages = deps.feeds.map((id) => {
+      const tick = deps.price(id);
+      return tick ? Date.now() - tick.publishTime * 1000 : Number.POSITIVE_INFINITY;
+    });
+    const priceAgeMs = Math.max(0, ...ages);
+    const free = deps.free();
+    const ok = priceAgeMs <= deps.policy.maxPriceAgeSecs * 1000 && free !== undefined;
+    return {
+      status: ok ? 200 : 503,
+      body: {
+        ok,
+        maker,
+        name: deps.name,
+        feeds: deps.feeds,
+        free: free === undefined ? null : formatUsdc(free),
+        priceAgeMs: Number.isFinite(priceAgeMs) ? priceAgeMs : null,
+        priceSource: deps.priceSource,
+        version: API_VERSION,
+      },
+    };
+  };
+
+  return createServer(async (req, res) => {
+    res.setHeader('x-content-type-options', 'nosniff');
+    const origin = req.headers.origin;
+    if (origin && deps.allowedOrigins.includes(origin)) {
+      res.setHeader('access-control-allow-origin', origin);
+      res.setHeader('vary', 'Origin');
+    }
+    const url = new URL(req.url ?? '/', 'http://maker');
+    try {
+      if (req.method === 'OPTIONS') {
+        res.setHeader('access-control-allow-methods', 'GET, POST');
+        res.setHeader('access-control-allow-headers', 'content-type');
+        res.setHeader('access-control-max-age', '600');
+        res.writeHead(204).end();
+        return;
+      }
+      if (url.pathname === '/health' && req.method === 'GET') {
+        const { status, body } = health();
+        send(res, status, body);
+        return;
+      }
+      if (url.pathname !== '/quote' || req.method !== 'POST') {
+        send(res, 404, { error: 'not_found' });
+        return;
+      }
+      const forwarded = deps.trustProxy ? req.headers['x-forwarded-for'] : undefined;
+      const client =
+        (typeof forwarded === 'string' ? forwarded.split(',')[0]?.trim() : undefined) ||
+        req.socket.remoteAddress ||
+        'unknown';
+      if (!allow(client)) {
+        send(res, 429, { error: 'rate_limited' });
+        return;
+      }
+      let body: unknown;
+      try {
+        body = JSON.parse(await readBody(req));
+      } catch (e) {
+        throw e instanceof BadRequest ? e : new BadRequest('body must be JSON');
+      }
+      const request = parseRequest(body);
+      const t = now();
+      const result = priceCover(
+        request.parsed,
+        deps.price(request.feedId),
+        deps.sigma(request.feedId),
+        deps.free() ?? 0n,
+        deps.policy,
+        t,
+      );
+      if (!result.ok) {
+        deps.log.info('refused', { reason: result.reason, feed: request.feedId });
+        if (result.reason === 'stale_price') send(res, 503, { error: 'stale_price' });
+        else send(res, 409, { error: 'no_quote', reason: result.reason });
+        return;
+      }
+      const { priced } = result;
+      const quote = {
+        programId: deps.deployment.programId,
+        usdcMint: deps.deployment.usdcMint,
+        maker: deps.signer.publicKey,
+        buyer: request.buyerKey,
+        feedId: request.feedId,
+        direction: request.parsed.direction,
+        barrier: request.parsed.barrier,
+        expo: request.parsed.expo,
+        windowEnd: request.parsed.windowEnd,
+        payout: request.parsed.payout,
+        premium: priced.premium,
+        validUntil: t + deps.ttlSecs,
+        nonce: nonce(),
+      };
+      const message = encodeQuote(quote);
+      const signature = deps.signer.sign(message);
+      deps.log.info('quoted', {
+        buyer: request.buyer,
+        feed: request.feedId,
+        direction: quote.direction,
+        barrier: quote.barrier,
+        windowEnd: quote.windowEnd,
+        payout: quote.payout,
+        premium: quote.premium,
+        nonce: quote.nonce,
+        fair: priced.fair,
+        sigma: priced.sigma,
+      });
+      send(res, 200, {
+        message: toBase64(message),
+        signature: toBase64(signature),
+        maker,
+        premium: priced.premium.toString(),
+        validUntil: quote.validUntil,
+        model: {
+          spot: priced.spot.toFixed(8),
+          sigma: priced.sigma,
+          tSeconds: priced.tSeconds,
+          fair: priced.fair,
+          ask: priced.ask,
+        },
+      });
+    } catch (e) {
+      if (e instanceof BadRequest) {
+        send(res, 400, { error: 'bad_request', detail: e.message });
+        return;
+      }
+      deps.log.error('internal', { message: (e as Error).message });
+      send(res, 500, { error: 'internal' });
+    }
+  });
+}

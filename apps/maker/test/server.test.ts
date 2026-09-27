@@ -1,0 +1,194 @@
+import type { AddressInfo } from 'node:net';
+import { DEFAULT_POLICY } from '@kiss/pricing';
+import {
+  FEEDS,
+  KISS_PROGRAM_ID,
+  type PriceTick,
+  type QuoteRequest,
+  type QuoteResponse,
+  verifyQuote,
+} from '@kiss/sdk';
+import { ed25519Signer, logger } from '@kiss/sdk/node';
+import { Keypair } from '@solana/web3.js';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createMakerServer, type MakerDeps } from '../src/server.ts';
+
+const NOW = Math.floor(Date.now() / 1000);
+const maker = Keypair.generate();
+const buyer = Keypair.generate();
+const deployment = { programId: KISS_PROGRAM_ID, usdcMint: Keypair.generate().publicKey };
+const tick: PriceTick = {
+  feedId: FEEDS['SOL/USD'],
+  price: 20_000_000_000n,
+  conf: 2_000_000n,
+  expo: -8,
+  publishTime: NOW - 1,
+};
+const request: QuoteRequest = {
+  buyer: buyer.publicKey.toBase58(),
+  feedId: FEEDS['SOL/USD'],
+  direction: 'down',
+  barrier: '18200000000',
+  expo: -8,
+  windowEnd: NOW + 86_400,
+  payout: '100000000',
+};
+
+const silent = { ...logger('test'), info() {}, warn() {}, error() {} };
+let close: (() => void) | undefined;
+afterEach(() => close?.());
+
+async function start(over: Partial<MakerDeps> = {}) {
+  const server = createMakerServer({
+    name: 'T',
+    signer: ed25519Signer(maker),
+    deployment,
+    policy: {
+      ...DEFAULT_POLICY,
+      minDistanceBps: 50,
+      maxConfBps: 50,
+      maxPayout: 100_000_000n,
+      maxPriceAgeSecs: 10,
+      startDelaySecs: 3,
+    },
+    ttlSecs: 10,
+    price: (id) => (id === tick.feedId ? tick : undefined),
+    sigma: (id) => (id === tick.feedId ? 0.6 : undefined),
+    free: () => 1_000_000_000n,
+    priceSource: 'test',
+    feeds: [tick.feedId],
+    allowedOrigins: ['http://localhost:3000'],
+    rateLimit: { burst: 100, perSecond: 100 },
+    trustProxy: false,
+    log: silent,
+    now: () => NOW,
+    ...over,
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  close = () => server.close();
+  const { port } = server.address() as AddressInfo;
+  const base = `http://127.0.0.1:${port}`;
+  const quote = (body: unknown, headers: Record<string, string> = {}) =>
+    fetch(`${base}/quote`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+  return { base, quote };
+}
+
+describe('maker HTTP API (PROTOCOL.md §8)', () => {
+  it('returns a signed quote that decodes to the request, with the golden premium', async () => {
+    const { quote } = await start();
+    const res = await quote(request);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as QuoteResponse;
+    expect(body.maker).toBe(maker.publicKey.toBase58());
+    expect(body.validUntil).toBe(NOW + 10);
+    const verified = await verifyQuote(body, request, deployment, NOW);
+    expect(verified.ok).toBe(true);
+    if (!verified.ok) return;
+    expect(verified.quote.premium).toBe(522_238n);
+    expect(body.premium).toBe('522238');
+    expect(body.model?.fair).toBeCloseTo(0.0028020658, 9);
+    expect(body.model?.spot).toBe('200.00000000');
+  });
+
+  it('uses a fresh nonce for every quote', async () => {
+    const { quote } = await start();
+    const a = (await (await quote(request)).json()) as QuoteResponse;
+    const b = (await (await quote(request)).json()) as QuoteResponse;
+    expect(a.message).not.toBe(b.message);
+  });
+
+  it('answers 400 for malformed requests', async () => {
+    const { quote } = await start();
+    const bad: Array<[unknown, RegExp]> = [
+      ['{nope', /JSON/],
+      [[], /buyer/],
+      [{ ...request, buyer: 'not-a-key' }, /buyer/],
+      [{ ...request, feedId: '0x1234' }, /feedId/],
+      [{ ...request, direction: 'sideways' }, /direction/],
+      [{ ...request, barrier: '-1' }, /barrier/],
+      [{ ...request, barrier: '1.5' }, /barrier/],
+      [{ ...request, barrier: '99999999999999999999' }, /barrier/],
+      [{ ...request, expo: -6 }, /expo/],
+      [{ ...request, windowEnd: 'soon' }, /windowEnd/],
+      [{ ...request, payout: '999999' }, /payout/],
+      [{ ...request, payout: 100 }, /payout/],
+    ];
+    for (const [body, detail] of bad) {
+      const res = await quote(body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      const json = (await res.json()) as { error: string; detail: string };
+      expect(json.error).toBe('bad_request');
+      expect(json.detail).toMatch(detail);
+    }
+  });
+
+  it('refuses bodies over 4 KB', async () => {
+    const { quote } = await start();
+    const res = await quote({ ...request, padding: 'x'.repeat(5_000) });
+    expect(res.status).toBe(400);
+  });
+
+  it('answers 409 no_quote with the reason, and 503 for a stale price', async () => {
+    const { quote } = await start();
+    const res = await quote({ ...request, barrier: '20000000000' });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'no_quote', reason: 'barrier_crossed' });
+    const btc = await quote({ ...request, feedId: FEEDS['BTC/USD'] });
+    expect(await btc.json()).toEqual({ error: 'no_quote', reason: 'unsupported_feed' });
+
+    const stale = await start({ now: () => NOW + 60 });
+    const s = await stale.quote({ ...request, windowEnd: NOW + 86_400 });
+    expect(s.status).toBe(503);
+    expect(await s.json()).toEqual({ error: 'stale_price' });
+  });
+
+  it('rate-limits per client', async () => {
+    const { quote } = await start({ rateLimit: { burst: 2, perSecond: 0.001 } });
+    expect((await quote(request)).status).toBe(200);
+    expect((await quote(request)).status).toBe(200);
+    const limited = await quote(request);
+    expect(limited.status).toBe(429);
+    expect(await limited.json()).toEqual({ error: 'rate_limited' });
+  });
+
+  it('allows CORS only for configured origins', async () => {
+    const { base, quote } = await start();
+    const ok = await quote(request, { origin: 'http://localhost:3000' });
+    expect(ok.headers.get('access-control-allow-origin')).toBe('http://localhost:3000');
+    const other = await quote(request, { origin: 'https://evil.example' });
+    expect(other.headers.get('access-control-allow-origin')).toBeNull();
+    const preflight = await fetch(`${base}/quote`, {
+      method: 'OPTIONS',
+      headers: { origin: 'http://localhost:3000', 'access-control-request-method': 'POST' },
+    });
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get('access-control-allow-methods')).toContain('POST');
+  });
+
+  it('reports health, and 503 when the price is stale', async () => {
+    const { base } = await start();
+    const res = await fetch(`${base}/health`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      ok: true,
+      maker: maker.publicKey.toBase58(),
+      name: 'T',
+      feeds: [FEEDS['SOL/USD']],
+      free: '1000.000000',
+      version: '1',
+    });
+    const stale = await start({ price: () => ({ ...tick, publishTime: NOW - 3_600 }) });
+    expect((await fetch(`${stale.base}/health`)).status).toBe(503);
+  });
+
+  it('answers 404 elsewhere', async () => {
+    const { base } = await start();
+    expect((await fetch(`${base}/quote`)).status).toBe(404);
+    expect((await fetch(`${base}/`)).status).toBe(404);
+  });
+});

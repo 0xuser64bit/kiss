@@ -150,6 +150,10 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Doc and section | Was | Now | Evidence |
 |---|---|---|---|---|
+| 27 Sep | RESEARCH.md §2, push feeds | "55 seconds heartbeat / 0.5% deviation … too coarse" | Mainnet pro-compatible feeds update every 5 s, legacy ~53 s, devnet both ~320 s; makers and the web price keylessly from mainnet | 20 s and 3 min samples of the feed accounts (RESEARCH §2 table) |
+| 27 Sep | PRICING.md §4, PROTOCOL.md §8 | Stale above 5 s; seven refusal reasons | Stale above `MAKER_MAX_PRICE_AGE_SECS` (10 s); `insufficient_capital` added | A live maker on the push feeds saw ages of ~1–7 s; without the capital check a quote's fill fails on chain |
+| 27 Sep | PROTOCOL.md §4 | `InterfaceAccount<Mint>`, `Interface<TokenInterface>` | Classic SPL Token only (ADR 0014) | Token-2022 transfer fees break I1; a permanent delegate could drain the vault |
+| 27 Sep | ADR 0011 | Transactions built with `@anchor-lang/core` | The SDK encodes them itself, pinned to the IDL by tests (ADR 0015) | 41 SDK tests incl. IDL conformance |
 | 27 Sep | Product name; PROTOCOL.md §2, §6.1, §6.4 + App. A | Tripwire; `QUOTE_DOMAIN` = `TRIPWIRE_QUOTE_1` | Kiss; `QUOTE_DOMAIN` = `KISS_QUOTE_00001` | Golden vectors regenerated from the App. A script with the same seeds (`verifies true`) |
 
 ## Session log

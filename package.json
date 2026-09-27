@@ -13,7 +13,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
     "program:build": "anchor build --arch v2 && cp target/idl/kiss.json packages/sdk/src/idl/kiss.json",
-    "program:test": "pnpm program:build && cargo test -p kiss"
+    "program:test": "pnpm program:build && cargo test -p kiss",
+    "dev:maker": "node --env-file-if-exists=.env apps/maker/src/main.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

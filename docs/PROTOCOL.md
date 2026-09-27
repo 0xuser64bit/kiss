@@ -592,10 +592,12 @@ strings.
 **`GET /health`.** Returns 200:
 
 ```json
-{ "ok": true, "maker": "<base58>", "name": "A", "feeds": ["0xef0d…"], "free": "250.000000", "priceAgeMs": 412, "version": "1" }
+{ "ok": true, "maker": "<base58>", "name": "A", "feeds": ["0xef0d…"], "free": "250.000000", "priceAgeMs": 412, "priceSource": "hermes", "version": "1" }
 ```
 
-It returns 503 if the price feed is stale (older than 5 s).
+It returns 503 if any feed's price is older than `MAKER_MAX_PRICE_AGE_SECS` (default 10 s) or the
+free balance hasn't been read yet. `priceSource` is `hermes` (API key, ~400 ms) or `push-feed`
+(the keyless mainnet push feeds, ~5 s).
 
 **`POST /quote`.** Request, body ≤ 4 KB:
 
@@ -631,10 +633,15 @@ It returns 503 if the price feed is stale (older than 5 s).
   - `400 {"error":"bad_request","detail":"…"}`
   - `409 {"error":"no_quote","reason":…}`, where `reason` is one of `unsupported_feed`,
     `barrier_crossed`, `too_close`, `window_out_of_range`, `payout_too_large`, `prob_too_high`,
-    `wide_confidence`
+    `wide_confidence`, `insufficient_capital` (the maker's free balance can't cover
+    `payout − premium`, so the fill would fail on chain)
   - `429 {"error":"rate_limited"}`
   - `503 {"error":"stale_price"}`
-- **Limits:** CORS for `MAKER_ALLOWED_ORIGINS` only; a per-IP token bucket.
+- **Limits:** CORS for `MAKER_ALLOWED_ORIGINS` only; a per-IP token bucket (burst 10, one per
+  second; behind a proxy, `MAKER_TRUST_PROXY=true` reads `X-Forwarded-For`).
+- **Request validation (400):** `buyer` a public key; `feedId` 32 bytes of hex; `direction` `down` or
+  `up`; `barrier` and `payout` positive integer strings within i64; `expo` −8; `windowEnd` an integer;
+  `payout` at least 1 USDC.
 - **Pricing and refusals:** [PRICING.md](PRICING.md) §3–4.
 
 ---

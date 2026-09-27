@@ -40,3 +40,50 @@ export function ed25519Signer(keypair: Keypair): Ed25519Signer {
     sign: (message) => new Uint8Array(sign(null, message, key)),
   };
 }
+
+/** A required environment variable, or a clear error naming it. */
+export function env(name: string, fallback?: string): string {
+  const value = process.env[name]?.trim();
+  if (value) return value;
+  if (fallback !== undefined) return fallback;
+  throw new Error(`missing environment variable ${name} (see .env.example)`);
+}
+
+/** A numeric environment variable within [min, max]. */
+export function envNumber(name: string, fallback: number, min = -Infinity, max = Infinity): number {
+  const raw = process.env[name]?.trim();
+  const value = raw ? Number(raw) : fallback;
+  if (!Number.isFinite(value) || value < min || value > max) {
+    throw new Error(`${name} must be a number in [${min}, ${max}], got ${raw}`);
+  }
+  return value;
+}
+
+/** A comma-separated environment variable. */
+export function envList(name: string, fallback = ''): string[] {
+  return env(name, fallback)
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** One JSON object per line on stdout; errors on stderr. Callers never pass secrets. */
+export function logger(service: string) {
+  const write = (
+    level: 'info' | 'warn' | 'error',
+    event: string,
+    fields: Record<string, unknown> = {},
+  ) => {
+    const line = JSON.stringify(
+      { t: new Date().toISOString(), level, service, event, ...fields },
+      (_k, v) => (typeof v === 'bigint' ? v.toString() : v),
+    );
+    (level === 'error' ? process.stderr : process.stdout).write(`${line}\n`);
+  };
+  return {
+    info: (event: string, fields?: Record<string, unknown>) => write('info', event, fields),
+    warn: (event: string, fields?: Record<string, unknown>) => write('warn', event, fields),
+    error: (event: string, fields?: Record<string, unknown>) => write('error', event, fields),
+  };
+}
+export type Logger = ReturnType<typeof logger>;

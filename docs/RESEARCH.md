@@ -161,10 +161,30 @@ Trial length: **UNKNOWN**. Keys must never ship to a browser: use a backend or t
 Sources: [Pyth Pro SVM](https://docs.pyth.network/price-feeds/pro/integrate-as-consumer/svm),
 [docs.rs](https://docs.rs/pyth-lazer-solana-contract/latest/pyth_lazer_solana_contract/).
 
-### Sponsored push feeds: the last-resort fallback (CONFIRMED)
+### Sponsored push feeds (CONFIRMED, measured 27 Sep 2026)
 
-Shard-0 PDAs from the price-feed program ID plus the feed id. They update on a "55 seconds
-heartbeat / 0.5% price deviation". Too coarse for touch semantics.
+Shard-0 PDAs `[shard u16 LE, feed id]` of the push-oracle program; the accounts are ordinary
+`PriceUpdateV2`s owned by the receiver, at `Full`. The docs' "55 seconds heartbeat / 0.5% price
+deviation" holds only for some of them:
+
+| Cluster | Flavour | SOL/USD account | Cadence (sampled) |
+|---|---|---|---|
+| mainnet | pro-compatible | `7AviUf9nL62mcxNbQGKm4nKDQnPjswo6c5MX4D57HmyE` | every 5 s (20 s sample, gaps 5/5/5/5) |
+| mainnet | legacy | `7UVimffxr9ow1uXYxsr4LHAcV58mLzhmwaeKvJ1pjLiE` | ~53 s |
+| devnet | both | same addresses | ~320 s (3 min sample, BTC/USD too) |
+
+BTC/USD: `APgzQGGdv2qCgBkX6aHVkrGePtBVDDg68GiqaM7rmtf5` (pro-compatible),
+`4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo` (legacy).
+
+What that means for Kiss:
+- **Makers and the web app read spot keylessly** from the mainnet pro-compatible push feeds (same
+  Pyth price on every cluster). Measured live: quotes priced at a price age of ~1–7 s.
+- **A push-feed account is a valid proof** on its own cluster whenever its current contents trip a
+  cover, so the keeper can prove without posting. On devnet that samples only every ~5 minutes, so
+  real-time proofs on devnet still need Hermes and the API key.
+- The devnet public RPC (`api.devnet.solana.com`) timed out on every `getAccountInfo` on 27 Sep
+  while `getSlot` and `getBalance` worked; `solana-devnet.api.onfinality.io/public` served the
+  reads. Use a provider RPC for anything that must work.
 
 ### Feed IDs
 
@@ -389,6 +409,9 @@ STATUS.md.
 4. What does one proof cost (lamports, transactions, compute units), and how long from Hermes tick
    to confirmed `prove_touch`?
 5. The SOL/USD and BTC/USD exponents (−8?) and the typical conf/price in bps, to set `max_conf_bps`.
+   **Answered 27 Sep (CONFIRMED, mainnet push feeds).** Both exponents are −8. conf/price was 1.7
+   and 2.7 bps for SOL/USD and 1.5 and 1.8 bps for BTC/USD (the two flavours), so the devnet
+   `max_conf_bps` of 50 filters only outliers.
 6. The Pyth API trial length, and whether it covers 23 Oct.
 7. Can Surfpool post a real Pyth update and serve Jupiter accounts locally?
 8. The Circle devnet USDC faucet's per-request cap; decide Circle USDC vs a tUSDC test mint for devnet.
