@@ -1,0 +1,199 @@
+.frame {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.header,
+.rung {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) minmax(120px, 34%);
+  align-items: center;
+  column-gap: var(--space-4);
+}
+
+.header {
+  padding: 0 var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--rung-strong);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.header span:last-child {
+  text-align: right;
+}
+
+.ladder {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rung {
+  position: relative;
+  min-height: var(--rung-h);
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--rung);
+  cursor: pointer;
+  transition: background 120ms var(--ease);
+}
+
+.price {
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.marks em {
+  margin-left: var(--space-1);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.mark {
+  color: var(--ink-2);
+}
+
+.spot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+}
+
+.triggerMark {
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.touch {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bar {
+  justify-self: end;
+  width: calc(var(--p, 0) * 100%);
+  min-width: 1px;
+  height: 6px;
+  border-radius: 1px;
+  background: var(--bar);
+}
+
+.chance {
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  text-align: right;
+}
+
+.spotNote {
+  grid-column: 2;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+/* The offers panel continues the trigger rung's wash below it. */
+.offers {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, var(--rung));
+  background: var(--accent-wash);
+}
+
+/* States, after the parts they modify. */
+
+.rung:hover:has(input:enabled) {
+  background: var(--panel);
+}
+
+.rung:has(input:disabled) {
+  cursor: default;
+}
+
+.rung:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.rung[data-spot] {
+  background: var(--panel);
+}
+
+.rung[data-spot] .price {
+  color: var(--ink);
+}
+
+.rung[data-dim] .price,
+.rung[data-dim] .chance {
+  color: var(--ink-3);
+}
+
+.rung[data-dim] .bar {
+  opacity: 0.45;
+}
+
+.rung[data-trigger] {
+  background: var(--accent-wash);
+  border-bottom-color: color-mix(in srgb, var(--accent) 40%, var(--rung));
+}
+
+.rung[data-trigger]:has(+ .offers) {
+  border-bottom-color: transparent;
+}
+
+.rung[data-trigger]::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 1px;
+  background: color-mix(in srgb, var(--accent) 40%, var(--rung));
+}
+
+.rung[data-trigger] .price {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.rung[data-trigger] .bar {
+  background: var(--accent);
+}
+
+.rung[data-trigger] .chance {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .header,
+  .rung {
+    grid-template-columns: 70px minmax(0, 1fr) 96px;
+    column-gap: var(--space-2);
+  }
+
+  .touch {
+    grid-template-columns: minmax(0, 1fr) 58px;
+  }
+
+  .rung {
+    padding: 0 var(--space-2);
+  }
+}
