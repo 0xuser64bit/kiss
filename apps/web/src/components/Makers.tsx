@@ -1,0 +1,201 @@
+'use client';
+
+import { makerDelta, touchDelta } from '@kiss/pricing';
+import { fetchCovers, fetchMakers, fetchVaultBalance } from '@kiss/sdk';
+import { useConnection } from '@solana/wallet-adapter-react';
+import { PublicKey } from '@solana/web3.js';
+import { COVER_CLUSTER_LABEL, DEPLOYMENT, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
+import { coverPrice, feedName } from '@/lib/covers';
+import { loadMakerHealth, loadPrices } from '@/lib/data';
+import { price, short, usdc } from '@/lib/format';
+import { useChainNow, usePoll } from '@/lib/hooks';
+import styles from './Makers.module.css';
+
+export function Makers() {
+  const { connection } = useConnection();
+  const now = useChainNow();
+  const health = usePoll(() => loadMakerHealth(MAKER_URLS), 15_000, 'makers');
+  const prices = usePoll(loadPrices, 5_000, 'prices');
+  const book = usePoll(
+    async () => {
+      const [vault, makers, covers] = await Promise.all([
+        fetchVaultBalance(connection, DEPLOYMENT.programId),
+        fetchMakers(connection, DEPLOYMENT.programId),
+        fetchCovers(connection, DEPLOYMENT.programId),
+      ]);
+      return { vault, makers, covers };
+    },
+    15_000,
+    'book',
+  );
+
+  const free = book.data?.makers.reduce((s, m) => s + m.free, 0n) ?? 0n;
+  const armed = book.data?.covers.filter((c) => c.cover.status === 'armed') ?? [];
+  const escrow = armed.reduce((s, c) => s + c.cover.payout, 0n);
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.head}>
+        <h1>Makers</h1>
+        <p className={styles.lead}>
+          Makers sell cover for a premium and lock the rest of every payout in the vault when a
+          cover is bought. None of them can default: the payout exists before the cover does.
+        </p>
+      </div>
+
+      <section aria-labelledby="solvency-title" className={styles.solvency}>
+        <h2 id="solvency-title" className={styles.sectionTitle}>
+          The vault, from chain
+        </h2>
+        {book.data ? (
+          <p className={styles.equation}>
+            <span>
+              vault <b className="mono">{usdc(book.data.vault)}</b>
+            </span>
+            <span className={styles.op}>{book.data.vault === free + escrow ? '=' : '≥'}</span>
+            <span>
+              makers’ free <b className="mono">{usdc(free)}</b>
+            </span>
+            <span className={styles.op}>+</span>
+            <span>
+              escrow of {armed.length} armed covers <b className="mono">{usdc(escrow)}</b>
+            </span>
+            <span className={styles.unit}>USDC</span>
+          </p>
+        ) : book.error ? (
+          <p className="notice" data-tone="warn">
+            <strong>Couldn’t read the vault on {COVER_CLUSTER_LABEL}.</strong> {book.error}
+          </p>
+        ) : (
+          <span className="skeleton" style={{ height: 28, width: 480, maxWidth: '100%' }} />
+        )}
+        <p className="source">
+          Invariant I1 of the protocol, checked in this browser from {COVER_CLUSTER_LABEL} reads.
+          Anyone can send USDC to the vault, so on a live cluster it can only be ≥.
+        </p>
+      </section>
+
+      <section aria-labelledby="makers-title">
+        <h2 id="makers-title" className={styles.sectionTitle}>
+          Quoting now
+        </h2>
+        {MAKER_URLS.length === 0 ? (
+          <p className="notice">No makers are configured for this deployment.</p>
+        ) : (
+          <div className={styles.table}>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Maker</th>
+                  <th scope="col">Quoting</th>
+                  <th scope="col" className={styles.num}>
+                    Free
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    Armed exposure
+                  </th>
+                  <th scope="col" className={styles.num}>
+                    Premiums earned
+                  </th>
+                  <th scope="col">Model delta, suggested hedge</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(health.data ?? MAKER_URLS.map((url) => ({ url, ok: false }) as const)).map(
+                  (h) => {
+                    const key = 'maker' in h && h.maker ? new PublicKey(h.maker) : undefined;
+                    const account = key
+                      ? book.data?.makers.find((m) => m.authority.equals(key))
+                      : undefined;
+                    const mine = key
+                      ? (book.data?.covers ?? []).filter((c) => c.cover.maker.equals(key))
+                      : [];
+                    const live = mine.filter((c) => c.cover.status === 'armed');
+                    const exposure = live.reduce((s, c) => s + c.cover.payout, 0n);
+                    const earned = mine.reduce((s, c) => s + c.cover.premium, 0n);
+                    const deltas = new Map<string, number>();
+                    for (const { cover } of live) {
+                      const feed = feedName(cover.feedId);
+                      const market = feed === 'BTC/USD' ? 'BTC' : 'SOL';
+                      const spot = prices.data?.[market]?.price;
+                      const t = cover.windowEnd - Math.max(now, cover.windowStart);
+                      if (!spot || t <= 0) continue;
+                      const dPdS = touchDelta(
+                        spot,
+                        coverPrice(cover, cover.barrier),
+                        READOUT_SIGMA[market],
+                        t,
+                        cover.direction,
+                      );
+                      deltas.set(
+                        market,
+                        (deltas.get(market) ?? 0) + makerDelta(Number(cover.payout) / 1e6, dPdS),
+                      );
+                    }
+                    return (
+                      <tr key={h.url}>
+                        <th scope="row">
+                          <span className={styles.name}>
+                            {'name' in h && h.name ? `Maker ${h.name}` : new URL(h.url).host}
+                          </span>
+                          <span className={`${styles.key} mono`}>
+                            {key ? short(key, 6) : h.url}
+                          </span>
+                        </th>
+                        <td>
+                          <span className="status" data-status={h.ok ? 'armed' : 'expired'}>
+                            {h.ok ? 'quoting' : 'down'}
+                          </span>
+                          {'priceAgeMs' in h && typeof h.priceAgeMs === 'number' ? (
+                            <span className={styles.sub}>
+                              price {(h.priceAgeMs / 1000).toFixed(1)}s old
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className={`${styles.num} mono`}>
+                          {account ? usdc(account.free) : '–'}
+                        </td>
+                        <td className={`${styles.num} mono`}>
+                          {usdc(exposure)}
+                          <span className={styles.sub}>{live.length} covers</span>
+                        </td>
+                        <td className={`${styles.num} mono`}>{usdc(earned)}</td>
+                        <td>
+                          {deltas.size === 0 ? (
+                            <span className={styles.sub}>flat</span>
+                          ) : (
+                            [...deltas].map(([m, d]) => (
+                              <span key={m} className={styles.hedge}>
+                                <span className="mono">
+                                  {d >= 0 ? 'long' : 'short'} {Math.abs(d).toFixed(4)} {m}
+                                </span>
+                                <span className={styles.sub}>
+                                  hedge: {d >= 0 ? 'short' : 'long'} {Math.abs(d).toFixed(3)} {m}
+                                  -PERP (~$
+                                  {price(
+                                    Math.abs(d) * (prices.data?.[m as 'SOL' | 'BTC']?.price ?? 0),
+                                  )}
+                                  )
+                                </span>
+                              </span>
+                            ))
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  },
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="source">
+          Free balances and covers: {COVER_CLUSTER_LABEL} reads. Delta and hedge: model (σ 65% SOL,
+          45% BTC, no drift), for information only; Kiss never trades a hedge. Near the trigger and
+          near expiry a digital cover’s delta swings hard, which is why makers price with a markup
+          instead.
+        </p>
+      </section>
+    </div>
+  );
+}

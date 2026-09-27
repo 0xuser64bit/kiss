@@ -1,0 +1,113 @@
+.page {
+  display: grid;
+  /* minmax(0, …) lets the makers table scroll inside its wrapper instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-7);
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-5) var(--space-7);
+}
+
+.head {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.head h1 {
+  font-size: var(--text-2xl);
+}
+
+.lead {
+  max-width: 68ch;
+  color: var(--ink-2);
+}
+
+.sectionTitle {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-lg);
+}
+
+.solvency {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.equation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--rung);
+  border-bottom: 1px solid var(--rung);
+  color: var(--ink-2);
+}
+
+.equation b {
+  color: var(--ink);
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
+.op {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+}
+
+.unit {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.table {
+  overflow-x: auto;
+}
+
+.table table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
+  border-bottom: 1px solid var(--rung);
+  text-align: left;
+  vertical-align: top;
+}
+
+.table thead th {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+.table .num {
+  text-align: right;
+}
+
+.name {
+  display: block;
+  font-weight: 600;
+}
+
+.key,
+.sub {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.hedge {
+  display: block;
+}
+
+@media (max-width: 640px) {
+  .page {
+    gap: var(--space-6);
+    padding: var(--space-4) var(--space-4) var(--space-6);
+  }
+}
