@@ -1,0 +1,60 @@
+.figure {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.svg {
+  width: 100%;
+  height: auto;
+  border-top: 1px solid var(--rung);
+  border-bottom: 1px solid var(--rung);
+}
+
+.window {
+  fill: var(--panel);
+}
+
+.trigger {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.triggerLabel {
+  fill: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.last {
+  fill: var(--ink);
+}
+
+.lastLabel {
+  fill: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.trip {
+  fill: var(--accent);
+}
+
+.axis {
+  fill: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.waiting {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
