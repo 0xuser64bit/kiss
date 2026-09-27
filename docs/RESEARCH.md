@@ -68,7 +68,7 @@ the M0 gate).
 | Package | Version | Note |
 |---|---|---|
 | `pyth-solana-receiver-sdk` (crate) | 2.0.0 (15 Jun 2026) | The repo workspace pins `anchor-lang = "1.0.2"`, `solana-program = "3"`. The docs page still says Anchor 0.28–0.31: **the docs lag the code**. |
-| `@pythnetwork/pyth-solana-receiver` (npm) | 0.16.0 | Supports the upgraded receiver? **(verify)** |
+| `@pythnetwork/pyth-solana-receiver` (npm) | 0.16.0 | **CONFIRMED (package source, 27 Sep):** exports `PRO_COMPATIBLE_RECEIVER_PROGRAM_ID`, `..._WORMHOLE_...` and `..._PUSH_ORACLE_...`, and its constructor takes all three, so the upgraded flavour works by passing them. Its ESM build fails under Node (a `solana-utils` deep import of `jito-ts` without a file extension): load the CommonJS build with `createRequire`. `jito-ts` 3.0.1 pins `@solana/web3.js` 1.77, whose `rpc-websockets` deep import breaks, so the workspace overrides it to 1.99.0. |
 | `@pythnetwork/hermes-client` (npm) | 3.1.0 | |
 | `pyth-lazer-solana-contract` (crate) | 0.8.0 | |
 

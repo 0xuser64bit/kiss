@@ -1,0 +1,15 @@
+{
+  "name": "@kiss/keeper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Kiss keeper: proves touches with signed Pyth updates, settles expiries, and a prove-it-yourself CLI (PROTOCOL.md §9)",
+  "scripts": {
+    "start": "node --env-file-if-exists=../../.env src/main.ts"
+  },
+  "dependencies": {
+    "@kiss/sdk": "workspace:*",
+    "@pythnetwork/pyth-solana-receiver": "0.16.0",
+    "@solana/web3.js": "1.99.0"
+  }
+}

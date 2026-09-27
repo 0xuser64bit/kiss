@@ -652,21 +652,31 @@ The normative behaviour of `apps/keeper`.
 
 - **Watch.** Every `KEEPER_POLL_MS`, `getProgramAccounts(program)` with the Armed-cover filters (§3.4).
   Keep an in-memory map. Rebuild it from chain on restart; no database (ADR 0010).
-- **Stream.** Subscribe to Hermes for the feeds in use (server-side API key). For each update and each
-  watched cover of that feed, prove it with **that exact update** when all of these hold:
+- **Clock.** Judge windows and deadlines by the cluster's `Clock` sysvar, as the program does, not
+  by the machine's clock; refresh the offset every cycle.
+- **Stream.** Two sources, both proven with **that exact update** when all of these hold:
   - `window_start ≤ publish_time ≤ window_end`
   - the price is at or beyond the barrier in the cover's direction
   - `conf × 10,000 ≤ max_conf_bps × price`
+
+  1. Hermes, when there is an API key (server-side): the keeper posts the signed update through the
+     receiver, then proves against the posted account.
+  2. The sponsored push-feed account on the program's cluster, polled every `KEEPER_PUSH_POLL_MS`:
+     keyless, and the account itself is the proof, so nothing is posted. If the feed moves on before
+     the transaction lands, the proof fails harmlessly and the next tick is tried. On devnet the feed
+     updates only every ~5 minutes (RESEARCH.md §2), so real-time proofs there need Hermes.
 - **Post promptly.** Batch up to `KEEPER_BATCH` covers that the same update trips. A failure because
   a cover is no longer Armed is normal: drop it. Other failures retry with backoff until
   `window_end + grace`.
 - **Settle.** For covers with now > `window_end + grace` + 5 s, send `settle_expired` in batches.
 - **CLI**, "prove it yourself": `node apps/keeper/src/cli.ts prove --cover <address> --at <unix> [--dry-run]`.
-  It fetches signed updates around `--at` (Benchmarks interval ≤ 60 s, or Hermes by timestamp),
-  picks one that satisfies the cover, and posts and proves it. `--dry-run` prints the chosen tick
-  and stops.
+  It fetches the first signed Hermes update at or after `--at`, checks it with `prove_touch`'s
+  rules, and posts and proves it. `--push-feed` tries the cluster's current push-feed account
+  instead (keyless). `--dry-run` prints the verdict and stops; `show --cover` prints a cover.
 - **Logs and health.** JSON lines; never the API key or a keypair. `GET /health` reports the watched
-  count, the last tick age, the last proof and the last error.
+  count, the last tick age, the last proof, the last settlement, the last error and the solvency
+  check (`vault ≥ Σ free + Σ armed payouts`), and answers 503 if solvency fails or no tick arrived
+  for a minute.
 
 ---
 

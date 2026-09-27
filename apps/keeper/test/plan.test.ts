@@ -1,0 +1,75 @@
+import { type CoverAccount, FEEDS, type PriceTick } from '@kiss/sdk';
+import { Keypair } from '@solana/web3.js';
+import { describe, expect, it } from 'vitest';
+import { batches, coversToSettle, coversTrippedBy, isNotArmed, type Watched } from '../src/plan.ts';
+
+const cover = (over: Partial<CoverAccount> = {}): Watched => ({
+  address: Keypair.generate().publicKey,
+  cover: {
+    maker: Keypair.generate().publicKey,
+    buyer: Keypair.generate().publicKey,
+    feedId: FEEDS['SOL/USD'],
+    direction: 'down',
+    barrier: 18_320_000_000n,
+    expo: -8,
+    windowStart: 1_000,
+    windowEnd: 2_000,
+    graceSecs: 600,
+    maxConfBps: 50,
+    payout: 100_000_000n,
+    premium: 1_000_000n,
+    nonce: 1n,
+    status: 'armed',
+    tripPrice: 0n,
+    tripConf: 0n,
+    tripPublishTime: 0,
+    bump: 255,
+    ...over,
+  },
+});
+const tick = (over: Partial<PriceTick> = {}): PriceTick => ({
+  feedId: FEEDS['SOL/USD'],
+  price: 18_300_000_000n,
+  conf: 1_000n,
+  expo: -8,
+  publishTime: 1_500,
+  ...over,
+});
+
+describe('keeper planning (PROTOCOL.md §9)', () => {
+  it('proves only covers the update trips, in window, before the deadline', () => {
+    const down = cover();
+    const up = cover({ direction: 'up', barrier: 18_000_000_000n });
+    const otherFeed = cover({ feedId: FEEDS['BTC/USD'] });
+    const notYet = cover({ windowStart: 1_600 });
+    const tripped = cover({ status: 'tripped' });
+    const far = cover({ barrier: 17_000_000_000n });
+    const all = [down, up, otherFeed, notYet, tripped, far];
+    expect(coversTrippedBy(tick(), all, 1_500)).toEqual([down, up]);
+    expect(coversTrippedBy(tick({ conf: 10n ** 12n }), all, 1_500)).toEqual([]);
+    // A late update still proves until window_end + grace, and never after.
+    expect(coversTrippedBy(tick({ publishTime: 2_000 }), [down], 2_600)).toEqual([down]);
+    expect(coversTrippedBy(tick({ publishTime: 2_000 }), [down], 2_601)).toEqual([]);
+  });
+
+  it('settles armed covers five seconds after grace', () => {
+    const due = cover();
+    expect(coversToSettle([due], 2_605)).toEqual([]);
+    expect(coversToSettle([due], 2_606)).toEqual([due]);
+    expect(coversToSettle([cover({ status: 'expired' })], 99_999)).toEqual([]);
+  });
+
+  it('batches', () => {
+    expect(batches([1, 2, 3, 4, 5], 4)).toEqual([[1, 2, 3, 4], [5]]);
+    expect(batches([], 4)).toEqual([]);
+  });
+
+  it('recognizes a cover someone else already proved', () => {
+    expect(isNotArmed(['Program log: AnchorError occurred. Error Code: NotArmed.'], null)).toBe(
+      true,
+    );
+    expect(isNotArmed([], { InstructionError: [2, { Custom: 6021 }] })).toBe(true);
+    expect(isNotArmed(['custom program error: 0x1785'], null)).toBe(true);
+    expect(isNotArmed(['custom program error: 0x177d'], null)).toBe(false);
+  });
+});

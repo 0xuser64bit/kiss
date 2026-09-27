@@ -120,3 +120,31 @@ export function provesTouch(
     (cover.direction === 'down' ? update.price <= cover.barrier : update.price >= cover.barrier)
   );
 }
+
+/**
+ * A `PriceUpdateV2` account's bytes, as the Pyth receiver writes them. For tests and local forks
+ * only: on a real cluster only the receiver can own such an account.
+ */
+export function encodePriceUpdate(
+  update: Omit<PriceUpdate, 'writeAuthority'> & { writeAuthority?: PublicKey },
+): Uint8Array {
+  const w = new ByteWriter(
+    ACCOUNT_SIZE.PriceUpdateV2 - (update.verification.level === 'full' ? 1 : 0),
+  )
+    .raw(DISCRIMINATORS.PriceUpdateV2, 8)
+    .raw((update.writeAuthority ?? PublicKey.default).toBytes(), 32);
+  if (update.verification.level === 'full') w.u8(1);
+  else w.u8(0).u8(update.verification.signatures);
+  w.raw(fromHex(update.feedId), 32)
+    .i64(update.price)
+    .u64(update.conf)
+    .i32(update.expo)
+    .i64(BigInt(update.publishTime))
+    .i64(BigInt(update.prevPublishTime))
+    .i64(update.emaPrice)
+    .u64(update.emaConf)
+    .u64(update.postedSlot);
+  const bytes = new Uint8Array(ACCOUNT_SIZE.PriceUpdateV2);
+  bytes.set(w.done());
+  return bytes;
+}

@@ -1,0 +1,140 @@
+// Helpers for the operational scripts. Nothing here reads or prints key material beyond the
+// throwaway keys a local run generates for itself.
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  associatedTokenAddress,
+  createAssociatedTokenAccountIdempotentIx,
+  type Deployment,
+  fetchCovers,
+  fetchMakers,
+  fetchVaultBalance,
+  initializeMint2Ix,
+  MINT_SIZE,
+  mintToIx,
+  TOKEN_PROGRAM_ID,
+} from '@kiss/sdk';
+import {
+  type Connection,
+  Keypair,
+  type PublicKey,
+  SystemProgram,
+  type TransactionInstruction,
+  TransactionMessage,
+  VersionedTransaction,
+} from '@solana/web3.js';
+
+export async function send(
+  connection: Connection,
+  payer: Keypair,
+  instructions: TransactionInstruction[],
+  signers: Keypair[] = [],
+): Promise<string> {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
+  const tx = new VersionedTransaction(
+    new TransactionMessage({
+      payerKey: payer.publicKey,
+      recentBlockhash: blockhash,
+      instructions,
+    }).compileToV0Message(),
+  );
+  tx.sign([payer, ...signers]);
+  const signature = await connection.sendTransaction(tx, { preflightCommitment: 'confirmed' });
+  const { value } = await connection.confirmTransaction(
+    { signature, blockhash, lastValidBlockHeight },
+    'confirmed',
+  );
+  if (value.err) throw new Error(`${signature} failed: ${JSON.stringify(value.err)}`);
+  return signature;
+}
+
+/** A fresh 6-decimal SPL Token mint (the tUSDC of ADR 0009). */
+export async function createMint(
+  connection: Connection,
+  payer: Keypair,
+  authority: PublicKey,
+): Promise<PublicKey> {
+  const mint = Keypair.generate();
+  const lamports = await connection.getMinimumBalanceForRentExemption(MINT_SIZE);
+  await send(
+    connection,
+    payer,
+    [
+      SystemProgram.createAccount({
+        fromPubkey: payer.publicKey,
+        newAccountPubkey: mint.publicKey,
+        lamports,
+        space: MINT_SIZE,
+        programId: TOKEN_PROGRAM_ID,
+      }),
+      initializeMint2Ix(mint.publicKey, 6, authority),
+    ],
+    [mint],
+  );
+  return mint.publicKey;
+}
+
+/** Creates `owner`'s associated token account if needed, and mints `amount` into it. */
+export async function fund(
+  connection: Connection,
+  payer: Keypair,
+  mint: PublicKey,
+  mintAuthority: Keypair,
+  owner: PublicKey,
+  amount: bigint,
+): Promise<PublicKey> {
+  const ata = associatedTokenAddress(owner, mint);
+  await send(
+    connection,
+    payer,
+    [
+      createAssociatedTokenAccountIdempotentIx(payer.publicKey, owner, mint),
+      mintToIx(mint, ata, mintAuthority.publicKey, amount),
+    ],
+    [mintAuthority],
+  );
+  return ata;
+}
+
+export async function tokenBalance(connection: Connection, account: PublicKey): Promise<bigint> {
+  const { value } = await connection.getTokenAccountBalance(account, 'confirmed');
+  return BigInt(value.amount);
+}
+
+/**
+ * I1 from chain reads: vault == Σ free + Σ armed payouts. Anyone can send USDC to the vault, so a
+ * live cluster can only promise ≥; a run that controls every transfer can demand equality.
+ */
+export async function solvency(connection: Connection, d: Deployment) {
+  const [vault, makers, armed] = await Promise.all([
+    fetchVaultBalance(connection, d.programId),
+    fetchMakers(connection, d.programId),
+    fetchCovers(connection, d.programId, { status: 'armed' }),
+  ]);
+  const free = makers.reduce((s, m) => s + m.free, 0n);
+  const escrow = armed.reduce((s, c) => s + c.cover.payout, 0n);
+  return { vault, free, escrow, exact: vault === free + escrow, solvent: vault >= free + escrow };
+}
+
+export function writeKeypair(dir: string, name: string, keypair: Keypair): string {
+  const path = join(dir, `${name}.json`);
+  writeFileSync(path, JSON.stringify(Array.from(keypair.secretKey)), { mode: 0o600 });
+  return path;
+}
+
+export async function waitFor<T>(
+  what: string,
+  poll: () => Promise<T | undefined>,
+  timeoutMs: number,
+  everyMs = 500,
+): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await poll().catch(() => undefined);
+    if (value !== undefined) return value;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await new Promise((r) => setTimeout(r, everyMs));
+  }
+}
+
+export const usd = (units: bigint) => (Number(units) / 1e6).toFixed(6);

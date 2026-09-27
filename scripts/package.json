@@ -1,0 +1,12 @@
+{
+  "name": "@kiss/scripts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Operational scripts: local and devnet end-to-end runs, config initialization, maker funding, demo covers",
+  "dependencies": {
+    "@kiss/pricing": "workspace:*",
+    "@kiss/sdk": "workspace:*",
+    "@solana/web3.js": "1.99.0"
+  }
+}

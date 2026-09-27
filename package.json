@@ -14,7 +14,9 @@
     "test": "vitest run",
     "program:build": "anchor build --arch v2 && cp target/idl/kiss.json packages/sdk/src/idl/kiss.json",
     "program:test": "pnpm program:build && cargo test -p kiss",
-    "dev:maker": "node --env-file-if-exists=.env apps/maker/src/main.ts"
+    "dev:maker": "node --env-file-if-exists=.env apps/maker/src/main.ts",
+    "dev:keeper": "node --env-file-if-exists=.env apps/keeper/src/main.ts",
+    "e2e:local": "node scripts/e2e-local.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",

@@ -209,3 +209,15 @@ export async function fetchVaultBalance(connection: Connection, programId: Publi
   const info = await connection.getAccountInfo(vaultPda(programId));
   return info ? decodeTokenAccount(info.data).amount : 0n;
 }
+
+const CLOCK_SYSVAR = new PublicKey('SysvarC1ock11111111111111111111111111111111');
+
+/**
+ * The cluster's clock: the `unix_timestamp` the program compares windows and deadlines against.
+ * It can differ from this machine's clock by seconds, or more on a local fork.
+ */
+export async function fetchChainTime(connection: Connection): Promise<number> {
+  const info = await connection.getAccountInfo(CLOCK_SYSVAR, 'confirmed');
+  if (!info) throw new Error('no Clock sysvar');
+  return new ByteReader(info.data, 32).i64AsNumber();
+}

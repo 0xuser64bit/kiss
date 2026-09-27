@@ -3,8 +3,16 @@ packages:
   - apps/*
   - scripts
 
-# Install scripts run only when listed here as true (SECURITY.md S24). These two are optional
-# native speed-ups for `ws`; it falls back to plain JavaScript without them.
+# Install scripts run only when listed here as true (SECURITY.md S24). None does: bufferutil,
+# utf-8-validate and bigint-buffer are optional native speed-ups with JavaScript fallbacks, and
+# protobufjs's script only prints a notice.
 allowBuilds:
+  bigint-buffer: false
   bufferutil: false
+  protobufjs: false
   utf-8-validate: false
+
+# jito-ts 3.0.1 (via the Pyth receiver SDK) pins @solana/web3.js 1.77, whose deep import of
+# rpc-websockets/dist/lib/client no longer resolves. One web3.js for the whole tree.
+overrides:
+  jito-ts>@solana/web3.js: 1.99.0
