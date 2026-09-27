@@ -386,7 +386,7 @@ impl World {
                 .sum();
             assert_eq!(
                 env.balance(&buyer.usdc),
-                1_000 * USDC - premiums + payouts,
+                1_000 * USDC + payouts - premiums,
                 "I3 buyer {b}"
             );
             assert_eq!(env.balance(&buyer.usdc), self.buyer_usdc[b]);
