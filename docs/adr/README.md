@@ -17,3 +17,4 @@ One file per decision. A record is Accepted unless it says otherwise. To change 
 | [0011](0011-web-app.md) | Web: Next.js 16, CSS custom properties, wallet-adapter, web3.js 1.x, `@anchor-lang/core`; secrets server-side |
 | [0012](0012-admin-powers.md) | The admin can pause and tune new covers only; it can never move funds |
 | [0013](0013-pricing-numerics.md) | Float64 pricing in a pure package; integers on-chain; maker-safe rounding at the edges |
+| [0014](0014-spl-token-only.md) | Classic SPL Token only: Token-2022 mints and accounts are rejected |

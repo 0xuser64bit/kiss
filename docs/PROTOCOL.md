@@ -135,6 +135,11 @@ order they run**, each with its error, then its effects and required tests. A re
 the specific error, never just "fails". All arithmetic is checked (`MathOverflow`); nothing uses
 floats.
 
+The mint is `Account<Mint>`, token accounts are `Account<TokenAccount>` and `token_program` is
+`Program<Token>`: classic SPL Token only, never Token-2022 (ADR 0014). Anchor checks account
+constraints before the handler runs, in its own order (seeds before `has_one`), so a constraint error
+can precede the numbered checks.
+
 ### 4.1 `initialize(args: InitializeArgs)`
 
 `InitializeArgs { max_payout: u64, max_conf_bps: u16, start_delay_secs: u32, grace_secs: u32 }`
@@ -143,11 +148,11 @@ floats.
 |---|---|
 | `admin` | `Signer`, mut; payer; must be the program's upgrade authority |
 | `config` | `init`, seeds `[b"config"]`, payer `admin` |
-| `usdc_mint` | `InterfaceAccount<Mint>` |
-| `vault` | `init`, seeds `[b"vault"]`, `token::mint = usdc_mint`, `token::authority = config`, `token::token_program = token_program` |
-| `program` | `Program<Kiss>`; `program.programdata_address()? == Some(program_data.key())` |
+| `usdc_mint` | `Account<Mint>` (SPL Token) |
+| `vault` | `init`, seeds `[b"vault"]`, `token::mint = usdc_mint`, `token::authority = config` |
+| `program` | `Program<Kiss>`; `program.programdata_address()? == Some(program_data.key())` → `NotUpgradeAuthority` |
 | `program_data` | `Account<ProgramData>`; `upgrade_authority_address == Some(admin.key())` → `NotUpgradeAuthority` |
-| `token_program` | `Interface<TokenInterface>` |
+| `token_program` | `Program<Token>` |
 | `system_program` | `Program<System>` |
 
 **Checks.** Every argument is within the §2 bounds → `InvalidConfig`.
@@ -163,8 +168,9 @@ bumps.
 - Each bound at its edge passes, and one step past it → `InvalidConfig`.
 - Happy path: every field is set.
 
-The harness needs the program deployed as upgradeable, so that a `ProgramData` account exists. If
-LiteSVM doesn't create one, write it in the harness and say so in the test file (RESEARCH §8 Q10).
+The harness needs the program deployed as upgradeable, so that a `ProgramData` account exists.
+LiteSVM 0.10 creates one with no upgrade authority; the harness writes the admin into it (RESEARCH
+§8 Q10).
 
 ### 4.2 `update_config(args: UpdateConfigArgs)`
 
@@ -223,7 +229,7 @@ Allowed while paused.
 |---|---|
 | `authority` | `Signer` |
 | `config` | seeds `[b"config"]` |
-| `maker` | mut, seeds `[b"maker", authority]`, bump `maker.bump`, `has_one = authority` → `Unauthorized` |
+| `maker` | mut, seeds `[b"maker", maker.authority]`, bump `maker.bump`, `has_one = authority` → `Unauthorized`. Seeds from the stored authority, so a foreign signer reaches `has_one` |
 | `authority_usdc` | mut; `token::mint = usdc_mint`, `token::authority = authority` |
 | `vault` | mut; `address = config.vault` |
 | `usdc_mint` | `address = config.usdc_mint` |
@@ -475,7 +481,7 @@ signature })`. Its data, for one signature (341 bytes):
 | 6..8 | `public_key_offset` | in bounds (web3.js: 16) |
 | 8..10 | `public_key_instruction_index` | `0xFFFF` |
 | 10..12 | `message_data_offset` | in bounds (web3.js: 112) |
-| 12..14 | `message_data_size` | `229` |
+| 12..14 | `message_data_size` | `229`; any other size parses and then fails check 4 with `QuoteMalformed` |
 | 14..16 | `message_instruction_index` | `0xFFFF` |
 | 16..48 | public key | |
 | 48..112 | signature | |

@@ -400,3 +400,7 @@ STATUS.md.
    `solana-sdk-ids` 3.1.0. Both are already in the tree through `anchor-lang`.
 10. Does LiteSVM create a `ProgramData` account for programs added in tests (needed by `initialize`'s
     upgrade-authority check)?
+    **Answered 27 Sep (CONFIRMED, litesvm 0.10.0 source).** `add_program` uses the upgradeable loader
+    and writes `ProgramData { slot, upgrade_authority_address: None }`. The test harness writes the
+    admin into bytes 12..45 (option tag, then the key). Separately, LiteSVM treats the Ed25519
+    program as a precompile, and verifies it, only with its `precompiles` feature.

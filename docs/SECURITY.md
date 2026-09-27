@@ -18,6 +18,8 @@ maker's authority key, which signs quotes and moves that maker's balance.
   We filter on confidence; we don't second-guess the aggregate.
 - **The program's upgrade authority** can replace the code. That's the largest trust assumption, and
   its custody is below.
+- **Circle, USDC's issuer,** can freeze any USDC token account, the vault included. That is the cost of
+  settling in USDC at all.
 - **Not trusted with funds.** The keeper and the makers can't touch anyone else's money. The keeper
   can't redirect a payout; a maker can only lose its own balance.
 
@@ -51,6 +53,7 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
 | S22 | Quote abuse (free option, spam) | 10 s TTL, minimum distance, per-IP rate limit, maximum payout per quote, body limit | `apps/maker` | T-19 |
 | S23 | Upgrade-authority compromise (Drift, Apr 2026: durable-nonce pre-signing) | Hardware wallet or Squads v4 with a timelock after the hackathon; never pre-sign, never blind-sign, no durable nonces | Operations | — |
 | S24 | Supply chain | Exact pins and lockfiles; pnpm install scripts denied unless approved; `pnpm audit` and gitleaks in CI | Repo | CI (T-22) |
+| S25 | A Token-2022 mint (transfer fee breaks solvency; permanent delegate drains the vault; transfer hook runs foreign code) | Classic SPL Token only: `Account<Mint>`, `Account<TokenAccount>`, `Program<Token>` (ADR 0014) | All | T-08: a non-SPL-Token mint fails `initialize` |
 
 ## Key custody
 
