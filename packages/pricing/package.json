@@ -1,0 +1,10 @@
+{
+  "name": "@kiss/pricing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Touch probability, premium, delta and volatility: pure float64, no I/O, no dependencies (PRICING.md, ADR 0013)",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
