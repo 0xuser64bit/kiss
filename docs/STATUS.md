@@ -12,8 +12,8 @@ Updated every session (`/status`). Newest first within each section. The Session
   and historical proofs, and accepting ADR 0008.
 - **Waiting on the owner:** O-1 (Pyth API key), O-9 (a yes to push), a yes to the devnet deploy,
   O-13 (Playwright and axe as dev dependencies).
-- **Last session:** 29 Sep, session 3. Audit 2: seven findings fixed (keeper batches and health,
-  maker proxy limiter and start delay, three web defects), T-37 and T-38 built, `pnpm ops` for
+- **Last session:** 29 Sep, session 3. Audit 2: nine findings fixed (keeper batches, health and
+  new-cover latency; maker proxy limiter and start delay; web defects), T-37 to T-39 built, `pnpm ops` for
   running a real deployment. Nothing deployed and nothing pushed.
 
 ## Owner checklist
@@ -137,7 +137,7 @@ check. Agent: `program` = program-engineer, `offchain` = offchain-engineer, `web
 | T-36 | M5 | Submit by 8 Oct 12:00 UTC; the keep-alive plan | T-34, T-35 | lead | **M5 gate** | todo |
 | T-37 | M5 | Throttle `/api/positions` before a public deploy (A1-4): per-client limit behind the host's trusted proxy header, plus a global cap on in-flight mainnet reads | T-32 | web | A spray of random wallets gets 429 while one wallet's polling still works | done · `d143a69`: 45 concurrent wallets → 8 upstream reads, 37 × 429; one wallet polling → 200 |
 | T-38 | M2 | Makers refuse to quote while the cluster clock lags this machine's by more than the start delay (A1-3); spec first (PRICING.md §4, PROTOCOL.md §8) | T-19 | offchain | A maker test with the cluster clock behind refuses with the new reason | done · `09cbfba`, `b041996` (the delay is read from the Config) |
-| T-39 | M5 | The keeper learns of a new cover only on its next poll (`KEEPER_POLL_MS`, 5 s). With push-feed proofs, a touch in a cover's first seconds that doesn't last until then is missed (Hermes and the CLI can still prove it later). Subscribe to program-account changes, or poll armed covers faster | T-20 | offchain | A cover filled and touched within one poll interval is proven | todo |
+| T-39 | M5 | The keeper learns of a new cover only on its next poll (`KEEPER_POLL_MS`, 5 s). With push-feed proofs, a touch in a cover's first seconds that doesn't last until then is missed (Hermes and the CLI can still prove it later). Subscribe to program-account changes, or poll armed covers faster | T-20 | offchain | A cover filled and touched within one poll interval is proven | done · the keeper subscribes to new Cover accounts; with its poll slowed to 120 s, a cover touched 4 s after its fill was proven 0.5 s after the touch (the previous keeper: not within 20 s) |
 | T-40 | S | Covers are never closed (ADR 0006), so the Makers page's all-covers read and the keeper's armed-cover scan grow with history. Fine at hackathon scale; revisit with S-5 (closing covers) or S-6 (an indexer) | — | offchain | — | todo |
 
 **Stretch, only after the M4 gate:** S-1 Phoenix positions (Hawkeye) · S-2 auto-rescue into Phoenix
@@ -168,7 +168,7 @@ findings: the seven instructions, the Ed25519 parser and the quote codec match P
 | A2-6 | Low | web | The Makers page drew `≥` whenever the vault didn't equal what it owes, including when it read short | `4f6e0fa` | fixed |
 | A2-7 | Low | web | Settle ignored a failed confirmation and reported success | `4f6e0fa` | fixed |
 | A2-8 | Low | ops | Nothing outside the throwaway local stack could initialize, fund, pause or inspect a deployment; the keeper's alarm pointed at a tool that didn't exist | `7686de6` | fixed |
-| A2-9 | Low | keeper | A new cover is watched only from the next poll | — | open → T-39 |
+| A2-9 | Medium | keeper | A new cover was watched only from the next poll (5 s): with push-feed proofs, a brief touch in a cover's first seconds went unproven | see T-39 | fixed |
 
 Checked and fine: the time partition of `prove_touch` and `settle_expired`; `verifyQuote` and the
 buy flow (only signed bytes are shown or filled); the CSP and the dev-only faucet and wallet; no
@@ -232,7 +232,7 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Session | What happened |
 |---|---|---|
-| 29 Sep | 3 | Owner's brief: take the repo to the strongest MVP. Read every component, then ran the full check and `e2e:local` as a baseline (green). Decided against rewrites: the spec-first build holds. Audit 2 fixed seven defects (the worst: a failed keeper batch could cost tripped buyers their proof), built T-37 and T-38, and added `pnpm ops` for running a real deployment, exercised by `e2e:local`. Checked the web app in headless Chrome, including the buy flow. Nothing deployed, pushed or funded. |
+| 29 Sep | 3 | Owner's brief: take the repo to the strongest MVP. Read every component, then ran the full check and `e2e:local` as a baseline (green). Decided against rewrites: the spec-first build holds. Audit 2 fixed nine defects (the worst: a failed keeper batch, or a touch before the keeper's next poll, could cost tripped buyers their proof), built T-37, T-38 and T-39, and added `pnpm ops` for running a real deployment, exercised by `e2e:local`. Checked the web app in headless Chrome, including the buy flow. Nothing deployed, pushed or funded. |
 | 27 Sep | 0 | Idea chosen. The strategy report is outside the repo, in `../discuss/reports/`, and calls it AIRBAG; renamed Tripwire because the owner already has a project called Airbag. Repository set up: brief, research, protocol and pricing specs with golden vectors, ADRs 0001–0013, architecture, security, demo plan, this backlog, and the agent configuration (AGENTS.md, CLAUDE.md, `.claude/`). No product code. |
 | 27 Sep | 2 | The build, M1 to M4, on a local validator. Program: Anchor 1.2, SBPF v2; 11 unit, 83 LiteSVM and the invariant test. Packages: pricing (40 tests), sdk (41) and jupiter (6, with live parity). Services: maker (15) and keeper (4) on keyless push feeds; `e2e:local` and `dev:local` on Surfpool. Web app: Next.js 16 with the Depth Ladder design, checked in a browser (mouse and keyboard buys, the proof card, 375 px, contrast). CI and Audit 1. Fixed along the way: the keeper's and the maker's clocks, the offers bubbling into the ladder, stale quote answers, echoed upstream errors, and AA contrast on the trigger wash. Nothing deployed, pushed or funded. The spike (T-03 to T-05) is skipped or blocked, pending O-1. |
 | 27 Sep | 1 | Rename: repository `tripwire/` → `kiss/`; brand Tripwire → Kiss everywhere, including `programs/kiss`, `KISS_*` env vars and the `KissError` type; `QUOTE_DOMAIN` → `KISS_QUOTE_00001` with §6.4 golden vectors regenerated from the Appendix A script (same seeds, `verifies true`). No product code exists yet, so the rename touches docs and config only. |

@@ -657,7 +657,9 @@ free balance hasn't been read yet, or the cluster clock lags by more than the st
 The normative behaviour of `apps/keeper`.
 
 - **Watch.** Every `KEEPER_POLL_MS`, `getProgramAccounts(program)` with the Armed-cover filters (§3.4).
-  Keep an in-memory map. Rebuild it from chain on restart; no database (ADR 0010).
+  Keep an in-memory map. Rebuild it from chain on restart; no database (ADR 0010). Also subscribe to
+  program-account changes with the same filters, so a cover is watched from its fill rather than
+  from the next poll: a touch in its first seconds is proven too.
 - **Clock.** Judge windows and deadlines by the cluster's `Clock` sysvar, as the program does, not
   by the machine's clock; refresh the offset every cycle.
 - **Stream.** Two sources, both proven with **that exact update** when all of these hold:

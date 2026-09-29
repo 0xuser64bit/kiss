@@ -159,12 +159,8 @@ export interface CoverFilter {
   feedId?: string;
 }
 
-/** Covers by `memcmp` on the spec's offsets. */
-export async function fetchCovers(
-  connection: Connection,
-  programId: PublicKey,
-  filter: CoverFilter = {},
-): Promise<Array<{ address: PublicKey; cover: CoverAccount }>> {
+/** `getProgramAccounts` filters for covers, by `memcmp` on the spec's offsets (PROTOCOL.md §3.4). */
+export function coverFilters(filter: CoverFilter = {}): GetProgramAccountsFilter[] {
   const filters: GetProgramAccountsFilter[] = [
     { dataSize: ACCOUNT_SIZE.Cover },
     { memcmp: { offset: 0, bytes: toBase58(DISCRIMINATORS.Cover) } },
@@ -184,7 +180,18 @@ export async function fetchCovers(
       memcmp: { offset: COVER_OFFSETS.feedId, bytes: toBase58(fromHex(filter.feedId)) },
     });
   }
-  const accounts = await connection.getProgramAccounts(programId, { filters });
+  return filters;
+}
+
+/** Covers matching `filter`. */
+export async function fetchCovers(
+  connection: Connection,
+  programId: PublicKey,
+  filter: CoverFilter = {},
+): Promise<Array<{ address: PublicKey; cover: CoverAccount }>> {
+  const accounts = await connection.getProgramAccounts(programId, {
+    filters: coverFilters(filter),
+  });
   return accounts.map(({ pubkey, account }) => ({
     address: pubkey,
     cover: decodeCover(account.data),

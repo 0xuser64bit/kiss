@@ -2,7 +2,9 @@
 // settle expiries, and check solvency. Stateless (ADR 0010): everything rebuilds from chain.
 import {
   type CoverAccount,
+  coverFilters,
   type Deployment,
+  decodeCover,
   fetchChainTime,
   fetchCovers,
   fetchMakers,
@@ -194,6 +196,24 @@ export function startKeeper(c: KeeperConfig) {
     }
   }
 
+  // New covers also arrive over a websocket as they're filled, so a touch in a cover's first seconds
+  // isn't lost waiting for the next poll. The poll stays the source of truth; if the RPC has no
+  // websocket, nothing but the latency changes.
+  const subscription = c.connection.onProgramAccountChange(
+    c.deployment.programId,
+    ({ accountId, accountInfo }) => {
+      try {
+        const cover = decodeCover(accountInfo.data);
+        if (cover.status !== 'armed' || armed.has(accountId.toBase58())) return;
+        armed.set(accountId.toBase58(), { address: accountId, cover });
+        health.watched = armed.size;
+      } catch (e) {
+        c.log.warn('cover_notification', { message: (e as Error).message });
+      }
+    },
+    { commitment: 'confirmed', filters: coverFilters({ status: 'armed' }) },
+  );
+
   const timers: NodeJS.Timeout[] = [];
   const abort = new AbortController();
   const loop = async () => {
@@ -252,6 +272,7 @@ export function startKeeper(c: KeeperConfig) {
     },
     stop() {
       abort.abort();
+      void c.connection.removeProgramAccountChangeListener(subscription);
       for (const t of timers) clearInterval(t);
     },
   };
