@@ -17,7 +17,13 @@ import {
 import type { Logger } from '@kiss/sdk/node';
 import type { Connection, Keypair, PublicKey } from '@solana/web3.js';
 import { proofInstructions, send, settleInstructions } from './chain.ts';
-import { batches, coversToSettle, coversTrippedBy, isNotArmed, type Watched } from './plan.ts';
+import {
+  coversToSettle,
+  coversTrippedBy,
+  isNotArmed,
+  sendInBatches,
+  type Watched,
+} from './plan.ts';
 import { postAndProve, receiverFor } from './pyth-post.ts';
 
 export interface KeeperConfig {
@@ -101,26 +107,30 @@ export function startKeeper(c: KeeperConfig) {
     const due = coversToSettle(armed.values(), now()).filter(
       (w) => !inFlight.has(w.address.toBase58()),
     );
-    for (const group of batches(due, c.batch)) {
-      for (const w of group) inFlight.add(w.address.toBase58());
-      try {
-        const signature = await send(
-          c.connection,
-          c.keypair,
-          settleInstructions(c.deployment.programId, group),
-          c.priorityMicroLamports,
-        );
-        const covers = group.map((w) => w.address.toBase58());
-        health.lastSettle = { signature, covers, at: new Date().toISOString() };
-        c.log.info('settled', { signature, covers });
-        forget(group);
-      } catch (e) {
-        const logs = (e as { logs?: string[] }).logs;
-        if (isNotArmed(logs, e)) forget(group);
-        else fail('settle_failed', e, { covers: group.map((w) => w.address.toBase58()) });
-      } finally {
-        for (const w of group) inFlight.delete(w.address.toBase58());
-      }
+    for (const w of due) inFlight.add(w.address.toBase58());
+    try {
+      await sendInBatches(
+        due,
+        c.batch,
+        async (group) => {
+          const signature = await send(
+            c.connection,
+            c.keypair,
+            settleInstructions(c.deployment.programId, group),
+            c.priorityMicroLamports,
+          );
+          const covers = group.map((w) => w.address.toBase58());
+          health.lastSettle = { signature, covers, at: new Date().toISOString() };
+          c.log.info('settled', { signature, covers });
+          forget(group);
+        },
+        (group, e) => {
+          if (isNotArmed((e as { logs?: string[] }).logs, e)) forget(group);
+          else fail('settle_failed', e, { covers: group.map((w) => w.address.toBase58()) });
+        },
+      );
+    } finally {
+      for (const w of due) inFlight.delete(w.address.toBase58());
     }
   }
 
@@ -130,54 +140,50 @@ export function startKeeper(c: KeeperConfig) {
     const tripped = coversTrippedBy(tick, armed.values(), now()).filter(
       (w) => !inFlight.has(w.address.toBase58()),
     );
-    for (const group of batches(tripped, c.batch)) {
+    for (const w of tripped) inFlight.add(w.address.toBase58());
+    const prove = async (group: Watched[]) => {
       const covers = group.map((w) => w.address.toBase58());
-      for (const w of group) inFlight.add(w.address.toBase58());
-      try {
-        let signatures: string[];
-        if ('account' in source) {
-          const ixs = await proofInstructions(
-            c.connection,
-            c.deployment,
-            c.keypair.publicKey,
-            source.account,
-            group,
-          );
-          signatures = [await send(c.connection, c.keypair, ixs, c.priorityMicroLamports)];
-        } else {
-          signatures = await postAndProve(
-            receiverFor(c.connection, c.keypair),
-            c.connection,
-            c.deployment,
-            c.keypair,
-            source.data,
-            tick.feedId,
-            group,
-            c.priorityMicroLamports,
-          );
-        }
-        const signature = signatures.at(-1) ?? '';
-        health.lastProof = { signature, covers, at: new Date().toISOString() };
-        c.log.info('proved', {
-          signature,
-          covers,
-          price: tick.price,
-          publishTime: tick.publishTime,
-        });
-        forget(group);
-      } catch (e) {
+      let signatures: string[];
+      if ('account' in source) {
+        const ixs = await proofInstructions(
+          c.connection,
+          c.deployment,
+          c.keypair.publicKey,
+          source.account,
+          group,
+        );
+        signatures = [await send(c.connection, c.keypair, ixs, c.priorityMicroLamports)];
+      } else {
+        signatures = await postAndProve(
+          receiverFor(c.connection, c.keypair),
+          c.connection,
+          c.deployment,
+          c.keypair,
+          source.data,
+          tick.feedId,
+          group,
+          c.priorityMicroLamports,
+        );
+      }
+      const signature = signatures.at(-1) ?? '';
+      health.lastProof = { signature, covers, at: new Date().toISOString() };
+      c.log.info('proved', { signature, covers, price: tick.price, publishTime: tick.publishTime });
+      forget(group);
+    };
+    try {
+      await sendInBatches(tripped, c.batch, prove, (group, e) => {
         const logs = (e as { logs?: string[] }).logs;
         // Someone else proved it, or a push feed moved on before the transaction landed: normal.
         if (isNotArmed(logs, e)) forget(group);
         else
           c.log.warn('prove_failed', {
-            covers,
+            covers: group.map((w) => w.address.toBase58()),
             message: (e as Error).message,
             logs: logs?.slice(-4),
           });
-      } finally {
-        for (const w of group) inFlight.delete(w.address.toBase58());
-      }
+      });
+    } finally {
+      for (const w of tripped) inFlight.delete(w.address.toBase58());
     }
   }
 

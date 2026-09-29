@@ -668,9 +668,11 @@ The normative behaviour of `apps/keeper`.
      keyless, and the account itself is the proof, so nothing is posted. If the feed moves on before
      the transaction lands, the proof fails harmlessly and the next tick is tried. On devnet the feed
      updates only every ~5 minutes (RESEARCH.md §2), so real-time proofs there need Hermes.
-- **Post promptly.** Batch up to `KEEPER_BATCH` covers that the same update trips. A failure because
-  a cover is no longer Armed is normal: drop it. Other failures retry with backoff until
-  `window_end + grace`.
+- **Post promptly.** Batch up to `KEEPER_BATCH` covers that the same update trips. One failing
+  instruction fails the whole transaction, so a failed batch is retried one cover at a time: a cover
+  someone else already proved must not cost the others in its batch their proof. A failure because
+  a cover is no longer Armed is normal: drop it. Other failures are retried on the next update until
+  `window_end + grace`. Settlements batch the same way.
 - **Settle.** For covers with now > `window_end + grace` + 5 s, send `settle_expired` in batches.
 - **CLI**, "prove it yourself": `node apps/keeper/src/cli.ts prove --cover <address> --at <unix> [--dry-run]`.
   It fetches the first signed Hermes update at or after `--at`, checks it with `prove_touch`'s

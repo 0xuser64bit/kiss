@@ -1,7 +1,14 @@
 import { type CoverAccount, FEEDS, type PriceTick } from '@kiss/sdk';
 import { Keypair } from '@solana/web3.js';
 import { describe, expect, it } from 'vitest';
-import { batches, coversToSettle, coversTrippedBy, isNotArmed, type Watched } from '../src/plan.ts';
+import {
+  batches,
+  coversToSettle,
+  coversTrippedBy,
+  isNotArmed,
+  sendInBatches,
+  type Watched,
+} from '../src/plan.ts';
 
 const cover = (over: Partial<CoverAccount> = {}): Watched => ({
   address: Keypair.generate().publicKey,
@@ -62,6 +69,39 @@ describe('keeper planning (PROTOCOL.md §9)', () => {
   it('batches', () => {
     expect(batches([1, 2, 3, 4, 5], 4)).toEqual([[1, 2, 3, 4], [5]]);
     expect(batches([], 4)).toEqual([]);
+  });
+
+  it('retries a failed batch one item at a time, so one bad item costs the others nothing', async () => {
+    const sent: number[][] = [];
+    const failed: Array<[number[], string]> = [];
+    // 3 was already proven by someone else: any transaction containing it fails.
+    await sendInBatches(
+      [1, 2, 3, 4, 5],
+      4,
+      async (group) => {
+        if (group.includes(3)) throw new Error('NotArmed');
+        sent.push(group);
+      },
+      (group, e) => failed.push([group, (e as Error).message]),
+    );
+    expect(sent).toEqual([[1], [2], [4], [5]]);
+    expect(failed).toEqual([[[3], 'NotArmed']]);
+  });
+
+  it('reports a single-item batch failure without retrying it', async () => {
+    let attempts = 0;
+    const failed: number[][] = [];
+    await sendInBatches(
+      [7],
+      4,
+      async () => {
+        attempts += 1;
+        throw new Error('boom');
+      },
+      (group) => failed.push(group),
+    );
+    expect(attempts).toBe(1);
+    expect(failed).toEqual([[7]]);
   });
 
   it('recognizes a cover someone else already proved', () => {

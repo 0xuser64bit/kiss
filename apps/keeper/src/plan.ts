@@ -34,6 +34,36 @@ export function batches<T>(items: readonly T[], size: number): T[][] {
   return out;
 }
 
+/**
+ * Sends `items` in batches of `size`. A batch fails as a whole if any one item fails (a cover
+ * someone else already proved, say), so a failed batch is retried one item at a time: the others
+ * keep their chance. `onError` hears only failures that remain alone.
+ */
+export async function sendInBatches<T>(
+  items: readonly T[],
+  size: number,
+  send: (group: T[]) => Promise<void>,
+  onError: (group: T[], error: unknown) => void,
+): Promise<void> {
+  for (const group of batches(items, size)) {
+    try {
+      await send(group);
+    } catch (e) {
+      if (group.length === 1) {
+        onError(group, e);
+        continue;
+      }
+      for (const item of group) {
+        try {
+          await send([item]);
+        } catch (single) {
+          onError([item], single);
+        }
+      }
+    }
+  }
+}
+
 /** An error that just means someone else got there first: the cover is no longer armed. */
 export function isNotArmed(logs: readonly string[] | undefined, error: unknown): boolean {
   const text = `${JSON.stringify(error ?? '')} ${(logs ?? []).join('\n')}`;
