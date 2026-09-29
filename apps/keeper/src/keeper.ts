@@ -98,7 +98,8 @@ export function startKeeper(c: KeeperConfig) {
     const verdict = solvencyAfter(shortfall, vault, owed);
     shortfall = verdict.shortfall;
     health.solvent = verdict.solvent;
-    if (!verdict.solvent) c.log.error('insolvent', { vault, owed, action: 'pause fills with update_config' });
+    if (!verdict.solvent)
+      c.log.error('insolvent', { vault, owed, action: 'pause fills with update_config' });
     else if (shortfall) c.log.warn('shortfall_once', { vault, owed, action: 'rechecking' });
     lastCycleAt = Date.now();
   }
