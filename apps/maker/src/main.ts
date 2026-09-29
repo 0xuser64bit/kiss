@@ -5,6 +5,7 @@ import { checkPolicy, ewmaTracker } from '@kiss/pricing';
 import {
   FEEDS,
   fetchChainTime,
+  fetchConfig,
   fetchMaker,
   type Hermes,
   type PriceTick,
@@ -38,7 +39,8 @@ const policy = {
   maxConfBps: envNumber('MAKER_MAX_CONF_BPS', 50, 1, 1_000),
   maxPayout: BigInt(envNumber('MAKER_MAX_PAYOUT_USDC', 100, 1, 1_000_000)) * 1_000_000n,
   maxPriceAgeSecs: envNumber('MAKER_MAX_PRICE_AGE_SECS', 10, 1, 120),
-  startDelaySecs: envNumber('KISS_START_DELAY_SECS', 3, 0, 60),
+  // Read from the on-chain Config below; quoting waits for that read (free stays unknown until then).
+  startDelaySecs: 60,
 };
 checkPolicy(policy);
 
@@ -84,13 +86,17 @@ if (useHermes) {
   setInterval(poll, envNumber('MAKER_PRICE_POLL_MS', 1_000, 250, 60_000)).unref();
 }
 
-// The maker's free balance, for /health and the capital check, and the cluster clock's offset from
-// this machine's, which quotes expire and windows open by (PROTOCOL.md §6.2).
+// The maker's free balance, for /health and the capital check; the Config's start delay, which the
+// window and clock-lag checks use; and the cluster clock's offset from this machine's, which quotes
+// expire and windows open by (PROTOCOL.md §6.2).
 const cluster = new Connection(env('SOLANA_RPC_URL', 'https://api.devnet.solana.com'), 'confirmed');
 let free: bigint | undefined;
 let clockOffset = 0;
 const refreshChain = async () => {
   try {
+    const config = await fetchConfig(cluster, deployment.programId);
+    if (!config) throw new Error('no Kiss Config on this cluster: is the program initialized?');
+    policy.startDelaySecs = config.startDelaySecs;
     free = (await fetchMaker(cluster, deployment.programId, keypair.publicKey))?.free ?? 0n;
     clockOffset = (await fetchChainTime(cluster)) - Math.floor(Date.now() / 1000);
   } catch (e) {

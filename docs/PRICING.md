@@ -126,8 +126,8 @@ Golden premiums at the defaults, payout 100 USDC = 100,000,000 units, asserted e
    inside the window (SECURITY.md, "Cluster clock lag"; STATUS A1-3).
 3. The barrier is already crossed → `barrier_crossed`.
 4. `|ln(B/S)| < MAKER_MIN_DISTANCE_BPS / 10,000` → `too_close`.
-5. The window, measured from the cluster's now (its `Clock`, as the program measures it) + 3 s start
-   delay to `windowEnd`, is under 60 s or over 30 days → `window_out_of_range`.
+5. The window, measured from the cluster's now (its `Clock`, as the program measures it) + the start
+   delay (read from the on-chain Config every 5 s, like the free balance) to `windowEnd`, is under 60 s or over 30 days → `window_out_of_range`.
 6. The payout is above `MAKER_MAX_PAYOUT_USDC` → `payout_too_large`.
 7. `fair > MAKER_MAX_PROB` → `prob_too_high` (also if the premium isn't strictly inside
    `(0, payout)`, which a valid policy never produces).
