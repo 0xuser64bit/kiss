@@ -87,3 +87,46 @@ export function logger(service: string) {
   };
 }
 export type Logger = ReturnType<typeof logger>;
+
+/**
+ * Per-client token buckets: `burst` requests at once, refilled at `perSecond`. A client whose
+ * bucket has refilled is forgotten, so memory follows active clients only; past `maxClients` active
+ * ones, newcomers are refused until some go idle, and existing clients keep their limits.
+ */
+export function rateLimiter(o: {
+  burst: number;
+  perSecond: number;
+  maxClients: number;
+  now?: () => number;
+}): (client: string) => boolean {
+  const now = o.now ?? (() => Date.now() / 1000);
+  const buckets = new Map<string, { tokens: number; at: number }>();
+  const refill = (b: { tokens: number; at: number }, t: number) =>
+    Math.min(o.burst, b.tokens + (t - b.at) * o.perSecond);
+  return (client) => {
+    const t = now();
+    let b = buckets.get(client);
+    if (!b) {
+      if (buckets.size >= o.maxClients) {
+        for (const [key, idle] of buckets) if (refill(idle, t) >= o.burst) buckets.delete(key);
+        if (buckets.size >= o.maxClients) return false;
+      }
+      b = { tokens: o.burst, at: t };
+      buckets.set(client, b);
+    }
+    b.tokens = refill(b, t);
+    b.at = t;
+    if (b.tokens < 1) return false;
+    b.tokens -= 1;
+    return true;
+  };
+}
+
+/**
+ * The client address in an `X-Forwarded-For` header: its last entry, the one the trusted proxy in
+ * front of us appended. Entries to its left come from the client and can be anything.
+ */
+export function forwardedClient(header: string | string[] | undefined): string | undefined {
+  const value = Array.isArray(header) ? header.join(',') : header;
+  return value?.split(',').at(-1)?.trim() || undefined;
+}

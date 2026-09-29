@@ -162,6 +162,16 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
     expect(await limited.json()).toEqual({ error: 'rate_limited' });
   });
 
+  it('behind a proxy, limits by the address the proxy appended, not by spoofed entries', async () => {
+    const { quote } = await start({ rateLimit: { burst: 2, perSecond: 0.001 }, trustProxy: true });
+    const via = (spoofed: string) => quote(request, { 'x-forwarded-for': `${spoofed}, 1.2.3.4` });
+    expect((await via('10.0.0.1')).status).toBe(200);
+    expect((await via('10.0.0.2')).status).toBe(200);
+    expect((await via('10.0.0.3')).status).toBe(429);
+    // Another real client has its own bucket.
+    expect((await quote(request, { 'x-forwarded-for': '5.6.7.8' })).status).toBe(200);
+  });
+
   it('allows CORS only for configured origins', async () => {
     const { base, quote } = await start();
     const ok = await quote(request, { origin: 'http://localhost:3000' });

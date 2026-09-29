@@ -11,7 +11,7 @@ import {
   type QuoteRequest,
   toBase64,
 } from '@kiss/sdk';
-import type { Ed25519Signer, Logger } from '@kiss/sdk/node';
+import { type Ed25519Signer, forwardedClient, type Logger, rateLimiter } from '@kiss/sdk/node';
 import { PublicKey } from '@solana/web3.js';
 import { type CoverRequest, type Policy, priceCover } from './policy.ts';
 
@@ -113,31 +113,11 @@ async function readBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-/** A token bucket per client address. */
-function rateLimiter(burst: number, perSecond: number, now: () => number) {
-  const buckets = new Map<string, { tokens: number; at: number }>();
-  return (client: string): boolean => {
-    const t = now();
-    const b = buckets.get(client) ?? { tokens: burst, at: t };
-    b.tokens = Math.min(burst, b.tokens + (t - b.at) * perSecond);
-    b.at = t;
-    buckets.set(client, b);
-    if (buckets.size > 10_000) buckets.clear(); // ponytail: crude bound; an LRU if abused
-    if (b.tokens < 1) return false;
-    b.tokens -= 1;
-    return true;
-  };
-}
-
 export function createMakerServer(deps: MakerDeps): Server {
   const machineNow = deps.machineNow ?? (() => Math.floor(Date.now() / 1000));
   const chainNow = deps.chainNow ?? machineNow;
   const nonce = deps.nonce ?? randomNonce;
-  const allow = rateLimiter(
-    deps.rateLimit.burst,
-    deps.rateLimit.perSecond,
-    () => Date.now() / 1000,
-  );
+  const allow = rateLimiter({ ...deps.rateLimit, maxClients: 50_000 });
   const maker = deps.signer.publicKey.toBase58();
 
   const send = (res: ServerResponse, status: number, body: unknown) => {
@@ -193,10 +173,9 @@ export function createMakerServer(deps: MakerDeps): Server {
         send(res, 404, { error: 'not_found' });
         return;
       }
-      const forwarded = deps.trustProxy ? req.headers['x-forwarded-for'] : undefined;
       const client =
-        (typeof forwarded === 'string' ? forwarded.split(',')[0]?.trim() : undefined) ||
-        req.socket.remoteAddress ||
+        (deps.trustProxy ? forwardedClient(req.headers['x-forwarded-for']) : undefined) ??
+        req.socket.remoteAddress ??
         'unknown';
       if (!allow(client)) {
         send(res, 429, { error: 'rate_limited' });
