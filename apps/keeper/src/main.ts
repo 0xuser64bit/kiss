@@ -29,12 +29,11 @@ const port = envNumber('KEEPER_PORT', 8790, 1, 65_535);
 const server = createServer((req, res) => {
   if (req.method === 'GET' && req.url === '/health') {
     const h = keeper.health();
-    const ok = h.solvent !== false && (h.lastTickAgeMs === null || h.lastTickAgeMs < 60_000);
-    res.writeHead(ok ? 200 : 503, {
+    res.writeHead(h.ok ? 200 : 503, {
       'content-type': 'application/json',
       'cache-control': 'no-store',
     });
-    res.end(JSON.stringify({ ...h, ok }));
+    res.end(JSON.stringify(h));
     return;
   }
   res.writeHead(404, { 'content-type': 'application/json' }).end('{"error":"not_found"}');

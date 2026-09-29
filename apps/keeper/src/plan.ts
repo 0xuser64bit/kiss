@@ -69,3 +69,17 @@ export function isNotArmed(logs: readonly string[] | undefined, error: unknown):
   const text = `${JSON.stringify(error ?? '')} ${(logs ?? []).join('\n')}`;
   return /NotArmed|0x1785|"Custom":6021/.test(text);
 }
+
+/**
+ * The solvency check (vault ≥ Σ free + Σ armed payouts) reads the vault and the program's accounts
+ * in separate calls, so a proof that lands between them looks like a shortfall once. Only a
+ * shortfall seen in two consecutive checks counts.
+ */
+export function solvencyAfter(
+  previousShortfall: boolean,
+  vault: bigint,
+  owed: bigint,
+): { shortfall: boolean; solvent: boolean } {
+  const shortfall = vault < owed;
+  return { shortfall, solvent: !(shortfall && previousShortfall) };
+}

@@ -679,9 +679,12 @@ The normative behaviour of `apps/keeper`.
   rules, and posts and proves it. `--push-feed` tries the cluster's current push-feed account
   instead (keyless). `--dry-run` prints the verdict and stops; `show --cover` prints a cover.
 - **Logs and health.** JSON lines; never the API key or a keypair. `GET /health` reports the watched
-  count, the last tick age, the last proof, the last settlement, the last error and the solvency
-  check (`vault ≥ Σ free + Σ armed payouts`), and answers 503 if solvency fails or no tick arrived
-  for a minute.
+  count, the age of the last successful price read (`lastTickAgeMs`; a read counts even if the feed
+  hasn't moved, since devnet's moves every ~5 minutes), the age of the last successful chain cycle
+  (`lastCycleAgeMs`), the last proof, the last settlement, the last error and the solvency check
+  (`vault ≥ Σ free + Σ armed payouts`). It answers 503 if solvency fails, or if either age passes a
+  minute. The vault and the accounts are read in separate calls, so a proof landing between them
+  looks like a shortfall once: solvency fails only on a shortfall seen in two consecutive cycles.
 
 ---
 

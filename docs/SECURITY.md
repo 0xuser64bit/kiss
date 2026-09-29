@@ -98,7 +98,8 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
 ## Operational checks
 
 - **Invariant monitor.** After every keeper cycle, confirm `vault.amount ≥ Σ Maker.free + Σ armed
-  payouts` from a fresh read. If it ever fails, log an error and alert the owner, who pauses fills
-  with `update_config`. It can only fail if the program is wrong.
+  payouts` from a fresh read. The reads aren't atomic, so only a shortfall seen in two consecutive
+  cycles counts. If it ever does, the keeper logs `insolvent` and answers 503 on `/health`, and the
+  owner pauses fills with `update_config`. It can only fail if the program is wrong.
 - **Before each push:** `gitleaks git . --redact`.
 - **Before the M1 and M5 gates:** `/audit`.

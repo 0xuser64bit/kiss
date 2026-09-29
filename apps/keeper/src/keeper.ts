@@ -22,6 +22,7 @@ import {
   coversTrippedBy,
   isNotArmed,
   sendInBatches,
+  solvencyAfter,
   type Watched,
 } from './plan.ts';
 import { postAndProve, receiverFor } from './pyth-post.ts';
@@ -43,7 +44,10 @@ export interface KeeperHealth {
   ok: boolean;
   keeper: string;
   watched: number;
-  lastTickAgeMs: number | null;
+  /** Since the last successful price read (a push-feed poll or a Hermes update). */
+  lastTickAgeMs: number;
+  /** Since the last successful chain cycle (covers, clock and solvency read). */
+  lastCycleAgeMs: number;
   lastProof: { signature: string; covers: string[]; at: string } | null;
   lastSettle: { signature: string; covers: string[]; at: string } | null;
   lastError: { message: string; at: string } | null;
@@ -59,12 +63,13 @@ export function startKeeper(c: KeeperConfig) {
   const armed = new Map<string, Watched>();
   const inFlight = new Set<string>();
   const lastPublish = new Map<string, number>();
-  let lastTickAt: number | undefined;
-  const health: KeeperHealth = {
-    ok: true,
+  // Both start at launch, so a keeper that never reads anything turns unhealthy after a minute.
+  let lastTickAt = Date.now();
+  let lastCycleAt = Date.now();
+  let shortfall = false;
+  const health: Omit<KeeperHealth, 'ok' | 'lastTickAgeMs' | 'lastCycleAgeMs'> = {
     keeper: c.keypair.publicKey.toBase58(),
     watched: 0,
-    lastTickAgeMs: null,
     lastProof: null,
     lastSettle: null,
     lastError: null,
@@ -90,9 +95,12 @@ export function startKeeper(c: KeeperConfig) {
     ]);
     const owed =
       makers.reduce((s, m) => s + m.free, 0n) + covers.reduce((s, x) => s + x.cover.payout, 0n);
-    health.solvent = vault >= owed;
-    if (!health.solvent)
-      c.log.error('insolvent', { vault, owed, action: 'pause fills with update_config' });
+    const verdict = solvencyAfter(shortfall, vault, owed);
+    shortfall = verdict.shortfall;
+    health.solvent = verdict.solvent;
+    if (!verdict.solvent) c.log.error('insolvent', { vault, owed, action: 'pause fills with update_config' });
+    else if (shortfall) c.log.warn('shortfall_once', { vault, owed, action: 'rechecking' });
+    lastCycleAt = Date.now();
   }
 
   function forget(covers: readonly Watched[]) {
@@ -136,7 +144,6 @@ export function startKeeper(c: KeeperConfig) {
 
   /** Proves every cover `tick` trips, with the account at `priceUpdate` or by posting `data`. */
   async function onTick(tick: PriceTick, source: { account: PublicKey } | { data: string[] }) {
-    lastTickAt = Date.now();
     const tripped = coversTrippedBy(tick, armed.values(), now()).filter(
       (w) => !inFlight.has(w.address.toBase58()),
     );
@@ -204,6 +211,8 @@ export function startKeeper(c: KeeperConfig) {
   const pollPush = async () => {
     try {
       const ticks = await readPushFeeds(c.connection, c.feeds);
+      // A successful read counts even when the feed hasn't moved: on devnet it moves every ~5 min.
+      lastTickAt = Date.now();
       for (const tick of ticks.values()) {
         if (lastPublish.get(tick.feedId) === tick.publishTime) continue;
         lastPublish.set(tick.feedId, tick.publishTime);
@@ -222,6 +231,7 @@ export function startKeeper(c: KeeperConfig) {
       c.hermes,
       c.feeds,
       (update: HermesUpdate) => {
+        lastTickAt = Date.now();
         for (const tick of update.ticks) void onTick(tick, { data: update.data });
       },
       (e) => c.log.warn('hermes', { message: e.message }),
@@ -230,11 +240,12 @@ export function startKeeper(c: KeeperConfig) {
   }
 
   return {
+    /** Unhealthy when insolvent, or when prices or chain reads have failed for a minute. */
     health(): KeeperHealth {
-      return {
-        ...health,
-        lastTickAgeMs: lastTickAt === undefined ? null : Date.now() - lastTickAt,
-      };
+      const lastTickAgeMs = Date.now() - lastTickAt;
+      const lastCycleAgeMs = Date.now() - lastCycleAt;
+      const ok = health.solvent !== false && lastTickAgeMs < 60_000 && lastCycleAgeMs < 60_000;
+      return { ...health, ok, lastTickAgeMs, lastCycleAgeMs };
     },
     watched(): CoverAccount[] {
       return [...armed.values()].map((w) => w.cover);

@@ -7,6 +7,7 @@ import {
   coversTrippedBy,
   isNotArmed,
   sendInBatches,
+  solvencyAfter,
   type Watched,
 } from '../src/plan.ts';
 
@@ -111,5 +112,16 @@ describe('keeper planning (PROTOCOL.md §9)', () => {
     expect(isNotArmed([], { InstructionError: [2, { Custom: 6021 }] })).toBe(true);
     expect(isNotArmed(['custom program error: 0x1785'], null)).toBe(true);
     expect(isNotArmed(['custom program error: 0x177d'], null)).toBe(false);
+  });
+});
+
+describe('solvency verdict (reads are not atomic)', () => {
+  it('ignores a single shortfall and flags one that repeats', () => {
+    // A proof landing between the cover read and the vault read looks like a shortfall once.
+    const first = solvencyAfter(false, 90n, 100n);
+    expect(first).toEqual({ shortfall: true, solvent: true });
+    expect(solvencyAfter(first.shortfall, 90n, 100n)).toEqual({ shortfall: true, solvent: false });
+    expect(solvencyAfter(true, 100n, 100n)).toEqual({ shortfall: false, solvent: true });
+    expect(solvencyAfter(false, 101n, 100n)).toEqual({ shortfall: false, solvent: true });
   });
 });
