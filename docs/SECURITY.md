@@ -55,6 +55,7 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
 | S24 | Supply chain | Exact pins and lockfiles; pnpm install scripts denied unless approved; `pnpm audit` and gitleaks in CI | Repo | CI (T-22) |
 | S25 | A Token-2022 mint (transfer fee breaks solvency; permanent delegate drains the vault; transfer hook runs foreign code) | Classic SPL Token only: `Account<Mint>`, `Account<TokenAccount>`, `Program<Token>` (ADR 0014) | All | T-08: a non-SPL-Token mint fails `initialize` |
 | S26 | A known advisory in a transitive dependency | `pnpm audit --prod` fails CI on any advisory not yet assessed. Assessed ones are listed by GHSA ID in `pnpm-workspace.yaml`, each with why it can't be reached here: toml 3 via Anchor 0.29 in the keeper parses no untrusted input; uuid 8 and stream-json 1 sit in web3.js's JSON-RPC client | Repo | CI |
+| S27 | The server's keyed mainnet RPC quota spent by a spray of wallet addresses to `/api/positions` | A 5 s cache per wallet; each uncached read takes a per-client token (only behind a proxy that appends `X-Forwarded-For`, `WEB_TRUST_PROXY=true`), a global token (burst 30, 5 a second) and one of 8 in-flight slots, or gets 429 | `apps/web` | `apps/web/test/throttle.test.ts` |
 
 ## Key custody
 

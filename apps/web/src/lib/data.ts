@@ -38,6 +38,7 @@ export async function loadPositions(wallet: string): Promise<Position[]> {
   const res = await fetch(`/api/positions?wallet=${encodeURIComponent(wallet)}`, {
     cache: 'no-store',
   });
+  if (res.status === 429) throw new Error('Too many position reads right now; retrying shortly.');
   if (!res.ok) throw new Error('Could not read Jupiter positions from mainnet.');
   return ((await res.json()) as PositionBody).positions;
 }

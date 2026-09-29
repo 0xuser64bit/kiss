@@ -3,10 +3,18 @@
 import { fetchOpenPositions } from '@kiss/jupiter';
 import { Connection, PublicKey } from '@solana/web3.js';
 import type { PositionBody } from '@/lib/api-types';
-import { logUpstreamError, MAINNET_RPC_URL } from '@/server/env';
+import { logUpstreamError, MAINNET_RPC_URL, WEB_TRUST_PROXY } from '@/server/env';
+import { throttle } from '@/server/throttle';
 
 const connection = new Connection(MAINNET_RPC_URL, 'confirmed');
 const cache = new Map<string, { at: number; body: PositionBody }>();
+// One wallet polls every 30 s and hits the 5 s cache in between; a spray of wallets can't.
+const upstream = throttle({
+  perClient: { burst: 6, perSecond: 0.2 },
+  global: { burst: 30, perSecond: 5 },
+  maxInFlight: 8,
+  trustProxy: WEB_TRUST_PROXY,
+});
 
 export async function GET(request: Request) {
   const raw = new URL(request.url).searchParams.get('wallet') ?? '';
@@ -22,6 +30,13 @@ export async function GET(request: Request) {
   const key = wallet.toBase58();
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 5_000) return Response.json(hit.body);
+  const release = upstream.acquire(request.headers);
+  if (!release) {
+    return Response.json(
+      { error: 'rate_limited' },
+      { status: 429, headers: { 'retry-after': '5' } },
+    );
+  }
   try {
     const open = await fetchOpenPositions(connection, wallet);
     const body: PositionBody = {
@@ -45,5 +60,7 @@ export async function GET(request: Request) {
   } catch (e) {
     logUpstreamError('positions', e);
     return Response.json({ error: 'positions_unavailable' }, { status: 502 });
+  } finally {
+    release();
   }
 }

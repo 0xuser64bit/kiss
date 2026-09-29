@@ -4,6 +4,8 @@ export const MAINNET_RPC_URL =
   process.env.MAINNET_RPC_URL?.trim() || 'https://api.mainnet-beta.solana.com';
 /** Where the keyless push feeds are read; a local run points this at its validator. */
 export const PRICE_RPC_URL = process.env.PRICE_RPC_URL?.trim() || MAINNET_RPC_URL;
+/** True behind a proxy that appends the client to X-Forwarded-For (Vercel, Fly.io). */
+export const WEB_TRUST_PROXY = process.env.WEB_TRUST_PROXY?.trim() === 'true';
 export const PYTH_API_KEY = process.env.PYTH_API_KEY?.trim() || undefined;
 export const PYTH_HERMES_URL =
   process.env.PYTH_HERMES_URL?.trim() || 'https://pyth.dourolabs.app/hermes';
