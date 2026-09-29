@@ -203,6 +203,16 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
     expect((await fetch(`${stale.base}/health`)).status).toBe(503);
   });
 
+  it('stops quoting, and reports 503, while the cluster clock lags more than the start delay', async () => {
+    const { base, quote } = await start({ chainNow: () => NOW - 4 });
+    const health = await fetch(`${base}/health`);
+    expect(health.status).toBe(503);
+    expect(await health.json()).toMatchObject({ ok: false, clockLagSecs: 4 });
+    const res = await quote(request);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'no_quote', reason: 'clock_lag' });
+  });
+
   it('answers 404 elsewhere', async () => {
     const { base } = await start();
     expect((await fetch(`${base}/quote`)).status).toBe(404);

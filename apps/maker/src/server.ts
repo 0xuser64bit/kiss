@@ -132,7 +132,11 @@ export function createMakerServer(deps: MakerDeps): Server {
     });
     const priceAgeMs = Math.max(0, ...ages);
     const free = deps.free();
-    const ok = priceAgeMs <= deps.policy.maxPriceAgeSecs * 1000 && free !== undefined;
+    const clockLagSecs = Math.max(0, machineNow() - chainNow());
+    const ok =
+      priceAgeMs <= deps.policy.maxPriceAgeSecs * 1000 &&
+      free !== undefined &&
+      clockLagSecs <= deps.policy.startDelaySecs;
     return {
       status: ok ? 200 : 503,
       body: {
@@ -143,6 +147,7 @@ export function createMakerServer(deps: MakerDeps): Server {
         free: free === undefined ? null : formatUsdc(free),
         priceAgeMs: Number.isFinite(priceAgeMs) ? priceAgeMs : null,
         priceSource: deps.priceSource,
+        clockLagSecs,
         version: API_VERSION,
       },
     };

@@ -113,6 +113,18 @@ describe('maker policy (PRICING.md §3–4)', () => {
     );
   });
 
+  it('refuses while the cluster clock lags this machine by more than the start delay', () => {
+    // Lag 4 s > delay 3 s: a price published 1 s before the fill would open inside the window.
+    const lagging = (lag: number) =>
+      priceCover(p1, tick, 0.6, 10n ** 12n, policy, { chain: NOW - lag, machine: NOW });
+    expect(lagging(4)).toEqual({ ok: false, reason: 'clock_lag' });
+    expect(lagging(3).ok).toBe(true);
+    // Ahead is harmless: the window only opens later.
+    expect(lagging(-30).ok).toBe(true);
+    // After the price checks: a stale price is still reported as stale.
+    expect(price({}, { publishTime: NOW - 11 })).toEqual({ ok: false, reason: 'stale_price' });
+  });
+
   it('quotes up covers', () => {
     const r = price({ direction: 'up', barrier: 21_800_000_000n });
     expect(r.ok).toBe(true);

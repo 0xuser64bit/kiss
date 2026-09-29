@@ -120,7 +120,10 @@ Golden premiums at the defaults, payout 100 USDC = 100,000,000 units, asserted e
 2. The latest Pyth price is older than `MAKER_MAX_PRICE_AGE_SECS` (default 10 s, because the keyless
    push feeds update every ~5 s) by the machine clock, since Pyth stamps prices in real time →
    **503** `stale_price`. Its `conf/price` above
-   `MAKER_MAX_CONF_BPS` → `wide_confidence`.
+   `MAKER_MAX_CONF_BPS` → `wide_confidence`. The cluster's clock lags this machine's by more than
+   the start delay → `clock_lag`: a window opens at the fill's cluster time plus the delay, but Pyth
+   stamps prices in real time, so with that much lag a price published before the fill would count
+   inside the window (SECURITY.md, "Cluster clock lag"; STATUS A1-3).
 3. The barrier is already crossed → `barrier_crossed`.
 4. `|ln(B/S)| < MAKER_MIN_DISTANCE_BPS / 10,000` → `too_close`.
 5. The window, measured from the cluster's now (its `Clock`, as the program measures it) + 3 s start

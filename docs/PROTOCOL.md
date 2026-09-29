@@ -595,11 +595,11 @@ strings.
 **`GET /health`.** Returns 200:
 
 ```json
-{ "ok": true, "maker": "<base58>", "name": "A", "feeds": ["0xef0d…"], "free": "250.000000", "priceAgeMs": 412, "priceSource": "hermes", "version": "1" }
+{ "ok": true, "maker": "<base58>", "name": "A", "feeds": ["0xef0d…"], "free": "250.000000", "priceAgeMs": 412, "priceSource": "hermes", "clockLagSecs": 0, "version": "1" }
 ```
 
-It returns 503 if any feed's price is older than `MAKER_MAX_PRICE_AGE_SECS` (default 10 s) or the
-free balance hasn't been read yet. `priceSource` is `hermes` (API key, ~400 ms) or `push-feed`
+It returns 503 if any feed's price is older than `MAKER_MAX_PRICE_AGE_SECS` (default 10 s), the
+free balance hasn't been read yet, or the cluster clock lags by more than the start delay. `priceSource` is `hermes` (API key, ~400 ms) or `push-feed`
 (the keyless mainnet push feeds, ~5 s).
 
 **`POST /quote`.** Request, body ≤ 4 KB:
@@ -636,7 +636,8 @@ free balance hasn't been read yet. `priceSource` is `hermes` (API key, ~400 ms) 
   - `400 {"error":"bad_request","detail":"…"}`
   - `409 {"error":"no_quote","reason":…}`, where `reason` is one of `unsupported_feed`,
     `barrier_crossed`, `too_close`, `window_out_of_range`, `payout_too_large`, `prob_too_high`,
-    `wide_confidence`, `insufficient_capital` (the maker's free balance can't cover
+    `wide_confidence`, `clock_lag` (the cluster's clock lags the maker's by more than the start
+    delay, PRICING.md §4), `insufficient_capital` (the maker's free balance can't cover
     `payout − premium`, so the fill would fail on chain)
   - `429 {"error":"rate_limited"}`
   - `503 {"error":"stale_price"}`

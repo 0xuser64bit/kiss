@@ -86,8 +86,9 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
   delay, a price published just before the fill lands inside the window. A buyer who saw it could
   then buy a cover that is already touched. The maker carries that risk, so the start delay must
   exceed the cluster's lag. Makers (every 5 s) and the keeper (every cycle) track the cluster
-  clock's offset from their own. Refusing to quote while the lag exceeds the start delay is
-  proposed, not built.
+  clock's offset from their own, and a maker refuses to quote (`clock_lag`) and reports 503 on
+  `/health` while the lag exceeds the start delay. The offset is measured over RPC, so it carries
+  about a second of noise.
 - **Pyth signer rotation.** Updates signed by a rotated-out router set stop verifying after its TTL.
   The keeper posts in real time, so this only affects late historical proofs.
 - **Legal status.** A cover is a fully collateralized binary contract, not insurance. After the

@@ -82,6 +82,7 @@ const REFUSALS: Record<string, string> = {
   payout_too_large: 'the payout is above its limit',
   prob_too_high: 'the chance of touching is too high to quote',
   wide_confidence: 'the price is too uncertain right now',
+  clock_lag: 'the cluster clock is running behind, so it isn’t quoting',
   insufficient_capital: 'it lacks the capital for this payout',
 };
 
