@@ -9,16 +9,15 @@ import {
   encodePriceUpdate,
   FEEDS,
   fetchChainTime,
-  initializeIx,
   KISS_PROGRAM_ID,
-  makerDepositIx,
   type PriceTick,
   PYTH_RECEIVER,
   pushFeedAddress,
   toHex,
 } from '@kiss/sdk';
 import { Connection, Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js';
-import { createMint, fund, send, waitFor, writeKeypair } from './lib.ts';
+import { createMint, fund, waitFor, writeKeypair } from './lib.ts';
+import { deposit, initialize } from './ops.ts';
 
 export const ROOT = new URL('..', import.meta.url).pathname;
 export const USDC = 1_000_000n;
@@ -163,25 +162,17 @@ export async function startStack(
     onStep('tUSDC, funded makers, initialize, deposits');
     const mint = await createMint(connection, admin, mintAuthority.publicKey);
     const deployment: Deployment = { programId: KISS_PROGRAM_ID, usdcMint: mint };
-    const makerUsdc = [];
     for (const m of [makerA, makerB]) {
-      makerUsdc.push(
-        await fund(connection, admin, mint, mintAuthority, m.publicKey, 1_000n * USDC),
-      );
+      await fund(connection, admin, mint, mintAuthority, m.publicKey, 1_000n * USDC);
     }
-    await send(connection, admin, [
-      initializeIx(deployment, admin.publicKey, {
-        maxPayout: 1_000n * USDC,
-        maxConfBps: 50,
-        startDelaySecs: 3,
-        graceSecs: o.graceSecs,
-      }),
-    ]);
-    for (const [i, m] of [makerA, makerB].entries()) {
-      const usdc = makerUsdc[i];
-      if (usdc)
-        await send(connection, m, [makerDepositIx(deployment, m.publicKey, usdc, 500n * USDC)]);
-    }
+    // The same calls `pnpm ops init` and `pnpm ops deposit` make on a real cluster.
+    await initialize(connection, deployment, admin, {
+      maxPayout: 1_000n * USDC,
+      maxConfBps: 50,
+      startDelaySecs: 3,
+      graceSecs: o.graceSecs,
+    });
+    for (const m of [makerA, makerB]) await deposit(connection, deployment, m, 500n * USDC);
 
     const setPrices = async (prices: { sol: bigint; btc: bigint }, confBps = 0.2) => {
       const now = await fetchChainTime(connection);

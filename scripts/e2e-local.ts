@@ -29,6 +29,7 @@ import {
 import { type Connection, Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { fund, send, solvency, tokenBalance, usd, waitFor } from './lib.ts';
 import { type Stack, startStack, USDC } from './local-stack.ts';
+import { deposit, setPaused, withdraw } from './ops.ts';
 
 const MAKER_PORTS: [number, number] = [18_787, 18_788];
 const KEEPER_PORT = 18_790;
@@ -95,6 +96,13 @@ async function main() {
     'maker A free 500',
   );
   await assertSolvent(connection, d, 'after deposits');
+  await withdraw(connection, d, makerA, 1n * USDC);
+  check(
+    (await fetchMaker(connection, d.programId, makerA.publicKey))?.free === 499n * USDC,
+    'maker A withdrew 1 USDC (pnpm ops withdraw)',
+  );
+  await deposit(connection, d, makerA, 1n * USDC);
+  await assertSolvent(connection, d, 'after a withdrawal and a deposit');
 
   const buyer = Keypair.generate();
   await connection.confirmTransaction(
@@ -164,6 +172,14 @@ async function main() {
     best1.quote.maker.equals(makerB.publicKey),
     'maker B (lower σ) is cheaper and wins the race',
   );
+  // The admin's one lever: a pause stops this fill, and a resume lets the same signed quote through.
+  await setPaused(connection, d.programId, s.admin, true);
+  const refused = await fill(best1).then(
+    () => 'filled',
+    (e: Error) => e.message,
+  );
+  check(/0x1770\b|"Custom":6000/.test(refused), 'paused (pnpm ops pause): the fill is refused');
+  await setPaused(connection, d.programId, s.admin, false);
   const before = await tokenBalance(connection, buyerUsdc);
   const freeB = (await fetchMaker(connection, d.programId, makerB.publicKey))?.free ?? 0n;
   signatures.fill = await fill(best1);
