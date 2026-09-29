@@ -45,7 +45,7 @@ Solana CLI 3.1.15, anchor-cli 1.2.0 and Surfpool 1.2.1. No accounts, keys or tok
 
 ```bash
 pnpm install
-pnpm check            # lint, typecheck, 106 TypeScript tests, program build and 94 Rust tests
+pnpm check            # lint, typecheck, 118 TypeScript tests, program build and 94 Rust tests
 pnpm e2e:local        # the whole system on an offline validator, checked step by step
 ```
 
@@ -64,6 +64,22 @@ pnpm dev:web          # then open http://localhost:3000
 On a local validator the app offers a throwaway keypair wallet and a faucet (2 SOL and 1,000 test
 USDC), so the whole flow works without a browser extension. `KISS_LOCAL_PRICE=walk pnpm dev:local`
 replaces the mirrored prices with a synthetic random walk, for touching a trigger quickly.
+
+## Operate a deployment
+
+`pnpm ops` initializes and runs a real deployment. It reads `SOLANA_RPC_URL`, `KISS_PROGRAM_ID` and
+`USDC_MINT`; the admin signs with `DEPLOYER_KEYPAIR` (the program's upgrade authority), a maker
+with `MAKER_KEYPAIR`. On any cluster but a local validator it only prints what it would do until
+you add `--yes`. The same functions set up every `pnpm e2e:local` run.
+
+```bash
+pnpm program:build                                   # SBPF v2; never a bare `anchor build`
+solana program deploy target/deploy/kiss.so --program-id target/deploy/kiss-keypair.json -u devnet
+pnpm ops init --max-payout 1000 --yes                # fixes USDC_MINT forever; checks it first
+MAKER_KEYPAIR=.keys/maker-a.json pnpm ops deposit 250 --yes
+pnpm ops status                                      # Config, and vault = free + escrow (I1)
+pnpm ops pause --yes                                 # stops new fills only; `resume` reopens them
+```
 
 ## What's here
 

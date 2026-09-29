@@ -173,7 +173,8 @@ kiss/
 │   ├── maker/              M2: node:http RFQ server (runs as A and B)
 │   ├── keeper/             M2: watcher, prover, settler, CLI
 │   └── web/                M4: Next.js 16
-├── scripts/                lib, local-stack (Surfpool), e2e-local, dev-local; devnet scripts in T-21
+├── scripts/                ops (init, deposit, withdraw, pause, status), lib, local-stack (Surfpool),
+│                           e2e-local, dev-local; e2e-devnet in T-21
 ├── docs/                   this documentation
 └── .claude/                agent configuration (AGENTS.md → Claude Code)
 ```

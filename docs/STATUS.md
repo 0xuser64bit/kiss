@@ -8,12 +8,13 @@ Updated every session (`/status`). Newest first within each section. The Session
 - **Milestone:** M1 to M4 are built and verified on a local validator (Surfpool). M3's check is
   met, M1's is 3 of 4 (the devnet deploy), and no gate has the owner's go yet.
 - **Next, with the owner's yes:** push `main` (O-9) so CI runs; deploy to devnet and initialize
-  (T-16); then the devnet scripts and `e2e:devnet` (T-21). With O-1: M0's live and historical
-  proofs, and accepting ADR 0008.
+  with `pnpm ops init` (T-16, runbook in the README); then `e2e:devnet` (T-21). With O-1: M0's live
+  and historical proofs, and accepting ADR 0008.
 - **Waiting on the owner:** O-1 (Pyth API key), O-9 (a yes to push), a yes to the devnet deploy,
   O-13 (Playwright and axe as dev dependencies).
-- **Last session:** 27 Sep, session 2. Program, packages, maker, keeper, web app, local stack and
-  CI. Audit 1 recorded below. Nothing deployed and nothing pushed.
+- **Last session:** 29 Sep, session 3. Audit 2: seven findings fixed (keeper batches and health,
+  maker proxy limiter and start delay, three web defects), T-37 and T-38 built, `pnpm ops` for
+  running a real deployment. Nothing deployed and nothing pushed.
 
 ## Owner checklist
 
@@ -76,7 +77,7 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 
 | Check | State | Result |
 |---|---|---|
-| Wallet connect → armed cover in under 60 s on devnet | Local only | On Surfpool with the dev wallet: faucet, offers, buy (mouse and keyboard-only) in well under 60 s. Devnet not deployed |
+| Wallet connect → armed cover in under 60 s on devnet | Local only | On Surfpool with the dev wallet: faucet, offers, buy (mouse and keyboard-only) in well under 60 s. Repeated 29 Sep by a headless-Chrome script over the DevTools protocol: connect, faucet, two offers, buy, cover page, no console errors. Devnet not deployed |
 | A real touch shows its proof card | Local only | A touch from an injected price, proven by the keeper, shows its proof card. Not a market touch |
 | Usable at 375 px; axe clean on key pages | Partial | 375 px checked on every page. axe not run (O-13). Instead: a structural check on 6 pages and computed WCAG contrast for every token pair |
 | Ed25519 → `fill_quote` adjacency survives Phantom, Solflare and Backpack | — | Not tested: no extension wallets in the agent's browser |
@@ -118,7 +119,7 @@ check. Agent: `program` = program-engineer, `offchain` = offchain-engineer, `web
 | T-18 | M2 | `packages/sdk`: IDL copy script, PDAs, `encodeQuote`/`decodeQuote`, the Ed25519 instruction builder, builders for all 7 instructions, account fetchers with `memcmp` | T-12 | offchain | Golden vector round trip; the builder's Ed25519 data matches the golden sha256; offsets match §3 | done · `2548dc8` |
 | T-19 | M2 | `apps/maker`: `/health`, `/quote`, Hermes prices, the policy, `node:crypto` signing, rate limit, CORS, JSON logs; runs as A (fixed) and B (EWMA) | T-17, T-18 | offchain | Unit tests (validation, each refusal, the signature verifies, the message decodes to the request); a local quote decodes in the SDK | done · `fa36d17`, `e174bf6` |
 | T-20 | M2 | `apps/keeper`: watch, stream, prove (batching, idempotent ATA create), settle, `/health`, and the CLI `prove --cover --at [--dry-run]` | T-18 | offchain | Unit tests for trigger selection; exercised by T-21 | done · `2a80f38`; the Hermes path is unverified live (O-1) |
-| T-21 | M2 | `scripts/`: `init-config`, `fund-maker`, `arm-demo`, `e2e-devnet` | T-16, T-19, T-20 | offchain | **M2 gate**: `pnpm e2e:devnet` green twice; signatures recorded | todo · local counterparts exist (`scripts/local-stack.ts`, `e2e:local`) |
+| T-21 | M2 | `scripts/`: `init-config`, `fund-maker`, `arm-demo`, `e2e-devnet` | T-16, T-19, T-20 | offchain | **M2 gate**: `pnpm e2e:devnet` green twice; signatures recorded | partial · `pnpm ops` covers init, deposit, withdraw, pause, resume and status (`7686de6`, exercised by `e2e:local`); `arm-demo` and `e2e-devnet` wait on T-16 and O-1 |
 | T-22 | M2 | CI (GitHub Actions): lint, typecheck, Vitest, program tests, gitleaks over the full history, `pnpm audit`; actions pinned by SHA | T-17, O-9 | lead | A green run on GitHub | partial · `56280f7`, every step green locally; a GitHub run needs a push |
 | T-23 | M3 | `packages/jupiter`: 9 position PDAs, `Position`/`Custody` decode (IDL vendored with attribution), liquidation price, mainnet fixtures | T-06 | offchain | Fixture tests; `BPS_POWER`/`RATE_POWER` and the `Pricing` layout verified from the IDL (RESEARCH.md §4) | done · `0a4ebb8` |
 | T-24 | M3 | Liquidation readout: Jupiter + pricing, with the trigger buffer | T-17, T-23 | offchain | **M3 gate** (O-4, or fixture parity) | done · fixture parity; the ticket's position mode puts the trigger 0.5% before liquidation |
@@ -134,8 +135,10 @@ check. Agent: `program` = program-engineer, `offchain` = offchain-engineer, `web
 | T-34 | M5 | README final (why Solana, verify a proof yourself, ids, links, AI disclosure, disclosures); consolidate the docs | T-31, O-10 | lead | Owner read-through | todo |
 | T-35 | M5 | Pitch (≤ 3:00) and technical (≤ 5:00) videos per DEMO.md | T-32, O-11 | lead | Uploaded; links work logged out | todo |
 | T-36 | M5 | Submit by 8 Oct 12:00 UTC; the keep-alive plan | T-34, T-35 | lead | **M5 gate** | todo |
-| T-37 | M5 | Throttle `/api/positions` before a public deploy (A1-4): per-client limit behind the host's trusted proxy header, plus a global cap on in-flight mainnet reads | T-32 | web | A spray of random wallets gets 429 while one wallet's polling still works | todo |
-| T-38 | M2 | Makers refuse to quote while the cluster clock lags this machine's by more than the start delay (A1-3); spec first (PRICING.md §4, PROTOCOL.md §8) | T-19 | offchain | A maker test with the cluster clock behind refuses with the new reason | todo |
+| T-37 | M5 | Throttle `/api/positions` before a public deploy (A1-4): per-client limit behind the host's trusted proxy header, plus a global cap on in-flight mainnet reads | T-32 | web | A spray of random wallets gets 429 while one wallet's polling still works | done · `d143a69`: 45 concurrent wallets → 8 upstream reads, 37 × 429; one wallet polling → 200 |
+| T-38 | M2 | Makers refuse to quote while the cluster clock lags this machine's by more than the start delay (A1-3); spec first (PRICING.md §4, PROTOCOL.md §8) | T-19 | offchain | A maker test with the cluster clock behind refuses with the new reason | done · `09cbfba`, `b041996` (the delay is read from the Config) |
+| T-39 | M5 | The keeper learns of a new cover only on its next poll (`KEEPER_POLL_MS`, 5 s). With push-feed proofs, a touch in a cover's first seconds that doesn't last until then is missed (Hermes and the CLI can still prove it later). Subscribe to program-account changes, or poll armed covers faster | T-20 | offchain | A cover filled and touched within one poll interval is proven | todo |
+| T-40 | S | Covers are never closed (ADR 0006), so the Makers page's all-covers read and the keeper's armed-cover scan grow with history. Fine at hackathon scale; revisit with S-5 (closing covers) or S-6 (an indexer) | — | offchain | — | todo |
 
 **Stretch, only after the M4 gate:** S-1 Phoenix positions (Hawkeye) · S-2 auto-rescue into Phoenix
 margin (Rise CPI) · S-3 a Blink for a cover · S-4 a two-tick or TWAP trip rule · S-5 closing covers
@@ -148,6 +151,29 @@ the videos.
 
 ## Audits
 
+### Audit 2: 29 Sep, 419cc2e..7686de6, all
+
+Run by the lead session, which read every component end to end (program, SDK, maker, keeper, web
+app, scripts) and then drove the web app in headless Chrome against `pnpm dev:local`. No program
+findings: the seven instructions, the Ed25519 parser and the quote codec match PROTOCOL.md, and
+`cargo test` is green (11 unit, 83 LiteSVM, the invariant test).
+
+| ID | Severity | Area | Finding | Fix commit | State |
+|---|---|---|---|---|---|
+| A2-1 | High | keeper | A proof transaction fails as a whole if one instruction fails. When a batch held a cover someone else had already proven, the `NotArmed` failure made the keeper forget every cover in the batch, so tripped covers could miss the tick that tripped them and their buyers the payout | `c59b306` | fixed |
+| A2-2 | Medium | keeper | `/health` went 503 whenever no *new* publish time had arrived for a minute. Devnet's feeds move every ~5 min, so a hosted keeper would be restarted in a loop. Separately, a proof landing between the solvency check's reads looked like insolvency | `7979855` | fixed |
+| A2-3 | Medium | maker | With `MAKER_TRUST_PROXY`, the rate limiter keyed on the client-written first `X-Forwarded-For` entry (bypass by rotation), and past 10,000 clients cleared every bucket | `86fd43a` | fixed |
+| A2-4 | Medium | maker | The start delay came from an env copy of the Config's. Lowered on chain, the window and clock-lag checks would drift from `fill_quote`'s | `b041996` | fixed |
+| A2-5 | Medium | web | A build whose `NEXT_PUBLIC_USDC_MINT` differs from the Config's (it silently falls back to Circle's devnet mint) rejected every offer or failed every fill with no explanation | `4f6e0fa` | fixed |
+| A2-6 | Low | web | The Makers page drew `≥` whenever the vault didn't equal what it owes, including when it read short | `4f6e0fa` | fixed |
+| A2-7 | Low | web | Settle ignored a failed confirmation and reported success | `4f6e0fa` | fixed |
+| A2-8 | Low | ops | Nothing outside the throwaway local stack could initialize, fund, pause or inspect a deployment; the keeper's alarm pointed at a tool that didn't exist | `7686de6` | fixed |
+| A2-9 | Low | keeper | A new cover is watched only from the next poll | — | open → T-39 |
+
+Checked and fine: the time partition of `prove_touch` and `settle_expired`; `verifyQuote` and the
+buy flow (only signed bytes are shown or filled); the CSP and the dev-only faucet and wallet; no
+server-only name in the client bundle's sources; A1-3 and A1-4 are closed (T-38, T-37).
+
 ### Audit 1: 27 Sep, 562af45..7ae8ae0, all
 
 Run by the lead session. The `security-auditor` subagent was not used: the owner hadn't asked for
@@ -159,8 +185,8 @@ Items 1, 2 and 5 were found and fixed during the web work; the audit confirmed t
 |---|---|---|---|---|---|
 | A1-1 | Medium | web | Offers were rendered inside the trigger rung, so clicking Buy or Ask again also picked the rung and moved the trigger. Quote answers arriving after the terms changed were still shown, beside terms they weren't signed for. A buyer could see one trigger and buy another | `4170756` | fixed |
 | A1-2 | Medium | maker | `valid_until` and the window checks used the machine clock; the program uses the cluster's. On Surfpool (5 s ahead) quotes lived ~5 s; on a real cluster, validity would move with its drift | `e174bf6` | fixed |
-| A1-3 | Medium | protocol | If the cluster clock lags real time by more than the start delay, a price published before the fill lands inside the window (past-posting against the maker) | `7ae8ae0` documents it | open → T-38 |
-| A1-4 | Medium | web | `/api/positions` isn't throttled: spraying wallet addresses spends the server's mainnet RPC quota | — | open → T-37 |
+| A1-3 | Medium | protocol | If the cluster clock lags real time by more than the start delay, a price published before the fill lands inside the window (past-posting against the maker) | `7ae8ae0` documents it; `09cbfba` | fixed (T-38) |
+| A1-4 | Medium | web | `/api/positions` isn't throttled: spraying wallet addresses spends the server's mainnet RPC quota | `d143a69` | fixed (T-37) |
 | A1-5 | Low | web | The API routes returned upstream error messages, which could carry a keyed RPC URL | `7314ffe` | fixed |
 | A1-6 | Low | keeper | Keyless proofs can miss a touch that lasts a single push-feed update (5 s on mainnet, ~320 s on devnet). PROTOCOL.md §9 already says so; Hermes closes it | — | open · O-1 |
 
@@ -192,6 +218,9 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Doc and section | Was | Now | Evidence |
 |---|---|---|---|---|
+| 29 Sep | PROTOCOL.md §9, SECURITY.md operational checks | 503 if no tick for a minute; insolvent on one short read; failed batches dropped | Ages of the last price read and chain cycle; a shortfall must repeat; failed batches retried one by one | A2-1, A2-2; keeper unit tests |
+| 29 Sep | PROTOCOL.md §8 | The limiter "reads `X-Forwarded-For`" | It keys on the last entry, the one the proxy appended; idle clients evicted | A2-3; a spoofing test that fails on the old code |
+| 29 Sep | PRICING.md §4, PROTOCOL.md §8, SECURITY.md | Clock-lag refusal "proposed, not built"; the start delay a fixed 3 s | `clock_lag` refusal and `clockLagSecs` on `/health`; the delay read from the Config | T-38; maker tests |
 | 27 Sep | RESEARCH.md §2, push feeds | "55 seconds heartbeat / 0.5% deviation … too coarse" | Mainnet pro-compatible feeds update every 5 s, legacy ~53 s, devnet both ~320 s; makers and the web price keylessly from mainnet | 20 s and 3 min samples of the feed accounts (RESEARCH §2 table) |
 | 27 Sep | PRICING.md §4, PROTOCOL.md §8 | Stale above 5 s; seven refusal reasons | Stale above `MAKER_MAX_PRICE_AGE_SECS` (10 s); `insufficient_capital` added | A live maker on the push feeds saw ages of ~1–7 s; without the capital check a quote's fill fails on chain |
 | 27 Sep | PROTOCOL.md §4 | `InterfaceAccount<Mint>`, `Interface<TokenInterface>` | Classic SPL Token only (ADR 0014) | Token-2022 transfer fees break I1; a permanent delegate could drain the vault |
@@ -203,6 +232,7 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Session | What happened |
 |---|---|---|
+| 29 Sep | 3 | Owner's brief: take the repo to the strongest MVP. Read every component, then ran the full check and `e2e:local` as a baseline (green). Decided against rewrites: the spec-first build holds. Audit 2 fixed seven defects (the worst: a failed keeper batch could cost tripped buyers their proof), built T-37 and T-38, and added `pnpm ops` for running a real deployment, exercised by `e2e:local`. Checked the web app in headless Chrome, including the buy flow. Nothing deployed, pushed or funded. |
 | 27 Sep | 0 | Idea chosen. The strategy report is outside the repo, in `../discuss/reports/`, and calls it AIRBAG; renamed Tripwire because the owner already has a project called Airbag. Repository set up: brief, research, protocol and pricing specs with golden vectors, ADRs 0001–0013, architecture, security, demo plan, this backlog, and the agent configuration (AGENTS.md, CLAUDE.md, `.claude/`). No product code. |
 | 27 Sep | 2 | The build, M1 to M4, on a local validator. Program: Anchor 1.2, SBPF v2; 11 unit, 83 LiteSVM and the invariant test. Packages: pricing (40 tests), sdk (41) and jupiter (6, with live parity). Services: maker (15) and keeper (4) on keyless push feeds; `e2e:local` and `dev:local` on Surfpool. Web app: Next.js 16 with the Depth Ladder design, checked in a browser (mouse and keyboard buys, the proof card, 375 px, contrast). CI and Audit 1. Fixed along the way: the keeper's and the maker's clocks, the offers bubbling into the ladder, stale quote answers, echoed upstream errors, and AA contrast on the trigger wash. Nothing deployed, pushed or funded. The spike (T-03 to T-05) is skipped or blocked, pending O-1. |
 | 27 Sep | 1 | Rename: repository `tripwire/` → `kiss/`; brand Tripwire → Kiss everywhere, including `programs/kiss`, `KISS_*` env vars and the `KissError` type; `QUOTE_DOMAIN` → `KISS_QUOTE_00001` with §6.4 golden vectors regenerated from the Appendix A script (same seeds, `verifies true`). No product code exists yet, so the rename touches docs and config only. |
