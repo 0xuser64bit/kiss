@@ -371,14 +371,19 @@ function Settle({
               lastValidBlockHeight,
             }).add(settleExpiredIx(DEPLOYMENT.programId, address, c.maker));
             const sig = await wallet.sendTransaction(tx, connection);
-            await connection.confirmTransaction(
+            const { value } = await connection.confirmTransaction(
               { signature: sig, blockhash, lastValidBlockHeight },
               'confirmed',
             );
+            if (value.err)
+              throw Object.assign(new Error('settlement failed'), { error: value.err });
+            setMessage(undefined);
             setState('idle');
             onDone();
           } catch (e) {
-            const kiss = findKissError(e, [(e as Error).message]);
+            const kiss = findKissError((e as { error?: unknown }).error ?? e, [
+              (e as Error).message,
+            ]);
             setMessage(
               kiss?.name === 'NotArmed'
                 ? 'Someone settled it first.'

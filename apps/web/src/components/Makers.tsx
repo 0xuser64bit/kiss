@@ -52,7 +52,13 @@ export function Makers() {
             <span>
               vault <b className="mono">{usdc(book.data.vault)}</b>
             </span>
-            <span className={styles.op}>{book.data.vault === free + escrow ? '=' : '≥'}</span>
+            <span className={styles.op}>
+              {book.data.vault === free + escrow
+                ? '='
+                : book.data.vault > free + escrow
+                  ? '>'
+                  : '<'}
+            </span>
             <span>
               makers’ free <b className="mono">{usdc(free)}</b>
             </span>
@@ -69,6 +75,13 @@ export function Makers() {
         ) : (
           <span className="skeleton" style={{ height: 28, width: 480, maxWidth: '100%' }} />
         )}
+        {book.data && book.data.vault < free + escrow ? (
+          <p className="notice" data-tone="warn">
+            <strong>The vault reads short of what it owes.</strong> These reads aren’t atomic, so a
+            proof landing between them shows this for one refresh. If it persists, the keeper raises
+            an alarm and the admin pauses new fills.
+          </p>
+        ) : null}
         <p className="source">
           Invariant I1 of the protocol, checked in this browser from {COVER_CLUSTER_LABEL} reads.
           Anyone can send USDC to the vault, so on a live cluster it can only be ≥.

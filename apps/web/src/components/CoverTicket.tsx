@@ -237,14 +237,19 @@ export function CoverTicket() {
     return out;
   }, [health.data]);
 
-  const programState: 'loading' | 'missing' | 'paused' | 'ready' =
+  // Quotes are verified, and premiums paid, against this build's mint: one that differs from the
+  // deployment's own Config would fail every fill, so nothing is offered for sale.
+  const programState: 'loading' | 'missing' | 'misconfigured' | 'paused' | 'ready' =
     config.data === undefined && !config.error
       ? 'loading'
       : !config.data
         ? 'missing'
-        : config.data.paused
-          ? 'paused'
-          : 'ready';
+        : !config.data.usdcMint.equals(DEPLOYMENT.usdcMint)
+          ? 'misconfigured'
+          : config.data.paused
+            ? 'paused'
+            : 'ready';
+  const startDelay = config.data?.startDelaySecs;
 
   const canAsk =
     programState === 'ready' &&
@@ -528,7 +533,12 @@ export function CoverTicket() {
               onChange={setWindowKey}
             />
             <p className="hint">
-              Starts 3 seconds after your transaction lands. A touch before that never counts.
+              {startDelay === undefined
+                ? 'Starts a few seconds after your transaction lands.'
+                : startDelay === 0
+                  ? 'Starts when your transaction lands.'
+                  : `Starts ${startDelay} second${startDelay === 1 ? '' : 's'} after your transaction lands.`}{' '}
+              A touch before that never counts.
             </p>
           </div>
 
@@ -645,6 +655,16 @@ function ProgramNotice({ state, error }: { state: string; error: string | undefi
       <p className="notice" data-tone="warn">
         <strong>Kiss isn’t live on {COVER_CLUSTER_LABEL} yet.</strong> The program has no
         configuration there, so there is nothing to buy. The risk readout below still works.
+      </p>
+    );
+  }
+  if (state === 'misconfigured') {
+    return (
+      <p className="notice" data-tone="warn">
+        <strong>
+          This app is set up for a different USDC mint than Kiss uses on {COVER_CLUSTER_LABEL}.
+        </strong>{' '}
+        Buying is off until the deployment is fixed (NEXT_PUBLIC_USDC_MINT). Nothing was sent.
       </p>
     );
   }
