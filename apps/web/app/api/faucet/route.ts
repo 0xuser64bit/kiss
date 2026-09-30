@@ -19,11 +19,12 @@ import { throttle } from '@/server/throttle';
 
 const config = faucetConfig(process.env);
 const connection = new Connection(RPC_URL, 'confirmed');
-// Per client (behind a trusted proxy): two grants in ten minutes. Across everyone: a burst of ten,
-// then one every ten seconds, which bounds how fast a spray of fresh wallets can drain the float.
+// Per client (behind a trusted proxy): two grants in ten minutes. Across everyone: a burst of five,
+// then one every 30 s. A spray of fresh wallets from many addresses gets at most 120 grants an hour;
+// the float (FAUCET_SOL each, plus a token account's rent) is the ceiling on what it can take.
 const limits = throttle({
   perClient: { burst: 2, perSecond: 1 / 600 },
-  global: { burst: 10, perSecond: 0.1 },
+  global: { burst: 5, perSecond: 1 / 30 },
   maxInFlight: 2,
   trustProxy: WEB_TRUST_PROXY,
 });
