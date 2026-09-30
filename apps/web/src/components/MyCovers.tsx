@@ -67,32 +67,42 @@ export function MyCovers() {
           </Link>
         </div>
       ) : (
-        <table className={styles.blotter}>
-          <thead>
-            <tr>
-              <th scope="col">Status</th>
-              <th scope="col">Cover</th>
-              <th scope="col">Window</th>
-              <th scope="col" className={styles.num}>
-                Payout
-              </th>
-              <th scope="col" className={styles.num}>
-                Premium
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map(({ address, cover }) => (
-              <Row key={address.toBase58()} address={address} cover={cover} now={now} />
-            ))}
-          </tbody>
-        </table>
+        <CoverTable covers={sorted} now={now} />
       )}
       <p className="source">
         Covers on {COVER_CLUSTER_LABEL}, read from chain every 10 seconds. Nothing here is stored by
         Kiss.
       </p>
     </div>
+  );
+}
+
+/** Covers as a blotter: status, trigger, time left or outcome, payout and premium. */
+export function CoverTable(props: {
+  covers: ReadonlyArray<{ address: PublicKey; cover: CoverAccount }>;
+  now: number;
+}) {
+  return (
+    <table className={styles.blotter}>
+      <thead>
+        <tr>
+          <th scope="col">Status</th>
+          <th scope="col">Cover</th>
+          <th scope="col">Window</th>
+          <th scope="col" className={styles.num}>
+            Payout
+          </th>
+          <th scope="col" className={styles.num}>
+            Premium
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {props.covers.map(({ address, cover }) => (
+          <Row key={address.toBase58()} address={address} cover={cover} now={props.now} />
+        ))}
+      </tbody>
+    </table>
   );
 }
 

@@ -10,6 +10,7 @@ import { loadMakerHealth, loadPrices } from '@/lib/data';
 import { price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
 import styles from './Makers.module.css';
+import { CoverTable } from './MyCovers';
 
 export function Makers() {
   const { connection } = useConnection();
@@ -32,6 +33,9 @@ export function Makers() {
   const free = book.data?.makers.reduce((s, m) => s + m.free, 0n) ?? 0n;
   const armed = book.data?.covers.filter((c) => c.cover.status === 'armed') ?? [];
   const escrow = armed.reduce((s, c) => s + c.cover.payout, 0n);
+  const latest = [...(book.data?.covers ?? [])]
+    .sort((a, b) => b.cover.windowStart - a.cover.windowStart)
+    .slice(0, 8);
 
   return (
     <div className={styles.page}>
@@ -108,7 +112,7 @@ export function Makers() {
                     Armed exposure
                   </th>
                   <th scope="col" className={styles.num}>
-                    Premiums earned
+                    Settled result
                   </th>
                   <th scope="col">Model delta, suggested hedge</th>
                 </tr>
@@ -125,7 +129,13 @@ export function Makers() {
                       : [];
                     const live = mine.filter((c) => c.cover.status === 'armed');
                     const exposure = live.reduce((s, c) => s + c.cover.payout, 0n);
-                    const earned = mine.reduce((s, c) => s + c.cover.premium, 0n);
+                    // A maker keeps the premium when a cover expires and loses payout − premium
+                    // when it trips; armed covers aren't settled yet.
+                    const kept = mine.filter((c) => c.cover.status === 'expired');
+                    const paid = mine.filter((c) => c.cover.status === 'tripped');
+                    const settled =
+                      kept.reduce((s, c) => s + c.cover.premium, 0n) -
+                      paid.reduce((s, c) => s + c.cover.payout - c.cover.premium, 0n);
                     const deltas = new Map<string, number>();
                     for (const { cover } of live) {
                       const feed = feedName(cover.feedId);
@@ -172,7 +182,13 @@ export function Makers() {
                           {usdc(exposure)}
                           <span className={styles.sub}>{live.length} covers</span>
                         </td>
-                        <td className={`${styles.num} mono`}>{usdc(earned)}</td>
+                        <td className={`${styles.num} mono`}>
+                          {settled < 0n ? '−' : settled > 0n ? '+' : ''}
+                          {usdc(settled < 0n ? -settled : settled)}
+                          <span className={styles.sub}>
+                            {kept.length} expired · {paid.length} tripped
+                          </span>
+                        </td>
                         <td>
                           {deltas.size === 0 ? (
                             <span className={styles.sub}>flat</span>
@@ -203,10 +219,26 @@ export function Makers() {
           </div>
         )}
         <p className="source">
-          Free balances and covers: {COVER_CLUSTER_LABEL} reads. Delta and hedge: model (σ 65% SOL,
+          Free balances and covers: {COVER_CLUSTER_LABEL} reads. Settled result: premiums kept on
+          expired covers less payout − premium on tripped ones. Delta and hedge: model (σ 65% SOL,
           45% BTC, no drift), for information only; Kiss never trades a hedge. Near the trigger and
           near expiry a digital cover’s delta swings hard, which is why makers price with a markup
           instead.
+        </p>
+      </section>
+
+      <section aria-labelledby="latest-title">
+        <h2 id="latest-title" className={styles.sectionTitle}>
+          Latest covers
+        </h2>
+        {latest.length > 0 ? (
+          <CoverTable covers={latest} now={now} />
+        ) : (
+          <p className="hint">{book.data ? `No covers on ${COVER_CLUSTER_LABEL} yet.` : '…'}</p>
+        )}
+        <p className="source">
+          Every buyer’s covers on {COVER_CLUSTER_LABEL}, newest first. Open one for its terms as
+          filled; a tripped one shows the signed price that paid it.
         </p>
       </section>
     </div>
