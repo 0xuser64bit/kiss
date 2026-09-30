@@ -4,14 +4,15 @@
 collateralized contract that pays you if the price touches your trigger. Competing makers quote it,
 and anyone can resolve it with a signed Pyth price.
 
-> **Status, 1 Oct 2026: live on Solana devnet; the web app and services aren't hosted yet.**
+> **Status, 1 Oct 2026: live on Solana devnet; the makers and keeper are hosted; the web app's
+> hosting is next.**
 > - The program runs on devnet and settles in a test USDC mint. Two makers and the keeper run
 >   against it: covers are bought through the web app and scripts, a real Pyth touch was proven and
 >   paid keylessly, and expiries settle ([Live on devnet](#live-on-devnet)).
 > - With the Pyth API key the keeper proves from Hermes within seconds of a touch, and anyone can
 >   prove a touch afterwards from Pyth's signed history; both verified on devnet.
-> - Still ahead: a public URL (hosting), and extension wallets (Phantom, Solflare, Backpack) tested
->   by hand. [docs/STATUS.md](docs/STATUS.md) has the details.
+> - Still ahead: the web app's public URL (Vercel), and extension wallets (Phantom, Solflare,
+>   Backpack) tested by hand. [docs/STATUS.md](docs/STATUS.md) has the details.
 >
 > Built for the Solana Foundation Perps and Prediction Markets hackathon, and meant to outlive it.
 
@@ -51,6 +52,7 @@ every payout is funded before the cover exists.
 | Config | max payout 1,000 USDC · confidence limit 50 bps · start delay 3 s · grace 600 s |
 | Makers | A `AejxpAk6bD1rVrucrNEqXykEfW4JKzaCfHzZkQrSW63E` (fixed σ) · B `2W1kGbnGyUiPKTKUKXFT3cYkxd1ZkLAMKDcoaTJHfYdp` (EWMA σ) |
 | Keeper | `Ar3TePDennF7dJQ71ek9qeHu6JPFi7U7i5BpcTPsYyEa` (pays fees only) |
+| Services (hosted, $0) | [maker A](https://92-4-67-109.sslip.io/maker-a/health) · [maker B](https://92-4-67-109.sslip.io/maker-b/health) · [keeper](https://92-4-67-109.sslip.io/keeper/health): `/health` of each, on a free VM behind Caddy (ADR 0016) |
 | Deploy · initialize | [`ovrC9rog…`](https://explorer.solana.com/tx/ovrC9rogpZvxSsav4vsQPgH6mCuW2vcNhxm6GiQDP3ZqHmRsuAXh1xrKPYUecdHcaBfQUZqvNSGKeghQHwypJt5?cluster=devnet) · [`4KHvL4od…`](https://explorer.solana.com/tx/4KHvL4odjcCDaiDBD7RKv4rs6RxTqFWJCNWmATfwVewZXSrQBLkAa3gAabhfiojhkHss9b7H4Q2oERuXc31EoC3E?cluster=devnet) |
 | A real touch, proven and paid | Cover [`6pEjfjdL…`](https://explorer.solana.com/address/6pEjfjdLE69RSzJCz72L1YKqaWU1F9VmY3iXK85AHc3E?cluster=devnet): Pyth SOL/USD $118.75 at 18:58:55 UTC on 30 Sep, above its $118.73 trigger; the keeper's proof [`3fFouT6G…`](https://explorer.solana.com/tx/3fFouT6GKYMuFhFSK74FqxR5jwUpFv9iMxwPe3cSaibFKDALSArpF9N1ABGu6AnqniXq1RJ9oRTVQZT7w81XdL1Y?cluster=devnet) used devnet's own Pyth push-feed account, no API key |
 | A touch proven from Hermes | Cover [`F7pHf7jT…`](https://explorer.solana.com/address/F7pHf7jT3LDQ4qxgcdiMW5Qsz6cUDA5jrnFg6Hge4d7C?cluster=devnet): Pyth published $117.8843 at 20:31:26 UTC; the keeper posted that signed update and proved with it in [`4mpv61ws…`](https://explorer.solana.com/tx/4mpv61wsrcscuCR6ZNPRpeGKUFaTG9DVCp3KJVNbKKMhmaN5pr5qTddrqpAMC7ysCGGRZHG2P4qGk5noLpi3dgNq?cluster=devnet), on chain 4 s later |
