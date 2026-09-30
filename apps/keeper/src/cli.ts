@@ -5,11 +5,20 @@
 //   node apps/keeper/src/cli.ts prove --cover <address> --push-feed [--dry-run]
 //     tries the cluster's current push-feed account instead (keyless).
 //   node apps/keeper/src/cli.ts show --cover <address>
+//   node apps/keeper/src/cli.ts post (--at <unix> | --latest) [--feed SOL/USD]
+//     posts a signed Hermes update through the receiver, reads the account back (owner,
+//     verification level, publish time), then closes it; prints cost and latency (M0's check).
 import { parseArgs } from 'node:util';
 import {
+  decodePriceUpdate,
+  FEEDS,
+  type FeedSymbol,
   fetchCover,
   formatFixedPoint,
   hermesAt,
+  hermesLatest,
+  KISS_RECEIVER_FLAVOUR,
+  PYTH_RECEIVER,
   proofDeadline,
   provesTouch,
   pushFeedAddress,
@@ -18,21 +27,27 @@ import {
 import { env, readKeypair } from '@kiss/sdk/node';
 import { Connection, PublicKey } from '@solana/web3.js';
 import { proofInstructions, send } from './chain.ts';
-import { postAndProve, receiverFor } from './pyth-post.ts';
+import { postAndProve, receiverFor, sendInOrder } from './pyth-post.ts';
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     cover: { type: 'string' },
     at: { type: 'string' },
+    latest: { type: 'boolean', default: false },
+    feed: { type: 'string', default: 'SOL/USD' },
     'push-feed': { type: 'boolean', default: false },
     'dry-run': { type: 'boolean', default: false },
   },
 });
 const [command] = positionals;
-if ((command !== 'prove' && command !== 'show') || !values.cover) {
+const covered = (command === 'prove' || command === 'show') && values.cover;
+const posting = command === 'post' && (values.latest || values.at);
+if (!covered && !posting) {
   console.error(
-    'usage: cli.ts prove --cover <address> (--at <unix> | --push-feed) [--dry-run]\n       cli.ts show --cover <address>',
+    'usage: cli.ts prove --cover <address> (--at <unix> | --push-feed) [--dry-run]\n' +
+      '       cli.ts show --cover <address>\n' +
+      '       cli.ts post (--at <unix> | --latest) [--feed SOL/USD]',
   );
   process.exit(2);
 }
@@ -45,7 +60,75 @@ const deployment = {
   programId: new PublicKey(env('KISS_PROGRAM_ID')),
   usdcMint: new PublicKey(env('USDC_MINT')),
 };
-const address = new PublicKey(values.cover);
+const priority = Number(process.env.KEEPER_PRIORITY_MICROLAMPORTS ?? 10_000);
+
+if (command === 'post') {
+  const feed = FEEDS[values.feed as FeedSymbol];
+  if (!feed) throw new Error(`--feed must be one of ${Object.keys(FEEDS).join(', ')}`);
+  const hermes = {
+    baseUrl: env('PYTH_HERMES_URL', 'https://pyth.dourolabs.app/hermes'),
+    apiKey: env('PYTH_API_KEY'),
+  };
+  const keypair = readKeypair(env('KEEPER_KEYPAIR', '.keys/keeper.json'));
+  const receiver = receiverFor(connection, keypair);
+  const started = Date.now();
+  const update = values.at
+    ? await hermesAt(hermes, [feed], Number(values.at))
+    : await hermesLatest(hermes, [feed]);
+  const fetched = Date.now();
+  const before = await connection.getBalance(keypair.publicKey);
+  const builder = receiver.newTransactionBuilder({ closeUpdateAccounts: false });
+  await builder.addPostPriceUpdates(update.data);
+  const account = builder.getPriceUpdateAccount(feed);
+  const posts = await sendInOrder(
+    connection,
+    keypair,
+    await builder.buildVersionedTransactions({ computeUnitPriceMicroLamports: priority }),
+  );
+  const posted = Date.now();
+  const info = await connection.getAccountInfo(account, 'confirmed');
+  if (!info) throw new Error(`nothing at ${account.toBase58()} after the post`);
+  const u = decodePriceUpdate(info.data);
+  const held = await connection.getBalance(keypair.publicKey);
+  // Reclaim the rent: the price-update account, and the encoded VAA the post left open.
+  const cleanup = receiver.newTransactionBuilder({ closeUpdateAccounts: false });
+  await cleanup.addClosePreviousEncodedVaasInstructions();
+  await cleanup.addPriceConsumerInstructions(async () => [
+    await receiver.buildClosePriceUpdateInstruction(account),
+  ]);
+  const closes = await sendInOrder(
+    connection,
+    keypair,
+    await cleanup.buildVersionedTransactions({ computeUnitPriceMicroLamports: priority }),
+  );
+  const after = await connection.getBalance(keypair.publicKey);
+  console.log(
+    JSON.stringify(
+      {
+        feed: values.feed,
+        asked: values.at ? new Date(Number(values.at) * 1000).toISOString() : 'latest',
+        account: account.toBase58(),
+        receiver: info.owner.equals(PYTH_RECEIVER[KISS_RECEIVER_FLAVOUR])
+          ? `${KISS_RECEIVER_FLAVOUR} (${info.owner.toBase58()})`
+          : `OTHER: ${info.owner.toBase58()}`,
+        verification: u.verification.level,
+        price: formatFixedPoint(u.price, u.expo),
+        conf: formatFixedPoint(u.conf, u.expo),
+        publishTime: new Date(u.publishTime * 1000).toISOString(),
+        ageWhenPostedSecs: Math.round(posted / 1000 - u.publishTime),
+        postTransactions: posts,
+        closeTransactions: closes,
+        latencyMs: { hermes: fetched - started, postAndConfirm: posted - fetched },
+        lamports: { lockedWhilePosted: before - held, netCost: before - after },
+      },
+      null,
+      2,
+    ),
+  );
+  process.exit(0);
+}
+
+const address = new PublicKey(values.cover as string);
 const cover = await fetchCover(connection, deployment.programId, address);
 if (!cover) {
   console.error(`no Kiss cover at ${address.toBase58()}`);
@@ -83,7 +166,6 @@ if (cover.status !== 'armed') {
 }
 
 const keypair = readKeypair(env('KEEPER_KEYPAIR', '.keys/keeper.json'));
-const priority = Number(process.env.KEEPER_PRIORITY_MICROLAMPORTS ?? 10_000);
 const watched = [{ address, cover }];
 
 if (values['push-feed']) {

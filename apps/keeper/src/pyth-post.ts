@@ -6,12 +6,13 @@
 // the receiver SDK's own API and program ids were checked against its source (RESEARCH.md §2).
 
 import { createRequire } from 'node:module';
-import type { Deployment } from '@kiss/sdk';
+import { confirmSignature, type Deployment } from '@kiss/sdk';
 import type * as Receiver from '@pythnetwork/pyth-solana-receiver';
 import type {
   Connection,
   Keypair,
   PublicKey,
+  Signer,
   Transaction,
   VersionedTransaction,
 } from '@solana/web3.js';
@@ -78,5 +79,27 @@ export async function postAndProve(
   const txs = await builder.buildVersionedTransactions({
     computeUnitPriceMicroLamports: priorityMicroLamports,
   });
-  return receiver.provider.sendAll(txs, { preflightCommitment: 'confirmed' });
+  return sendInOrder(connection, keypair, txs);
+}
+
+/**
+ * Sends a builder's transactions one after the other, each confirmed before the next: the post must
+ * land before the proof that reads it. Not the receiver's provider.sendAll, which confirms through
+ * web3.js's confirmTransaction and can die on one throttled RPC answer (packages/sdk/src/confirm.ts).
+ */
+export async function sendInOrder(
+  connection: Connection,
+  payer: Keypair,
+  txs: ReadonlyArray<{ tx: VersionedTransaction; signers: Signer[] }>,
+): Promise<string[]> {
+  const signatures: string[] = [];
+  for (const { tx, signers } of txs) {
+    tx.sign([payer, ...signers]);
+    // The builder fetched the blockhash moments ago; it lives about 150 blocks from now.
+    const expires = (await connection.getBlockHeight('confirmed')) + 150;
+    const signature = await connection.sendTransaction(tx, { preflightCommitment: 'confirmed' });
+    await confirmSignature(connection, signature, expires);
+    signatures.push(signature);
+  }
+  return signatures;
 }
