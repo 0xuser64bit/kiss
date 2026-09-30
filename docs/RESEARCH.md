@@ -404,8 +404,17 @@ STATUS.md.
 
 1. Does a router-signed update posted through the `@pythnetwork/pyth-solana-receiver` flow reach
    `Full` on **devnet**? With which receiver flavour?
+   **Answered 1 Oct (CONFIRMED, devnet transactions).** Yes, through `pro-compatible`
+   (`rec2HHDD…`): `@pythnetwork/pyth-solana-receiver` 0.16.0's `addPostPriceUpdates`, given the
+   receiver, Wormhole and push-oracle ids of that flavour, posts a Hermes update (encoded VAA, verify,
+   `post_update`) that reads back at `Full` (`cli.ts post --latest`: posts `2KacyUCz…`,
+   `2fmyGhwR…`). The SDK's 721-byte VAA split and 5-signature trim fit the upgraded payloads.
 2. Does an update fetched for a timestamp at least 30 minutes old (Benchmarks, or Hermes by
    timestamp) post and read at `Full`? What is the Benchmarks base URL now?
+   **Answered 1 Oct (CONFIRMED, devnet transactions).** Yes: Hermes
+   `/v2/updates/price/{unix}` returned the update published at exactly the asked second (60 minutes
+   back), and it posted and read at `Full` (`cli.ts post --at`: posts `5DT2j3m2…`, `389YX9Gq…`).
+   Benchmarks wasn't needed, so its base URL stays unconfirmed.
 3. Do `anchor-lang` 1.2.0, `pyth-solana-receiver-sdk` 2.0.0 (with and without `pro-compatible`) and a
    Solana-3-compatible `litesvm` resolve in one workspace?
    **Answered 27 Sep (CONFIRMED, `cargo tree`).** Yes: `anchor-lang` and `anchor-spl` 1.2.0,
@@ -415,13 +424,26 @@ STATUS.md.
    LiteSVM verifies Ed25519 instructions only with its `precompiles` feature.
 4. What does one proof cost (lamports, transactions, compute units), and how long from Hermes tick
    to confirmed `prove_touch`?
+   **Answered 1 Oct (CONFIRMED, devnet).** Three transactions: the encoded VAA is written and
+   verified in two (86,635 and 23,698 CU), and the third posts the update, proves and closes both
+   accounts (42,615 CU; `post_update` 19,046, `prove_touch` 18,795). About 48,000 lamports of fees,
+   no rent kept. From Pyth's publish time to the proof on chain about 4 s (5.8 s to the keeper's
+   confirmation), with a Hermes stream event about every second (ADR 0008).
 5. The SOL/USD and BTC/USD exponents (−8?) and the typical conf/price in bps, to set `max_conf_bps`.
    **Answered 27 Sep (CONFIRMED, mainnet push feeds).** Both exponents are −8. conf/price was 1.7
    and 2.7 bps for SOL/USD and 1.5 and 1.8 bps for BTC/USD (the two flavours), so the devnet
    `max_conf_bps` of 50 filters only outliers.
 6. The Pyth API trial length, and whether it covers 23 Oct.
+   **Partly answered 1 Oct.** The owner's key works for `latest`, by-timestamp and the stream (about
+   one event a second per connection). No rate-limit headers came back, and nothing was throttled
+   at our volume (three streams and occasional requests). The key's expiry is the owner's to check
+   (O-1).
 7. Can Surfpool post a real Pyth update and serve Jupiter accounts locally?
+   **Not needed.** Local runs write push-feed accounts in the receiver's layout instead
+   (`scripts/local-stack.ts`), and the web app reads Jupiter from mainnet.
 8. The Circle devnet USDC faucet's per-request cap; decide Circle USDC vs a tUSDC test mint for devnet.
+   **Decided 1 Oct (owner): tUSDC**, `DL1xgagZwvqrYQdtoDvs6Jikovk42ip6ZyoqReAciqRb`, with the app's
+   faucet (SECURITY.md S28). The Circle cap was never measured.
 9. The Solana 3.x import paths for the Ed25519 program id and `load_instruction_at_checked` /
    `load_current_index_checked`.
    **Answered 27 Sep (CONFIRMED, crate source).** `anchor-lang` 1.2 doesn't re-export them. Use

@@ -11,7 +11,7 @@ One file per decision. A record is Accepted unless it says otherwise. To change 
 | [0005](0005-pyth-proof-of-touch.md) | Resolution by permissionless Pyth proof-of-touch; NO by absence after a grace period |
 | [0006](0006-settlement-and-account-lifetime.md) | A proof pays the buyer in the same instruction; expiry credits the maker; covers are never closed |
 | [0007](0007-quote-wire-format-and-ed25519.md) | A 229-byte signed quote, read through Ed25519 instruction introspection |
-| [0008](0008-pyth-receiver-flavour-and-pins.md) | **Proposed:** Pyth receiver flavour and version pins, decided at the M0 gate |
+| [0008](0008-pyth-receiver-flavour-and-pins.md) | Pyth receiver: `pro-compatible` end to end, with the version pins and the proof costs measured on devnet at the M0 gate |
 | [0009](0009-networks.md) | Program on devnet, positions read from mainnet, Surfpool locally, optional capped mainnet canary |
 | [0010](0010-stateless-services.md) | Maker bots and keeper hold no state: the chain is the database |
 | [0011](0011-web-app.md) | Web: Next.js 16, CSS custom properties, wallet-adapter, web3.js 1.x; secrets server-side (the `@anchor-lang/core` part superseded by 0015) |
