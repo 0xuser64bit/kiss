@@ -231,9 +231,14 @@ export function CoverTicket() {
     setPurchase((p) => (p.state === 'done' ? p : { state: 'idle' }));
   }, [market, direction, triggerInput, windowKey, payoutInput, walletKey]);
 
+  // Makers by URL (for refusals and timeouts) and by key (for signed offers), from their /health.
   const names = useMemo(() => {
     const out = new Map<string, string>();
-    for (const h of health.data ?? []) if (h.maker && h.name) out.set(h.maker, `Maker ${h.name}`);
+    for (const h of health.data ?? []) {
+      if (!h.name) continue;
+      out.set(h.url, `Maker ${h.name}`);
+      if (h.maker) out.set(h.maker, `Maker ${h.name}`);
+    }
     return out;
   }, [health.data]);
 

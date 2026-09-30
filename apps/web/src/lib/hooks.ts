@@ -19,13 +19,18 @@ export function usePoll<T>(load: (() => Promise<T>) | null, ms: number, key: str
   const [tick, setTick] = useState(0);
   const loadRef = useRef(load);
   loadRef.current = load;
+  const shown = useRef(key);
 
-  // `key` names what `load` reads (load itself is kept in a ref); `tick` forces a refresh.
+  // `key` names what `load` reads (load itself is kept in a ref); `tick` forces a refresh, which
+  // keeps the current data on screen until the new read lands.
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    setData(undefined);
-    setError(undefined);
+    if (shown.current !== key) {
+      shown.current = key;
+      setData(undefined);
+      setError(undefined);
+    }
     const run = async () => {
       const fn = loadRef.current;
       if (!fn) {
