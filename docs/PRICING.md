@@ -220,7 +220,10 @@ hedge as information and never executes it.
 - **Drift.** Funding and momentum are ignored; the price is a martingale.
 - **Discrete ticks.** A cover only sees published Pyth aggregate ticks. The continuous formula
   slightly overstates the touch probability; the Broadie-Glasserman correction (shift the barrier by
-  `0.5826 · σ · √Δt`) is negligible at sub-second ticks.
+  `0.5826 · σ · √Δt`) is negligible at sub-second ticks. It isn't where the keeper sees only a
+  sponsored push feed that moves every ~5 minutes (devnet without a Pyth key): at σ 65% the shift
+  is ~0.12%, so a trigger 0.1% from spot is provable about as often as one 0.22% away, and buyers
+  pay above the provable chance. Test money only; mainnet's feed moves every ~5 s.
 - **Basis and drift of the liquidation price.** Venue oracle versus Pyth, and borrow fees over long
   windows. The UI says so beside the number.
 - **Implied volatility.** Solana has no options market to calibrate to. σ is a maker input, and it's

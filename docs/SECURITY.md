@@ -76,8 +76,11 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
   by Chaos Labs. A Pyth trigger can miss a venue liquidation, or trip without one. The default 0.5%
   trigger buffer narrows the gap and the UI says so; it doesn't close it.
 - **Liveness.** If nobody posts a proof by `window_end + grace`, the cover expires even though the
-  price touched. Our keeper posts in real time, anyone can prove from a historical update, and the
-  grace period is 10 minutes by default.
+  price touched. Our keeper proves from every Pyth price it sees and anyone can prove too (the CLI,
+  or the cover's page); the grace period is 10 minutes by default. Keyless, it sees only the
+  cluster's sponsored push feed: every ~5 s on mainnet but ~5 minutes on devnet, where a briefer
+  touch can go unproven. With a Pyth API key it sees every Hermes tick, and anyone can prove from a
+  historical update.
 - **Tick granularity.** Only published Pyth aggregate ticks count. An exchange wick between ticks
   doesn't.
 - **One tick is enough.** A single signed tick can trip a cover. Pyth's aggregation and our

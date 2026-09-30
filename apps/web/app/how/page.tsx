@@ -80,8 +80,9 @@ export default function HowPage() {
           <li>it is submitted before the grace period ends.</li>
         </ul>
         <p>
-          Kiss’s keeper posts proofs the moment a touch prints. You don’t have to trust it: the same
-          proof can be posted by you or anyone, from any signed update in the window.
+          Kiss’s keeper proves a touch the moment one prints. You don’t have to trust it: the same
+          proof can be posted by you or anyone, from any signed update in the window, and a cover’s
+          page has a button for it.
         </p>
       </section>
 
@@ -136,7 +137,11 @@ export default function HowPage() {
           <dt>Liveness</dt>
           <dd>
             A touch nobody proves before the grace period ends expires to the maker. The keeper
-            proves in real time and anyone can prove from history, but the grace period is short.
+            proves from every Pyth price posted on {COVER_CLUSTER_LABEL}, and anyone can from the
+            cover’s page. Without a Pyth API key that is Pyth’s sponsored feed, which moves every
+            few seconds on mainnet but about every five minutes on devnet, so a briefer touch can
+            pass unproven there; with a key, every Pyth price counts and anyone can prove from
+            history.
           </dd>
           <dt>Ticks</dt>
           <dd>
