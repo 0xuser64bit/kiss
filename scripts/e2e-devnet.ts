@@ -22,6 +22,7 @@ import {
   fetchChainTime,
   fetchConfig,
   fetchCover,
+  fetchCovers,
   fetchMaker,
   fillInstructions,
   formatFixedPoint,
@@ -187,6 +188,12 @@ async function main() {
     Date.now() + ((e?.windowEnd ?? 0) + grace + 90 - (await fetchChainTime(connection))) * 1000;
   // The pair is watched until its window closes; a touch is proven within seconds of its print.
   const pairDeadline = Date.now() + (windowEnd + 30 - (await fetchChainTime(connection))) * 1000;
+  // Every armed cover of this buyer, earlier runs' leftovers included: any of them can trip and pay
+  // while this run waits.
+  const armedBefore = await fetchCovers(connection, d.programId, {
+    buyer: buyer.publicKey,
+    status: 'armed',
+  });
   const before = await tokenBalance(connection, ata);
   const pair = await Promise.all(
     [down, up].map((address) => settled(address, pairDeadline).catch(() => undefined)),
@@ -198,10 +205,25 @@ async function main() {
       `${c.direction} tripped at $${formatFixedPoint(c.tripPrice, -8)}, published inside the window`,
     );
   }
-  const paidOut = tripped.reduce((sum, c) => sum + c.payout, 0n);
+  // The balance and the tripped set must describe one moment: read the set on both sides of the
+  // balance, and trust the pair only if nothing tripped in between.
+  const trippedSince = async () =>
+    (
+      await fetchCovers(connection, d.programId, { buyer: buyer.publicKey, status: 'tripped' })
+    ).filter((t) => armedBefore.some((a) => a.address.equals(t.address)));
+  let after = 0n;
+  let nowTripped = await trippedSince();
+  for (let i = 0; ; i++) {
+    after = await tokenBalance(connection, ata);
+    const again = await trippedSince();
+    if (again.length === nowTripped.length) break;
+    if (i === 2) throw new Error('covers kept tripping while the balance was read');
+    nowTripped = again;
+  }
+  const paidOut = nowTripped.reduce((sum, t) => sum + t.cover.payout, 0n);
   check(
-    (await tokenBalance(connection, ata)) === before + paidOut,
-    `the buyer received exactly the tripped payouts, ${usd(paidOut)}`,
+    after === before + paidOut,
+    `the buyer received exactly the payouts of the ${nowTripped.length} cover(s) that tripped, ${usd(paidOut)}`,
   );
   await assertSolvent('after the pair');
   const x = await settled(expiring, expiry);
