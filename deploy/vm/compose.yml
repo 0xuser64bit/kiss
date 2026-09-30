@@ -1,0 +1,47 @@
+# Makers A and B and the keeper on one VM (ADR 0016), built from the repository's Dockerfile.
+# Ports are published on loopback only: the host's Caddy terminates TLS in front of them
+# (deploy/vm/deploy.sh adds its site block). Each service's settings and key arrive in its own
+# env file, written by deploy.sh with mode 600; nothing secret is in the image or this file.
+name: kiss
+
+x-service: &service
+  build:
+    context: ../..
+    dockerfile: Dockerfile
+  image: kiss-services
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  maker-a:
+    <<: *service
+    command: node apps/maker/src/main.ts
+    env_file: maker-a.env
+    environment:
+      MAKER_NAME: A
+      MAKER_PORT: "8787"
+      MAKER_VOL_MODE: fixed
+      MAKER_VOL_SOL: "0.65"
+    ports: ["127.0.0.1:18787:8787"]
+
+  maker-b:
+    <<: *service
+    command: node apps/maker/src/main.ts
+    env_file: maker-b.env
+    environment:
+      MAKER_NAME: B
+      MAKER_PORT: "8788"
+      MAKER_VOL_MODE: ewma
+      MAKER_VOL_SOL: "0.55"
+    ports: ["127.0.0.1:18788:8788"]
+
+  keeper:
+    <<: *service
+    command: node apps/keeper/src/main.ts
+    env_file: keeper.env
+    environment:
+      KEEPER_PORT: "8790"
+      KEEPER_POLL_MS: "15000"
+    ports: ["127.0.0.1:18790:8790"]

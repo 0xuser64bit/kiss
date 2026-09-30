@@ -10,3 +10,5 @@ apps/web/.next
 *.pem
 *.key
 *-keypair.json
+# The VM's per-service env files hold keys (deploy/vm/deploy.sh writes them there).
+deploy/vm/*.env

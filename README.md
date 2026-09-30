@@ -115,16 +115,19 @@ and it is the only way to deploy the same program id to another cluster.
 
 ## Host it
 
-From the repository root, with `.env` holding the deployment's values and the Pyth key, and
-`.keys/` the service keys. Nothing secret is printed, committed or built into an image.
+$0 (ADR 0016): the makers and the keeper on a free VM with Docker and Caddy, the web app on Vercel's
+free tier. From the repository root, with `.env` holding the deployment's values and the Pyth key,
+and `.keys/` the service keys. Nothing secret is printed, committed or built into an image.
 
-1. **The makers and the keeper, on Fly.io.** `fly auth login`, then `deploy/fly/deploy.sh [prefix]`:
-   it creates `<prefix>-maker-a`, `<prefix>-maker-b` and `<prefix>-keeper`, sets their keys and the
-   Pyth key as secrets, deploys the one image (`Dockerfile`, built remotely) on one machine each,
-   and checks every `/health`. Fly app names are global: pass a prefix if `kiss` is taken.
+1. **The makers and the keeper, on the VM.** `SSH_KEY=~/.ssh/<key> deploy/vm/deploy.sh ubuntu@<ip>`
+   ships the committed tree, writes each service's settings and key into a mode-600 env file on the
+   VM, starts the three containers (`deploy/vm/compose.yml`, loopback ports only), adds one site
+   block to the VM's Caddy (backed up, validated, reloaded gracefully) and checks every `/health`
+   from outside. Its hostname is `<ip-with-dashes>.sslip.io` unless you pass one; run it again to
+   deploy a new commit.
 2. **The web app, on Vercel.** `vercel link` at the root, to a new project whose Root Directory is
-   `apps/web`; then `deploy/vercel-env.sh [prefix]` sets the production environment (the makers'
-   URLs from the same prefix; the Pyth key and the faucet's key as sensitive values); then
+   `apps/web`; then `deploy/vercel-env.sh https://<services host>` sets the production environment
+   (the makers under that host; the Pyth key and the faucet's key as sensitive values); then
    `vercel --prod`. `.vercelignore` keeps `.env`, `.keys/` and build output out of the upload.
 3. **Check it.** `pnpm ops status` with `MAKER_URLS` and `KEEPER_URL` pointing at the hosted
    services, then the site itself.
@@ -150,7 +153,7 @@ their logs show 429s, put a provider URL in `SOLANA_RPC_URL` (secret) and keep t
 | `packages/` | `pricing` (the model), `sdk` (quote codec, instructions, accounts), `jupiter` (positions) |
 | `apps/` | `maker` (the RFQ server), `keeper` (proofs and settlement), `web` (the Next.js app) |
 | `scripts/` | `pnpm ops` for a deployment, the local stack, `e2e:local`, `dev:local` and `e2e:devnet` |
-| `Dockerfile`, `deploy/` | The services' image and their Fly.io apps |
+| `Dockerfile`, `deploy/` | The services' image, their VM deployment and the web app's Vercel environment |
 | [AGENTS.md](AGENTS.md) | How coding agents work in this repository |
 
 ## AI disclosure

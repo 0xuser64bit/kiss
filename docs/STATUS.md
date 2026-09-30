@@ -29,7 +29,7 @@ Things only Arth can do. An agent that needs one stops and asks with the exact s
 | O-4 | M3 gate, demo | A small real Jupiter Perps SOL long on mainnet (5–10x, $10–20 collateral). Optional; the owner's own money. | Open |
 | O-5 | ~2 Oct | Register on hackathons.solana.com; share the rules text and any bounties when they're published | Open |
 | O-6 | T-25 | Approve the design direction | Done: "The Depth Ladder", chosen in chat (27 Sep) |
-| O-7 | T-32 | Hosting and RPC accounts: Vercel, Fly.io, an RPC provider's free tier | Open. The public devnet RPC rate-limits three always-on services from one address, so the services need a provider RPC |
+| O-7 | T-32 | Hosting: $0 (owner, 1 Oct): the owner's free Oracle VM for the services, Vercel's free tier for the web app | Services: on the VM (ADR 0016). Web app: the owner's `vercel` deploy |
 | O-8 | T-33 | Mainnet canary go or no-go (about 2.5 SOL of rent plus about 20 USDC) | Open |
 | O-9 | T-22, T-34 | Create the GitHub repository (public at submission) and approve pushes | Repo exists (private; `main` at `b583e5d`). Pushes wait for a yes |
 | O-10 | T-34 | Review the README's AI disclosure table | Open |
@@ -132,7 +132,7 @@ check. Agent: `program` = program-engineer, `offchain` = offchain-engineer, `web
 | T-29 | M4 | Makers page (balances, exposure, delta and hedge as display) and the how-it-works page | T-26 | web | Numbers match the SDK and pricing outputs | done · `7af6209`, `7314ffe` |
 | T-30 | M4 | Playwright smoke and axe (no wallet), 375 px; manual wallet adjacency check (ADR 0007) | T-27…T-29 | web | **M4 gate**; feature freeze | partial · 375 px, keyboard and contrast checked by hand; Playwright and axe wait on O-13; wallets untested |
 | T-31 | M5 | `/audit` #2 across everything; one commit per fix | T-30 | lead | Audits table clean | todo |
-| T-32 | M5 | Hosting: web on Vercel; makers and keeper on Fly.io; RPC provider; secrets; health checks; alive until 23 Oct | O-7, T-30 | lead | The live URL and health endpoints green from outside | partial · `Dockerfile` and `deploy/fly/*.toml` (image built, a maker and the keeper healthy from it against devnet); accounts wait on O-7 |
+| T-32 | M5 | Hosting: web on Vercel; makers and keeper on the free VM (ADR 0016); secrets; health checks; alive until 23 Oct | O-7, T-30 | lead | The live URL and health endpoints green from outside | partial · services on the VM (`deploy/vm/deploy.sh`); the web app waits on the owner's Vercel deploy |
 | T-33 | M5 | Mainnet canary: deploy, `initialize` with `max_payout` 10 USDC, one real cover | O-8, T-31 | lead | Mainnet signatures recorded | todo |
 | T-34 | M5 | README final (why Solana, verify a proof yourself, ids, links, AI disclosure, disclosures); consolidate the docs | T-31, O-10 | lead | Owner read-through | todo |
 | T-35 | M5 | Pitch (≤ 3:00) and technical (≤ 5:00) videos per DEMO.md | T-32, O-11 | lead | Uploaded; links work logged out | todo |

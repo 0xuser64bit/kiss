@@ -19,3 +19,4 @@ One file per decision. A record is Accepted unless it says otherwise. To change 
 | [0013](0013-pricing-numerics.md) | Float64 pricing in a pure package; integers on-chain; maker-safe rounding at the edges |
 | [0014](0014-spl-token-only.md) | Classic SPL Token only: Token-2022 mints and accounts are rejected |
 | [0015](0015-sdk-without-anchor-client.md) | The SDK encodes instructions and accounts itself, pinned to the IDL by tests (supersedes part of 0011) |
+| [0016](0016-free-hosting-on-one-vm.md) | Host the services on the owner's free VM behind its Caddy, and the web app on Vercel's free tier: $0 (supersedes the hosting line of 0010) |

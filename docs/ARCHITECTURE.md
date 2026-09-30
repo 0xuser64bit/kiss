@@ -14,7 +14,7 @@ flowchart LR
   subgraph Vercel
     RH["Route handlers<br/>/api/price · /api/positions · /api/faucet"]
   end
-  subgraph Fly["Fly.io"]
+  subgraph VM["Free VM (Oracle Cloud), behind Caddy"]
     MA["Maker A<br/>fixed σ"]
     MB["Maker B<br/>EWMA σ"]
     K["Keeper<br/>prove · settle"]
@@ -129,30 +129,36 @@ After `window_end + grace`, anyone, usually the keeper, calls `settle_expired`, 
 
 ## 4. Deployment (hackathon)
 
+$0 in all (ADR 0016).
+
 ```mermaid
 flowchart TB
-  subgraph Vercel
-    WEB["apps/web<br/>env: NEXT_PUBLIC_* + PYTH_API_KEY + MAINNET_RPC_URL (server)"]
+  subgraph Vercel["Vercel (free tier)"]
+    WEB["apps/web<br/>env: NEXT_PUBLIC_* + PYTH_API_KEY, FAUCET_KEYPAIR, MAINNET_RPC_URL (server)"]
   end
-  subgraph Fly["Fly.io (one app, three processes, or three apps)"]
-    MA["maker-a :8787"]
-    MB["maker-b :8788"]
-    KE["keeper :8790"]
+  subgraph VM["Oracle Cloud free VM: Docker Compose behind the system Caddy"]
+    C["Caddy, TLS<br/>&lt;ip&gt;.sslip.io"]
+    MA["maker-a :18787"]
+    MB["maker-b :18788"]
+    KE["keeper :18790"]
+    C -- "/maker-a" --> MA
+    C -- "/maker-b" --> MB
+    C -- "/keeper" --> KE
   end
-  RPC["RPC provider (free tier)<br/>devnet + mainnet read"]
-  PY["Pyth Hermes / Benchmarks"]
+  RPC["Public devnet and mainnet RPC"]
+  PY["Pyth Hermes<br/>API key"]
   WEB --> RPC
   WEB --> PY
   MA & MB & KE --> PY
-  KE --> RPC
-  MA & MB -. "/health" .- WEB
+  MA & MB & KE --> RPC
+  WEB -. "browsers: POST /quote, GET /health" .-> C
 ```
 
-- **Up through 23 Oct.** Everything stays live until the judging deadline. The OrbitFlare free week
-  ends around 9 Oct, so it's not in this path.
-- **Health.** Each service exposes `/health`: price age, watched covers, last proof, last error.
-- **Secrets.** Stored as host secrets (Fly secrets, Vercel env), never in the repo. The names are in
-  [`.env.example`](../.env.example).
+- **Up through 23 Oct.** Everything stays live until the judging deadline.
+- **Health.** Each service exposes `/health` (through Caddy: `/maker-a/health`, `/maker-b/health`,
+  `/keeper/health`); `pnpm ops status` reads them all, with I1 and the faucet's float.
+- **Secrets.** On the VM, one mode-600 env file per service; on Vercel, sensitive environment values.
+  Never in the repository or an image. The names are in [`.env.example`](../.env.example).
 
 ## 5. Repository layout
 

@@ -35,3 +35,6 @@ playwright-report/
 # local tool state: personal Claude Code overrides and design-tool working files
 .claude/settings.local.json
 .impeccable/
+
+# Per-service env files with keys, written on the VM by deploy/vm/deploy.sh
+deploy/vm/*.env
