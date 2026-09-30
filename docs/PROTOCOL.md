@@ -687,9 +687,10 @@ The normative behaviour of `apps/keeper`.
 - **Logs and health.** JSON lines; never the API key or a keypair. `GET /health` reports the watched
   count, the age of the last successful price read (`lastTickAgeMs`; a read counts even if the feed
   hasn't moved, since devnet's moves every ~5 minutes), the age of the last successful chain cycle
-  (`lastCycleAgeMs`), the last proof, the last settlement, the last error and the solvency check
-  (`vault ≥ Σ free + Σ armed payouts`). It answers 503 if solvency fails, or if either age passes a
-  minute. The vault and the accounts are read in separate calls, so a proof landing between them
+  (`lastCycleAgeMs`), the last proof, the last settlement, the last error, the solvency check
+  (`vault ≥ Σ free + Σ armed payouts`) and the keeper's own SOL (`feeBalanceSol`), which pays every
+  proof's and settlement's fee. It warns in the logs below 0.05 SOL, and answers 503 if solvency
+  fails, if either age passes a minute, or below 0.01 SOL. The vault and the accounts are read in separate calls, so a proof landing between them
   looks like a shortfall once: solvency fails only on a shortfall seen in two consecutive cycles.
 
 ---

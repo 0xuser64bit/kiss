@@ -4,11 +4,13 @@
 collateralized contract that pays you if the price touches your trigger. Competing makers quote it,
 and anyone can resolve it with a signed Pyth price.
 
-> **Status, 27 Sep 2026: built and tested on a local validator; not deployed anywhere.**
-> - The program, the SDK, two makers, the keeper and the web app work end to end on an offline
->   Surfpool validator, with real mainnet prices and positions.
-> - Devnet and mainnet deploys, the Pyth API path (historical proofs) and real browser wallets are
->   still ahead; [docs/STATUS.md](docs/STATUS.md) has the details.
+> **Status, 1 Oct 2026: live on Solana devnet; the web app and services aren't hosted yet.**
+> - The program runs on devnet and settles in a test USDC mint. Two makers and the keeper run
+>   against it: covers are bought through the web app and scripts, a real Pyth touch was proven and
+>   paid keylessly, and expiries settle ([Live on devnet](#live-on-devnet)).
+> - Still ahead: a public URL (hosting), the Pyth API key (real-time proofs on devnet and historical
+>   "prove it yourself"), and extension wallets (Phantom, Solflare, Backpack) tested by hand.
+>   [docs/STATUS.md](docs/STATUS.md) has the details.
 >
 > Built for the Solana Foundation Perps and Prediction Markets hackathon, and meant to outlive it.
 
@@ -38,14 +40,32 @@ every payout is funded before the cover exists.
 - **The positions are already here.** Jupiter Perps accounts are public, so Kiss reads your
   liquidation price straight from chain.
 
+## Live on devnet
+
+| | |
+|---|---|
+| Program | [`KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ`](https://explorer.solana.com/address/KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ?cluster=devnet), upgradeable, SBPF v2 |
+| Upgrade authority and admin | `3bdgsL3Cipcq98aMWCw1c1G7W5KQ1yv4NfwieK8xb6CP` (can pause and tune new covers only; ADR 0012) |
+| USDC | tUSDC, a test mint: [`DL1xgagZwvqrYQdtoDvs6Jikovk42ip6ZyoqReAciqRb`](https://explorer.solana.com/address/DL1xgagZwvqrYQdtoDvs6Jikovk42ip6ZyoqReAciqRb?cluster=devnet) (6 decimals) |
+| Config | max payout 1,000 USDC · confidence limit 50 bps · start delay 3 s · grace 600 s |
+| Makers | A `AejxpAk6bD1rVrucrNEqXykEfW4JKzaCfHzZkQrSW63E` (fixed σ) · B `2W1kGbnGyUiPKTKUKXFT3cYkxd1ZkLAMKDcoaTJHfYdp` (EWMA σ) |
+| Keeper | `Ar3TePDennF7dJQ71ek9qeHu6JPFi7U7i5BpcTPsYyEa` (pays fees only) |
+| Deploy · initialize | [`ovrC9rog…`](https://explorer.solana.com/tx/ovrC9rogpZvxSsav4vsQPgH6mCuW2vcNhxm6GiQDP3ZqHmRsuAXh1xrKPYUecdHcaBfQUZqvNSGKeghQHwypJt5?cluster=devnet) · [`4KHvL4od…`](https://explorer.solana.com/tx/4KHvL4odjcCDaiDBD7RKv4rs6RxTqFWJCNWmATfwVewZXSrQBLkAa3gAabhfiojhkHss9b7H4Q2oERuXc31EoC3E?cluster=devnet) |
+| A real touch, proven and paid | Cover [`6pEjfjdL…`](https://explorer.solana.com/address/6pEjfjdLE69RSzJCz72L1YKqaWU1F9VmY3iXK85AHc3E?cluster=devnet): Pyth SOL/USD $118.75 at 18:58:55 UTC on 30 Sep, above its $118.73 trigger; the keeper's proof [`3fFouT6G…`](https://explorer.solana.com/tx/3fFouT6GKYMuFhFSK74FqxR5jwUpFv9iMxwPe3cSaibFKDALSArpF9N1ABGu6AnqniXq1RJ9oRTVQZT7w81XdL1Y?cluster=devnet) used devnet's own Pyth push-feed account, no API key |
+
+Anyone can check a cover from a terminal: `node apps/keeper/src/cli.ts show --cover <address>`
+(with `KISS_PROGRAM_ID` and `USDC_MINT` above), or open it in the app: a tripped cover shows the
+signed price that paid it.
+
 ## Run it locally
 
 You need Node 24 and pnpm 11. For the program you also need Rust (the repository pins 1.89.0),
-Solana CLI 3.1.15, anchor-cli 1.2.0 and Surfpool 1.2.1. No accounts, keys or tokens are required.
+Solana CLI 3.1 (CI pins 3.1.14), anchor-cli 1.2.0 and Surfpool 1.2.1. No accounts, keys or tokens are
+required.
 
 ```bash
 pnpm install
-pnpm check            # lint, typecheck, 118 TypeScript tests, program build and 94 Rust tests
+pnpm check            # lint, typecheck, 124 TypeScript tests, program build and 94 Rust tests
 pnpm e2e:local        # the whole system on an offline validator, checked step by step
 ```
 
@@ -61,25 +81,46 @@ pnpm dev:local        # validator, makers and keeper; prices mirrored from mainn
 pnpm dev:web          # then open http://localhost:3000
 ```
 
-On a local validator the app offers a throwaway keypair wallet and a faucet (2 SOL and 1,000 test
-USDC), so the whole flow works without a browser extension. `KISS_LOCAL_PRICE=walk pnpm dev:local`
-replaces the mirrored prices with a synthetic random walk, for touching a trigger quickly.
+On any test cluster the app offers a burner wallet (a throwaway key in the browser) and, where the
+server holds the test mint's authority, a faucet, so the whole flow works without a browser
+extension. `KISS_LOCAL_PRICE=walk pnpm dev:local` replaces the mirrored prices with a synthetic random
+walk, for touching a trigger quickly.
 
 ## Operate a deployment
 
 `pnpm ops` initializes and runs a real deployment. It reads `SOLANA_RPC_URL`, `KISS_PROGRAM_ID` and
 `USDC_MINT`; the admin signs with `DEPLOYER_KEYPAIR` (the program's upgrade authority), a maker
-with `MAKER_KEYPAIR`. On any cluster but a local validator it only prints what it would do until
-you add `--yes`. The same functions set up every `pnpm e2e:local` run.
+with `MAKER_KEYPAIR`, the test mint's authority with `FAUCET_KEYPAIR`. On any cluster but a local
+validator it only prints what it would do until you add `--yes`. The same functions set up every
+`pnpm e2e:local` run. The devnet deployment above was made with exactly these steps:
 
 ```bash
 pnpm program:build                                   # SBPF v2; never a bare `anchor build`
 solana program deploy target/deploy/kiss.so --program-id target/deploy/kiss-keypair.json -u devnet
+pnpm ops create-mint --yes                           # tUSDC; FAUCET_KEYPAIR is its authority
 pnpm ops init --max-payout 1000 --yes                # fixes USDC_MINT forever; checks it first
-MAKER_KEYPAIR=.keys/maker-a.json pnpm ops deposit 250 --yes
+pnpm ops mint 10000 --to <maker> --yes               # then, as that maker:
+MAKER_KEYPAIR=.keys/maker-a.json pnpm ops deposit 10000 --yes
 pnpm ops status                                      # Config, and vault = free + escrow (I1)
 pnpm ops pause --yes                                 # stops new fills only; `resume` reopens them
+pnpm e2e:devnet                                      # the M2 gate against the running services
 ```
+
+Back up `target/deploy/kiss-keypair.json` outside the repository: a fresh clone doesn't have it,
+and it is the only way to deploy the same program id to another cluster.
+
+## Host it
+
+The makers and the keeper share one image (`Dockerfile`; Node 24 runs their TypeScript directly),
+with one Fly.io app each (`deploy/fly/*.toml`, commands at the top of each file). Their keys and RPC
+URLs are secrets: a keypair secret holds the JSON array itself. The public devnet RPC rate-limits
+three always-on services from one address, so give them a provider RPC.
+
+The web app deploys to Vercel from `apps/web` (Next.js, Node 24). Its public settings are the
+`NEXT_PUBLIC_*` values in `.env.example`, with the makers' hosted URLs in `NEXT_PUBLIC_MAKER_URLS`
+(and the web origin in each maker's `MAKER_ALLOWED_ORIGINS`). Server-only: `MAINNET_RPC_URL`,
+`WEB_TRUST_PROXY=true`, and for the faucet `FAUCET_KEYPAIR` (the JSON array), `FAUCET_USDC`,
+`FAUCET_SOL`.
 
 ## What's here
 
@@ -97,7 +138,8 @@ pnpm ops pause --yes                                 # stops new fills only; `re
 | `programs/kiss` | The Anchor program and its LiteSVM tests, including the invariant test |
 | `packages/` | `pricing` (the model), `sdk` (quote codec, instructions, accounts), `jupiter` (positions) |
 | `apps/` | `maker` (the RFQ server), `keeper` (proofs and settlement), `web` (the Next.js app) |
-| `scripts/` | The local stack, `e2e:local` and `dev:local` |
+| `scripts/` | `pnpm ops` for a deployment, the local stack, `e2e:local`, `dev:local` and `e2e:devnet` |
+| `Dockerfile`, `deploy/` | The services' image and their Fly.io apps |
 | [AGENTS.md](AGENTS.md) | How coding agents work in this repository |
 
 ## AI disclosure

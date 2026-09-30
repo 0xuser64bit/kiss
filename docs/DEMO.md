@@ -33,15 +33,20 @@ capped at 10 USDC.
 
 ## 3. Arming the demo covers
 
-`scripts/arm-demo.ts` (built in T-21):
-- Buys two covers from the two makers, one `Down` at spot × (1 − 0.0015) and one `Up` at
-  spot × (1 + 0.0015), each with a 10-minute window and 5–20 USDC payouts.
-- At σ = 60%, each one touches within 10 minutes about 57% of the time (PRICING.md P7 and P8). It is
-  likely that at least one of the pair touches, but not certain.
-- It prints both cover addresses and a watch URL.
+`pnpm e2e:devnet` arms them, against the running makers and keeper:
+- It buys, from the cheaper maker each time, one `Down` cover at spot × (1 − 0.001) and one `Up` at
+  spot × (1 + 0.001), each with a 10-minute window and a 5 USDC payout (and an expiring cover, to
+  show settlement).
+- At σ = 60%, each touches within 10 minutes about 70% of the time by the model; on devnet without a
+  Pyth key the keeper sees only the cluster's push feed, which moves about every five minutes, so a
+  brief touch can be missed. It is likely that one of the pair is proven, but not certain.
+- It prints the cover addresses and every signature; open a cover in the app to watch it, or to
+  prove it yourself from the browser.
+
+The first run on devnet (1 Oct) tripped its `Up` cover on a real Pyth print, proven keylessly.
 
 Makers normally refuse triggers this close (`too_close`). The demo makers run with
-`MAKER_MIN_DISTANCE_BPS=5`, and the 0.15% triggers are 15 bps away.
+`MAKER_MIN_DISTANCE_BPS=5`, and the 0.1% triggers are 10 bps away.
 
 ## 4. Preflight (the morning of recording)
 

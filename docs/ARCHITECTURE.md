@@ -12,7 +12,7 @@ flowchart LR
     WA["Wallet<br/>Phantom · Solflare · Backpack"]
   end
   subgraph Vercel
-    RH["Route handlers<br/>/api/price · /api/positions"]
+    RH["Route handlers<br/>/api/price · /api/positions · /api/faucet"]
   end
   subgraph Fly["Fly.io"]
     MA["Maker A<br/>fixed σ"]
@@ -124,7 +124,7 @@ After `window_end + grace`, anyone, usually the keeper, calls `settle_expired`, 
 |---|---|---|---|---|---|
 | LiteSVM (in-process) | Program tests, invariant test | Loaded `.so` | Synthetic `PriceUpdateV2` accounts | — | Test mint |
 | Surfpool (offline, local) | `pnpm e2e:local`, `pnpm dev:local` for the web app | Deployed under a throwaway id, then cloned to the declared id (`surfnet_cloneProgramAccount`) | Push-feed accounts written in the receiver's exact layout: mainnet prices mirrored every 2 s, a synthetic walk, or scripted prints | Read from mainnet by the web app | Test mint (faucet in the web app) |
-| Devnet | End-to-end gate, demo, judging | Deployed, upgradeable | Real updates | — | Circle devnet USDC or tUSDC |
+| Devnet | End-to-end gate, demo, judging | `KissVNBh…`, upgradeable | Real updates; the keeper proves from the cluster's push feeds (~5 min) until there is a Pyth key | — | tUSDC `DL1xgag…`, from the app's faucet |
 | Mainnet | Position reads; optional canary (owner-approved) | Canary only, `max_payout` 10 USDC | Real updates | Real positions, read-only | USDC |
 
 ## 4. Deployment (hackathon)
