@@ -5,7 +5,13 @@ import { env, envNumber, logger, readKeypair } from '@kiss/sdk/node';
 import { Connection, PublicKey } from '@solana/web3.js';
 import { startKeeper } from './keeper.ts';
 
-const log = logger('keeper');
+// RPC URLs can hold a provider's key, and error messages quote them.
+const log = logger('keeper', [
+  process.env.SOLANA_RPC_URL,
+  process.env.PRICE_RPC_URL,
+  process.env.MAINNET_RPC_URL,
+  process.env.PYTH_API_KEY,
+]);
 // A library can leave a rejected promise unhandled (web3.js's confirmTransaction does on one RPC
 // error, and the Pyth receiver's sendAll uses it), and Node would exit. The keeper holds nothing it
 // doesn't rebuild from chain on its next cycle (ADR 0010), so it logs and keeps proving.

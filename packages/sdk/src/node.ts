@@ -86,17 +86,23 @@ export function envList(name: string, fallback = ''): string[] {
     .filter(Boolean);
 }
 
-/** One JSON object per line on stdout; errors on stderr. Callers never pass secrets. */
-export function logger(service: string) {
+/**
+ * One JSON object per line on stdout; errors on stderr. Callers never pass secrets on purpose, but
+ * error messages can carry them (node-fetch's quote the request URL, and a provider's RPC URL holds
+ * its API key), so every value in `secrets` is redacted from each line.
+ */
+export function logger(service: string, secrets: ReadonlyArray<string | undefined> = []) {
+  const redact = secrets.filter((s): s is string => Boolean(s && s.length >= 8));
   const write = (
     level: 'info' | 'warn' | 'error',
     event: string,
     fields: Record<string, unknown> = {},
   ) => {
-    const line = JSON.stringify(
+    let line = JSON.stringify(
       { t: new Date().toISOString(), level, service, event, ...fields },
       (_k, v) => (typeof v === 'bigint' ? v.toString() : v),
     );
+    for (const secret of redact) line = line.replaceAll(secret, '<redacted>');
     (level === 'error' ? process.stderr : process.stdout).write(`${line}\n`);
   };
   return {

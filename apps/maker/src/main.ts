@@ -20,7 +20,13 @@ import { ed25519Signer, env, envList, envNumber, logger, readKeypair } from '@ki
 import { Connection, PublicKey } from '@solana/web3.js';
 import { createMakerServer } from './server.ts';
 
-const log = logger('maker');
+// RPC URLs can hold a provider's key, and error messages quote them.
+const log = logger('maker', [
+  process.env.SOLANA_RPC_URL,
+  process.env.PRICE_RPC_URL,
+  process.env.MAINNET_RPC_URL,
+  process.env.PYTH_API_KEY,
+]);
 const name = env('MAKER_NAME', 'A');
 const keypair = readKeypair(env('MAKER_KEYPAIR', '.keys/maker-a.json'));
 const deployment = {

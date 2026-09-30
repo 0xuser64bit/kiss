@@ -63,3 +63,27 @@ describe('decodeMint', () => {
     expect(decodeMint(mint(null)).mintAuthority).toBeNull();
   });
 });
+
+describe('logger', () => {
+  it('redacts the secrets it was given, wherever they appear', async () => {
+    const { logger } = await import('../src/node.ts');
+    // A made-up provider URL: the key is a placeholder, not a credential.
+    const url = 'https://devnet.example-rpc.com/?api-key=0123456789abcdef'; // gitleaks:allow
+    const lines: string[] = [];
+    const write = process.stdout.write.bind(process.stdout);
+    process.stdout.write = ((chunk: string) => {
+      lines.push(chunk);
+      return true;
+    }) as unknown as typeof process.stdout.write;
+    try {
+      // node-fetch's network errors quote the whole URL, key included.
+      logger('keeper', [url, '', undefined]).info('chain_read', {
+        message: `request to ${url} failed, reason: getaddrinfo ENOTFOUND`,
+      });
+    } finally {
+      process.stdout.write = write;
+    }
+    expect(lines.join('')).toContain('request to <redacted> failed');
+    expect(lines.join('')).not.toContain('0123456789abcdef');
+  });
+});
