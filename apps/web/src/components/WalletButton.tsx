@@ -3,6 +3,8 @@
 import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { useWallet } from '@solana/wallet-adapter-react';
 import { useEffect, useRef, useState } from 'react';
+import { CLUSTER } from '@/lib/config';
+import { DevWalletName } from '@/lib/dev-wallet';
 import { short } from '@/lib/format';
 import styles from './WalletButton.module.css';
 
@@ -106,7 +108,11 @@ export function WalletButton() {
         ) : null}
         <p className={styles.note}>
           Kiss never asks for a seed phrase. Every transaction is shown in your wallet before you
-          sign.
+          sign
+          {available.some((w) => w.adapter.name === DevWalletName)
+            ? `, except the burner's: a throwaway key kept in this browser for test money on ${CLUSTER}, which signs without asking`
+            : ''}
+          .
         </p>
       </dialog>
     </>

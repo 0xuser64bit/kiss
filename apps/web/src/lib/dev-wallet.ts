@@ -1,6 +1,6 @@
-// A keypair wallet for local development only: it exists when the app points at a local validator,
-// so the whole buy flow can be exercised in a browser without an extension. Never offered on devnet
-// or mainnet.
+// A burner wallet for test clusters: a throwaway keypair kept in this browser's storage, which signs
+// without asking. It lets anyone try Kiss on devnet with test money and no extension, and exercises
+// the whole buy flow locally. Never offered on mainnet (Providers.tsx).
 import {
   BaseSignerWalletAdapter,
   type WalletName,
@@ -20,7 +20,7 @@ const ICON =
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#17191c"/><path d="M8 11h16M8 16h16M8 21h16" stroke="#ebe8e3" stroke-width="2"/></svg>',
   );
 
-export const DevWalletName = 'Local keypair (dev)' as WalletName<'Local keypair (dev)'>;
+export const DevWalletName = 'Burner wallet (test only)' as WalletName<'Burner wallet (test only)'>;
 
 export class DevWalletAdapter extends BaseSignerWalletAdapter {
   name = DevWalletName;

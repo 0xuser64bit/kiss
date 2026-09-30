@@ -6,10 +6,13 @@ import { type ReactNode, useMemo } from 'react';
 import { CLUSTER, RPC_URL } from '@/lib/config';
 import { DevWalletAdapter } from '@/lib/dev-wallet';
 
-/** Wallets arrive through Wallet Standard (Phantom, Solflare, Backpack); none is bundled. */
+/**
+ * Wallets arrive through Wallet Standard (Phantom, Solflare, Backpack); none is bundled. Test
+ * clusters also offer the burner wallet, never mainnet.
+ */
 export function Providers({ children }: { children: ReactNode }) {
   const wallets = useMemo<Adapter[]>(
-    () => (CLUSTER === 'localnet' ? [new DevWalletAdapter()] : []),
+    () => (CLUSTER === 'mainnet' ? [] : [new DevWalletAdapter()]),
     [],
   );
   return (
