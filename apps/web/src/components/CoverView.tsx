@@ -2,10 +2,15 @@
 
 import { touchProbability } from '@kiss/pricing';
 import {
+  associatedTokenAddress,
   type CoverAccount,
+  createAssociatedTokenAccountIdempotentIx,
   fetchCover,
   findKissError,
   proofDeadline,
+  proveTouchIx,
+  pushFeedAddress,
+  readPushFeeds,
   settleExpiredIx,
 } from '@kiss/sdk';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
@@ -13,7 +18,7 @@ import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
-import { coverPrice, feedName, findProof, phase } from '@/lib/covers';
+import { coverPrice, feedName, findProof, phase, proofGap } from '@/lib/covers';
 import { loadPrices } from '@/lib/data';
 import { confidence, distance, duration, percent, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
@@ -131,6 +136,10 @@ function Cover({ address }: { address: PublicKey }) {
         />
       ) : null}
 
+      {stage === 'open' || stage === 'grace' ? (
+        <ProveYourself cover={c} address={address} now={now} onDone={cover.refresh} />
+      ) : null}
+
       <Terms cover={c} address={address} />
       {stage === 'settleable' ? (
         <Settle cover={c} address={address} onDone={cover.refresh} />
@@ -235,7 +244,7 @@ function ProofCard(props: {
         <div>
           <dt>Window</dt>
           <dd className="mono">
-            {utc(c.windowStart)} to {utc(c.windowEnd)}
+            {utc(c.windowStart, true)} to {utc(c.windowEnd, true)}
           </dd>
         </div>
         <div>
@@ -284,6 +293,127 @@ function ProofCard(props: {
           the trigger.
         </p>
       </div>
+    </section>
+  );
+}
+
+/**
+ * Anyone can resolve a cover, not only our keeper. The cluster's Pyth push-feed account is itself a
+ * fully verified price update: whenever its price trips the cover, one prove_touch with it pays the
+ * buyer. Keyless; the program checks everything again.
+ */
+function ProveYourself(props: {
+  cover: CoverAccount;
+  address: PublicKey;
+  now: number;
+  onDone: () => void;
+}) {
+  const { cover: c, address } = props;
+  const { connection } = useConnection();
+  const wallet = useWallet();
+  const feed = usePoll(
+    () => readPushFeeds(connection, [c.feedId]).then((m) => m.get(c.feedId) ?? null),
+    3_000,
+    `push:${c.feedId}`,
+  );
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string>();
+  const tick = feed.data;
+  const gap = tick ? proofGap(tick, c) : undefined;
+
+  const prove = async () => {
+    if (!wallet.publicKey || !wallet.sendTransaction) {
+      window.dispatchEvent(new Event('kiss:connect'));
+      return;
+    }
+    setBusy(true);
+    setMessage(undefined);
+    try {
+      const ata = associatedTokenAddress(c.buyer, DEPLOYMENT.usdcMint);
+      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
+      const tx = new Transaction({ feePayer: wallet.publicKey, blockhash, lastValidBlockHeight });
+      // The payout needs the buyer's USDC account; recreate it if they closed it (PROTOCOL.md §7).
+      if (!(await connection.getAccountInfo(ata))) {
+        tx.add(
+          createAssociatedTokenAccountIdempotentIx(wallet.publicKey, c.buyer, DEPLOYMENT.usdcMint),
+        );
+      }
+      tx.add(proveTouchIx(DEPLOYMENT, address, pushFeedAddress(c.feedId), ata));
+      const sig = await wallet.sendTransaction(tx, connection);
+      const { value } = await connection.confirmTransaction(
+        { signature: sig, blockhash, lastValidBlockHeight },
+        'confirmed',
+      );
+      if (value.err) throw Object.assign(new Error('the proof failed'), { error: value.err });
+    } catch (e) {
+      const kiss = findKissError((e as { error?: unknown }).error ?? e, [(e as Error).message]);
+      setMessage(
+        kiss?.name === 'NotArmed'
+          ? 'Someone proved it first: the buyer is paid.'
+          : kiss?.name === 'NotCrossed' || kiss?.name === 'OutsideWindow'
+            ? 'The on-chain price moved on before your transaction ran, so nothing was paid. Try again when it trips.'
+            : /reject|declin|denied|cancel/i.test((e as Error).message)
+              ? 'You declined in your wallet. Nothing was sent.'
+              : (kiss?.message ?? (e as Error).message),
+      );
+    } finally {
+      setBusy(false);
+      props.onDone();
+    }
+  };
+
+  return (
+    <section className={styles.prove} aria-labelledby="prove-title">
+      <h2 id="prove-title" className={styles.sectionTitle}>
+        Prove it yourself
+      </h2>
+      <p className={styles.proveLead}>
+        You don’t need our keeper. Pyth keeps a fully verified {feedName(c.feedId)} price on{' '}
+        {COVER_CLUSTER_LABEL}; whenever it trips this cover, anyone can submit it and the program
+        pays the buyer.
+      </p>
+      {tick ? (
+        <p aria-live="polite">
+          Latest on-chain price:{' '}
+          <span className="mono">
+            ${price(coverPrice(c, tick.price))} ± {confidence(coverPrice(c, tick.conf))}
+          </span>
+          , published {utc(tick.publishTime)} ({duration(props.now - tick.publishTime)} ago).{' '}
+          {gap ? (
+            <>It doesn’t prove this cover: {gap}.</>
+          ) : (
+            <b>It proves this cover: at or beyond the trigger, inside the window.</b>
+          )}
+        </p>
+      ) : (
+        <p className="hint">
+          {feed.error
+            ? `Can’t read the push feed on ${COVER_CLUSTER_LABEL}: ${feed.error}`
+            : feed.loading
+              ? 'Reading the on-chain price…'
+              : `Pyth keeps no push feed for this market on ${COVER_CLUSTER_LABEL}.`}
+        </p>
+      )}
+      <button
+        type="button"
+        className={gap === undefined && tick ? 'btn btn-primary' : 'btn'}
+        disabled={busy || !tick || gap !== undefined}
+        onClick={() => void prove()}
+      >
+        {busy ? 'Proving…' : 'Prove the touch'}
+      </button>
+      {message ? (
+        <p className="hint" role="status">
+          {message}
+        </p>
+      ) : null}
+      <p className="source">
+        Pyth’s sponsored push feed on {COVER_CLUSTER_LABEL}, read every 3 s: it updates every few
+        seconds on mainnet and every few minutes on devnet. From a terminal:{' '}
+        <code className="mono">
+          node apps/keeper/src/cli.ts prove --cover {address.toBase58()} --push-feed
+        </code>
+      </p>
     </section>
   );
 }

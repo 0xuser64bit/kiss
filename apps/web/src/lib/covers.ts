@@ -6,7 +6,9 @@ import {
   FEEDS,
   type FeedSymbol,
   fixedToNumber,
+  type PriceTick,
   proofDeadline,
+  provesTouch,
   toHex,
 } from '@kiss/sdk';
 import type { Connection, PublicKey } from '@solana/web3.js';
@@ -28,6 +30,20 @@ export function phase(
   if (now <= c.windowEnd) return 'open';
   if (now <= proofDeadline(c)) return 'grace';
   return 'settleable';
+}
+
+/**
+ * Why a fully verified update of the cover's feed doesn't prove it, or undefined when it does.
+ * The verdict is `provesTouch`, the SDK's copy of prove_touch's rules; this only words it.
+ */
+export function proofGap(tick: PriceTick, c: CoverAccount): string | undefined {
+  if (provesTouch({ ...tick, verification: { level: 'full' } }, c)) return undefined;
+  if (tick.publishTime < c.windowStart) return 'it was published before the window opened';
+  if (tick.publishTime > c.windowEnd) return 'it was published after the window closed';
+  const crossed = c.direction === 'down' ? tick.price <= c.barrier : tick.price >= c.barrier;
+  return crossed
+    ? 'its confidence band is wider than the cover allows'
+    : 'it doesn’t reach the trigger';
 }
 
 export interface ProofRecord {

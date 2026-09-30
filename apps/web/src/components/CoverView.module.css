@@ -167,6 +167,35 @@
   color: var(--ink);
 }
 
+.prove {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  padding: var(--space-5);
+  border: 1px solid var(--rung-strong);
+  border-radius: 10px;
+  color: var(--ink-2);
+}
+
+.prove .sectionTitle {
+  margin: 0;
+  color: var(--ink);
+}
+
+.proveLead {
+  max-width: 68ch;
+}
+
+.prove b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.prove code {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
 .settle {
   display: grid;
   gap: var(--space-3);
