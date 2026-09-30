@@ -83,7 +83,7 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 |---|---|---|
 | Wallet connect → armed cover in under 60 s on devnet | Done (burner) | 1 Oct, headless Chrome against devnet: burner wallet, faucet (100 tUSDC, 0.02 SOL), two signed offers, armed ~4 s after connecting, no console errors. Extension wallets untested (row 4) |
 | A real touch shows its proof card | Done | A market touch on devnet (cover `6pEjfjdL…`, Pyth $118.75 at 18:58:55 UTC, 30 Sep) proven by the keeper shows its proof card: Full, the price-update account, the proof transaction |
-| Usable at 375 px; axe clean on key pages | Partial | 375 px checked on every page. axe not run (O-13). Instead: a structural check on 6 pages and computed WCAG contrast for every token pair |
+| Usable at 375 px; axe clean on key pages | Partial | 375 px: every page swept again on devnet (1 Oct), with the day's additions (the prove panel, faucet, burner dialog, latest covers, latest proof): no horizontal overflow, no console errors. axe not run (O-13); earlier: a structural check on 6 pages and computed WCAG contrast for every token pair |
 | Ed25519 → `fill_quote` adjacency survives Phantom, Solflare and Backpack | — | Not tested: no extension wallets in the agent's browser |
 
 ### M5 gate: ship (8 Oct, 12:00 UTC)
