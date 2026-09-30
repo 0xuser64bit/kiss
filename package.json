@@ -17,6 +17,7 @@
     "dev:maker": "node --env-file-if-exists=.env apps/maker/src/main.ts",
     "dev:keeper": "node --env-file-if-exists=.env apps/keeper/src/main.ts",
     "e2e:local": "node scripts/e2e-local.ts",
+    "e2e:devnet": "node --env-file-if-exists=.env scripts/e2e-devnet.ts",
     "dev:web": "pnpm --filter @kiss/web dev",
     "build:web": "pnpm --filter @kiss/web build",
     "dev:local": "node scripts/dev-local.ts",

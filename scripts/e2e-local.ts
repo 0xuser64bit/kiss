@@ -27,7 +27,7 @@ import {
   verifyQuote,
 } from '@kiss/sdk';
 import { type Connection, Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js';
-import { fund, send, solvency, tokenBalance, usd, waitFor } from './lib.ts';
+import { askMakers, fund, send, solvency, tokenBalance, usd, waitFor } from './lib.ts';
 import { type Stack, startStack, USDC } from './local-stack.ts';
 import { deposit, setPaused, withdraw } from './ops.ts';
 
@@ -124,26 +124,19 @@ async function main() {
 
   // A quote race, as the web app runs it: ask every maker, verify each signed message, take the cheapest.
   const race = async (request: QuoteRequest): Promise<VerifiedQuote & { ok: true }> => {
-    const now = await fetchChainTime(connection);
-    const answers = await Promise.all(
-      MAKER_PORTS.map(async (port) => {
-        const res = await fetch(`http://127.0.0.1:${port}/quote`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(request),
-        });
-        if (!res.ok) throw new Error(`maker on ${port}: HTTP ${res.status} ${await res.text()}`);
-        return verifyQuote((await res.json()) as QuoteResponse, request, d, now);
-      }),
+    const answers = await askMakers(
+      MAKER_PORTS.map((port) => `http://127.0.0.1:${port}`),
+      request,
+      d,
+      await fetchChainTime(connection),
     );
-    const good = answers.filter((a): a is VerifiedQuote & { ok: true } => a.ok);
+    const good = answers.filter((a): a is { url: string } & VerifiedQuote & { ok: true } => a.ok);
     check(
       good.length === 2,
       `both makers returned quotes that verify (${answers.map((a) => (a.ok ? 'ok' : a.reason)).join(', ')})`,
     );
-    const [a, b] = good as [VerifiedQuote & { ok: true }, VerifiedQuote & { ok: true }];
-    console.log(`    A premium ${usd(a.quote.premium)}, B premium ${usd(b.quote.premium)}`);
-    return a.quote.premium <= b.quote.premium ? a : b;
+    console.log(`    premiums ${good.map((g) => usd(g.quote.premium)).join(' < ')}`);
+    return good[0] as VerifiedQuote & { ok: true };
   };
   const fill = (q: VerifiedQuote & { ok: true }) =>
     send(

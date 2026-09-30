@@ -12,7 +12,11 @@ import {
   initializeMint2Ix,
   MINT_SIZE,
   mintToIx,
+  type QuoteRequest,
+  type QuoteResponse,
   TOKEN_PROGRAM_ID,
+  type VerifiedQuote,
+  verifyQuote,
 } from '@kiss/sdk';
 import {
   type Connection,
@@ -138,3 +142,37 @@ export async function waitFor<T>(
 }
 
 export const usd = (units: bigint) => (Number(units) / 1e6).toFixed(6);
+
+/**
+ * A quote race, as the web app runs it: ask every maker, decode and verify each signed answer
+ * against the request, cheapest first. Refusals and failures come back with their reason.
+ */
+export async function askMakers(
+  urls: readonly string[],
+  request: QuoteRequest,
+  d: Deployment,
+  now: number,
+): Promise<Array<{ url: string } & VerifiedQuote>> {
+  const answers = await Promise.all(
+    urls.map(async (url) => {
+      try {
+        const res = await fetch(`${url}/quote`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(request),
+          signal: AbortSignal.timeout(5_000),
+        });
+        if (!res.ok)
+          return { url, ok: false as const, reason: `HTTP ${res.status} ${await res.text()}` };
+        return {
+          url,
+          ...(await verifyQuote((await res.json()) as QuoteResponse, request, d, now)),
+        };
+      } catch (e) {
+        return { url, ok: false as const, reason: (e as Error).message };
+      }
+    }),
+  );
+  const premium = (a: VerifiedQuote) => (a.ok ? a.quote.premium : BigInt(Number.MAX_SAFE_INTEGER));
+  return answers.sort((a, b) => (premium(a) < premium(b) ? -1 : premium(a) > premium(b) ? 1 : 0));
+}
