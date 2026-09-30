@@ -6,8 +6,8 @@ Updated every session (`/status`). Newest first within each section. The Session
 ## Now
 
 - **Milestone:** Kiss is live on devnet (program `KissVNBh…MdzJ`, tUSDC `DL1xgag…ciqRb`): M1's
-  check is met, and `pnpm e2e:devnet` went green on the live cluster with a real Pyth touch proven
-  and paid keylessly. The web app buys a cover on devnet ~4 s after connecting (burner wallet and
+  check is met, and M2's: `pnpm e2e:devnet` green twice in a row, each run with a real Pyth touch
+  proven and paid keylessly. The web app buys a cover on devnet ~4 s after connecting (burner wallet and
   faucet). Nothing is hosted yet, so there is no public URL.
 - **Next:** host the makers, the keeper and the web app (O-7; `Dockerfile`, `deploy/fly/`, README
   "Host it"), then point `NEXT_PUBLIC_MAKER_URLS` at them. With O-1: real-time devnet proofs
@@ -68,8 +68,8 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 
 | Check | State | Result |
 |---|---|---|
-| `pnpm e2e:devnet` green twice in a row: a real touch paid, an expiry credited, the invariant checked on-chain after every step | Partial | 1 Oct, the keeper keyless on devnet's push feeds throughout. Run 1: `too_close` (spot moved during RPC retries; spot is now read per quote). Run 2 green: Up tripped at $118.7485, 5.000000 paid, expiry settled, I1 exact at every step. Run 3: killed by an RPC 429 (a web3.js bug, `9f03b93`). Run 4: a Down touch at $117.7765 proven and paid, and run 3's leftover Down at $118.1819; it failed only its own payout check, which assumed no leftovers (fixed). Two consecutive greens still owed |
-| Transaction signatures recorded here | Done | Run 2: fills `2VNoDKnX…`, `7Cj2B7hP…`, `2uFRuZDh…`; proof `3fFouT6G…` (cover `6pEjfjdL…`); expiring cover `8CYknyvE…` settled by the keeper |
+| `pnpm e2e:devnet` green twice in a row: a real touch paid, an expiry credited, the invariant checked on-chain after every step | Done | 1 Oct, runs 5 and 6 green in a row: each a real Pyth touch on devnet proven by the keyless keeper and paid exactly (Up at $118.0147, cover `6Wt8QVDm…`; Down at $117.6288, cover `95AYh8s3…`), an expiring cover settled (`FdHx8MLd…`, `D19VzM7B…`), I1 exact after every step. Earlier: run 1 `too_close` (fixed: spot read per quote), run 2 green, run 3 killed by an RPC 429 (a web3.js bug, `9f03b93`), run 4 failed only its own payout check, which ignored run 3's leftovers (`ec9d171`). Five market touches proven on devnet in all |
+| Transaction signatures recorded here | Done | Run 5 fills `3okPyF2J…`, `4XkiHr6G…`, `49jcSdMN…`; run 6 fills `m5b33bPm…`, `5P2uxeVU…`, `3rffs2Vx…`; each tripped cover's page shows its proof transaction. Run 2: proof `3fFouT6G…` (cover `6pEjfjdL…`) |
 
 ### M3 gate: positions (target 2 Oct)
 
