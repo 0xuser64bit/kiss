@@ -5,19 +5,17 @@ Updated every session (`/status`). Newest first within each section. The Session
 
 ## Now
 
-- **Milestone:** Kiss is live on devnet (program `KissVNBh…MdzJ`, tUSDC `DL1xgag…ciqRb`): M1's
-  check is met, and M2's: `pnpm e2e:devnet` green twice in a row, each run with a real Pyth touch
-  proven and paid keylessly. The web app buys a cover on devnet ~4 s after connecting (burner wallet and
-  faucet). Nothing is hosted yet, so there is no public URL.
-- **Next:** host the makers, the keeper and the web app (O-7; `Dockerfile`, `deploy/fly/`, README
-  "Host it"), then point `NEXT_PUBLIC_MAKER_URLS` at them. With O-1: real-time devnet proofs
-  (Hermes), historical "prove it yourself", M0's gate and ADR 0008. By hand: Phantom, Solflare and
-  Backpack on devnet (M4).
-- **Waiting on the owner:** O-14 (back up the program keypair), O-7 (hosting and a provider RPC),
-  O-1 (Pyth API key), O-9 (a yes to push), O-13 (Playwright and axe).
-- **Last session:** 1 Oct, session 4. Devnet deploy with a new vanity id (the old keypair was lost
-  with a re-clone), tUSDC and an in-app faucet, the burner wallet, "prove it yourself" in the
-  browser, `e2e:devnet`, RPC-frugal services, hosting files. Nothing pushed.
+- **Milestone:** M0, M1 and M2 are met on devnet (program `KissVNBh…MdzJ`, tUSDC `DL1xgag…ciqRb`),
+  and M4's devnet rows with the burner wallet. With the Pyth key the keeper proves from Hermes
+  (~4 s from Pyth's publish to the proof on chain), and anyone can prove from history with the CLI;
+  both verified on devnet. Nothing is hosted yet, so there is no public URL.
+- **Next (the owner):** host it: `fly auth login` and `deploy/fly/deploy.sh`, then `vercel link`,
+  `deploy/vercel-env.sh`, `vercel --prod` (README, "Host it"); push `main`. By hand: Phantom on
+  devnet (M4). Confirm the Pyth key lasts until 23 Oct.
+- **Waiting on the owner:** hosting (O-7), the push (O-9), O-13 (Playwright and axe), the hackathon
+  registration and videos (O-5, O-11).
+- **Last session:** 1 Oct, session 4: the devnet deployment and everything above; nothing pushed
+  or hosted.
 
 ## Owner checklist
 
@@ -25,7 +23,7 @@ Things only Arth can do. An agent that needs one stops and asks with the exact s
 
 | # | Needed by | What | State |
 |---|---|---|---|
-| O-1 | T-04 | Pyth Terminal account and API key (free trial) → `PYTH_API_KEY` in `.env`. Confirm the trial lasts until 23 Oct, or approve Starter at $500 a month for one month. | Open |
+| O-1 | T-04 | Pyth Terminal account and API key (free trial) → `PYTH_API_KEY` in `.env`. Confirm the trial lasts until 23 Oct, or approve Starter at $500 a month for one month. | Done: key provided 1 Oct, working for latest, history and the stream. Still to confirm: it lasts until 23 Oct |
 | O-2 | T-04, T-16 | About 6 devnet SOL to the deployer (`solana address`) via faucet.solana.com with GitHub sign-in | Done: 9.9955 SOL on `3bdgsL3C…xb6CP` (27 Sep); ~6.4 SOL left after the deploy (1.98) and funding the makers, keeper, faucet and e2e buyer (1 Oct) |
 | O-3 | T-16 | Devnet USDC from faucet.circle.com for the makers and a buyer, or approve a tUSDC test mint | Done: tUSDC with an in-app faucet, the owner's choice (1 Oct); mint `DL1xgagZwvqrYQdtoDvs6Jikovk42ip6ZyoqReAciqRb` |
 | O-4 | M3 gate, demo | A small real Jupiter Perps SOL long on mainnet (5–10x, $10–20 collateral). Optional; the owner's own money. | Open |
@@ -38,7 +36,7 @@ Things only Arth can do. An agent that needs one stops and asks with the exact s
 | O-11 | T-35 | Record the videos, or approve the agent's narration | Open |
 | O-12 | After judging | Move the upgrade authority to a hardware wallet or Squads v4 with a timelock | Open |
 | O-13 | T-30 | Approve `@playwright/test` and `axe-core` as dev dependencies for the smoke and axe checks | Open |
-| O-14 | Before any other cluster | Back up the program keypair outside the repository: `cp target/deploy/kiss-keypair.json ~/.config/solana/kiss-program-keypair.json && chmod 600 ~/.config/solana/kiss-program-keypair.json`. The agent's copy is refused by the permission rules, and a fresh clone lost the last one | Open |
+| O-14 | Before any other cluster | Back up the program keypair outside the repository | Done 1 Oct with the owner's leave: `~/.config/solana/kiss-backup-20261001/` holds the program keypair and every `.keys/` key (addresses checked) |
 
 ## Gates
 
@@ -48,12 +46,12 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 
 | Check | State | Result |
 |---|---|---|
-| A live update posted and read at `Full` by our program on devnet (or Surfpool) | Partial | On Surfpool, `prove_touch` reads a push-feed account in the receiver's exact layout (`e2e:local`), and a real mainnet `PriceUpdateV2` decodes in the SDK tests. Nothing posted through the receiver yet (O-1) |
-| A historical update (≥ 30 min old) posted and read at `Full` | Blocked | O-1 |
-| One receiver flavour end to end; crates and npm resolve with Anchor 1.2 (ADR 0008) | Partial | `pro-compatible` everywhere. Crates resolve (§8 Q3), and the npm receiver loads through its CommonJS build. Posting is unverified live (O-1) |
-| The Pyth API key works for the stream and for history; rate limits noted | Blocked | O-1 |
-| Cost (lamports, transactions, compute units) and latency (tick → confirmed) per proof | Partial | LiteSVM: a fill is 900 bytes and ~49k CU; three proofs in one transaction ~74k CU. Devnet latency not measured |
-| RESEARCH.md §8 questions 1–10 answered | Partial | 3, 5, 9 and 10 answered; 1, 2, 4 and 6 need O-1; 7 and 8 open |
+| A live update posted and read at `Full` by our program on devnet (or Surfpool) | Done | 1 Oct: `cli.ts post --latest` read back at `Full` (posts `2KacyUCz…`, `2fmyGhwR…`); the keeper's Hermes proof `4mpv61ws…` posted SOL/USD $117.8843 and `prove_touch` accepted it in the same transaction (e2e run 7) |
+| A historical update (≥ 30 min old) posted and read at `Full` | Done | 1 Oct: published 60 minutes earlier, fetched by timestamp, posted and read at `Full` (`5DT2j3m2…`, `389YX9Gq…`) |
+| One receiver flavour end to end; crates and npm resolve with Anchor 1.2 (ADR 0008) | Done | `pro-compatible` end to end; ADR 0008 accepted with the exact versions |
+| The Pyth API key works for the stream and for history; rate limits noted | Done | Latest, by-timestamp and the stream (about one event a second); no throttling seen with three streams and occasional requests; the key's expiry is unconfirmed (O-1) |
+| Cost (lamports, transactions, compute units) and latency (tick → confirmed) per proof | Done | Hermes proof: 3 transactions (86,635 + 23,698 + 42,615 CU), ~48,000 lamports, no rent kept; ~4 s from Pyth's publish to the proof on chain, 5.8 s to confirmed. A push-feed proof: 1 transaction, `prove_touch` 18,795 CU |
+| RESEARCH.md §8 questions 1–10 answered | Done | All but the Benchmarks base URL (not needed: Hermes serves by timestamp) and the key's expiry |
 
 ### M1 gate: the program (target 30 Sep)
 
@@ -68,7 +66,7 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 
 | Check | State | Result |
 |---|---|---|
-| `pnpm e2e:devnet` green twice in a row: a real touch paid, an expiry credited, the invariant checked on-chain after every step | Done | 1 Oct, runs 5 and 6 green in a row: each a real Pyth touch on devnet proven by the keyless keeper and paid exactly (Up at $118.0147, cover `6Wt8QVDm…`; Down at $117.6288, cover `95AYh8s3…`), an expiring cover settled (`FdHx8MLd…`, `D19VzM7B…`), I1 exact after every step. Earlier: run 1 `too_close` (fixed: spot read per quote), run 2 green, run 3 killed by an RPC 429 (a web3.js bug, `9f03b93`), run 4 failed only its own payout check, which ignored run 3's leftovers (`ec9d171`). Five market touches proven on devnet in all |
+| `pnpm e2e:devnet` green twice in a row: a real touch paid, an expiry credited, the invariant checked on-chain after every step | Done | 1 Oct, runs 5 and 6 green in a row: each a real Pyth touch on devnet proven by the keyless keeper and paid exactly (Up at $118.0147, cover `6Wt8QVDm…`; Down at $117.6288, cover `95AYh8s3…`), an expiring cover settled (`FdHx8MLd…`, `D19VzM7B…`), I1 exact after every step. Earlier: run 1 `too_close` (fixed: spot read per quote), run 2 green, run 3 killed by an RPC 429 (a web3.js bug, `9f03b93`), run 4 failed only its own payout check, which ignored run 3's leftovers (`ec9d171`). Run 7, with the keeper on Hermes: green (Down at $117.8843 posted and proven ~4 s after Pyth published it). Six market touches proven on devnet in all, and a seventh from history with the CLI |
 | Transaction signatures recorded here | Done | Run 5 fills `3okPyF2J…`, `4XkiHr6G…`, `49jcSdMN…`; run 6 fills `m5b33bPm…`, `5P2uxeVU…`, `3rffs2Vx…`; each tripped cover's page shows its proof transaction. Run 2: proof `3fFouT6G…` (cover `6pEjfjdL…`) |
 
 ### M3 gate: positions (target 2 Oct)
@@ -106,9 +104,9 @@ check. Agent: `program` = program-engineer, `offchain` = offchain-engineer, `web
 | T-01 | M0 | Toolchain: `avm install 1.2.0 && avm use 1.2.0`; record the versions in RESEARCH.md §1 | — | lead | `anchor --version` is 1.2.0; the table updated | done · anchor-cli 1.2.0 |
 | T-02 | M0 | Workspace: root `package.json` scripts (AGENTS.md → Commands), `pnpm-workspace.yaml`, `tsconfig.json`, `biome.json`, `vitest.config.ts`, `Anchor.toml`, Cargo workspace (release `overflow-checks = true`), `programs/pyth-spike` | T-01 | lead | `pnpm check` runs; `anchor build` builds the spike | done · `7a2031e`, `0ff3e40` |
 | T-03 | M0 | `pyth-spike`: one instruction running PROTOCOL.md §4.6 checks 3–7 on a `PriceUpdateV2` and logging the result; LiteSVM tests with synthetic updates (`Full` passes, `Partial` fails, window edges) | T-02 | program | `cargo test` green; the fixture helper reusable in M1 | skipped · `prove_touch`'s LiteSVM tests cover checks 3–7 with synthetic `Full`/`Partial` updates |
-| T-04 | M0 | `spike/post-proof.ts`: post a live and a ≥ 30-minute-old update on devnet (and Surfpool) and call the spike; measure cost and latency | T-03, O-1, O-2 | offchain | Signatures, `Full`, `publish_time` and measurements recorded in RESEARCH.md §8 | blocked · O-1 |
-| T-05 | M0 | Accept ADR 0008: flavour, exact versions, measurements | T-04 | lead | ADR 0008 says Accepted; lockfiles match it | blocked · T-04 |
-| T-06 | M0 | **M0 gate**: fill the table, report, stop | T-01…T-05 | lead | Owner's go or no-go | open · partial table above |
+| T-04 | M0 | `spike/post-proof.ts`: post a live and a ≥ 30-minute-old update on devnet (and Surfpool) and call the spike; measure cost and latency | T-03, O-1, O-2 | offchain | Signatures, `Full`, `publish_time` and measurements recorded in RESEARCH.md §8 | done · as `cli.ts post` (`288e644`); RESEARCH §8 |
+| T-05 | M0 | Accept ADR 0008: flavour, exact versions, measurements | T-04 | lead | ADR 0008 says Accepted; lockfiles match it | done · `1e27199` |
+| T-06 | M0 | **M0 gate**: fill the table, report, stop | T-01…T-05 | lead | Owner's go or no-go | done · every row met on devnet (1 Oct) |
 | T-07 | M1 | `programs/kiss` skeleton: constants, state in exact field order, errors, the quote codec, the Ed25519 parser as pure functions | T-06 | program | Unit tests: golden message decodes to §6.4 fields; golden Ed25519 data parses; each malformed header, index, offset and length rejected; account sizes (`8 + INIT_SPACE`) are 125, 49 and 189 bytes | done · `7a2031e` |
 | T-08 | M1 | `initialize` (upgrade-authority gate) and `update_config`; a LiteSVM harness with `ProgramData` | T-07 | program | PROTOCOL.md §4.1–4.2 tests | done · `52ba704` |
 | T-09 | M1 | `maker_deposit` and `maker_withdraw` | T-08 | program | §4.3–4.4 tests | done · `52ba704` |
@@ -169,6 +167,7 @@ running on devnet showed. No program changes beyond the id; `cargo test` green u
 | A3-4 | Low | web | A spray of fresh addresses could drain the faucet's SOL float in minutes | `10a3eef` | fixed: bounded, and the float is the ceiling |
 | A3-5 | Low | keeper | `refresh()` cleared covers the subscription had announced when the node answering the poll lagged | `a23b149` | fixed |
 | A3-6 | Low | sdk | `readKeypair` appended `JSON.parse`'s message, which V8 fills with part of the input: a malformed keypair file could reach an error message | `9ad3ef5` | fixed |
+| A3-8 | Medium | ops | `vercel` run from the repository root uploads the directory, and nothing kept `.env`, `.keys/` or `apps/web/.env.local` out | `7fa4c86` | fixed: `.vercelignore` |
 | A3-7 | Low | web | A build without `NEXT_PUBLIC_SOLANA_CLUSTER` is devnet: a mainnet build that forgot it would label itself devnet and offer the burner wallet (the faucet checks the genesis hash, the burner can't) | — | open: set it for any mainnet build (T-33) |
 
 Checked and fine: the faucet's guards (mainnet build, genesis hash, mint authority, top-up rule,
@@ -259,7 +258,7 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Session | What happened |
 |---|---|---|
-| 1 Oct | 4 | Owner's brief: own the product, commit by commit, don't push. Deployed to devnet with the owner's yes: the `KissHwgk…` keypair was gone with a re-clone, so a new vanity id `KissVNBh…`; tUSDC with an in-app faucet (O-3); makers and keeper run against it. Added the burner wallet, "prove it yourself" in the browser, the makers' settled result and latest covers, the collateral payout, `pnpm ops create-mint` and `mint`, `pnpm e2e:devnet` (green with a real keyless touch), RPC-frugal services, the image and Fly configs. Audit 3: a web3.js confirmation bug that could crash the keeper, keyed RPC URLs in logs. Browser checks in headless Chrome over the DevTools protocol. Nothing pushed. |
+| 1 Oct | 4 | Owner's brief: own the product, commit by commit, don't push. Deployed to devnet with the owner's yes: the `KissHwgk…` keypair was gone with a re-clone, so a new vanity id `KissVNBh…`; tUSDC with an in-app faucet (O-3); makers and keeper run against it. Added the burner wallet, "prove it yourself" in the browser, the makers' settled result and latest covers, the collateral payout, `pnpm ops create-mint` and `mint`, `pnpm e2e:devnet` (green with a real keyless touch), RPC-frugal services, the image and Fly configs. Audit 3: a web3.js confirmation bug that could crash the keeper, keyed RPC URLs in logs. Browser checks in headless Chrome over the DevTools protocol. Then, with the owner's Pyth key: M0's live and historical posts at `Full`, ADR 0008 accepted, the keeper and makers on Hermes, e2e run 7 green with a Hermes proof, a touch proven from history with `cli.ts prove --at`, the production build checked on devnet (strict CSP, the faucet's inline key), keys backed up, one-command Fly and Vercel scripts. Nothing pushed or hosted. |
 | 29 Sep | 3 | Owner's brief: take the repo to the strongest MVP. Read every component, then ran the full check and `e2e:local` as a baseline (green). Decided against rewrites: the spec-first build holds. Audit 2 fixed nine defects (the worst: a failed keeper batch, or a touch before the keeper's next poll, could cost tripped buyers their proof), built T-37, T-38 and T-39, and added `pnpm ops` for running a real deployment, exercised by `e2e:local`. Checked the web app in headless Chrome, including the buy flow. Nothing deployed, pushed or funded. |
 | 27 Sep | 0 | Idea chosen. The strategy report is outside the repo, in `../discuss/reports/`, and calls it AIRBAG; renamed Tripwire because the owner already has a project called Airbag. Repository set up: brief, research, protocol and pricing specs with golden vectors, ADRs 0001–0013, architecture, security, demo plan, this backlog, and the agent configuration (AGENTS.md, CLAUDE.md, `.claude/`). No product code. |
 | 27 Sep | 2 | The build, M1 to M4, on a local validator. Program: Anchor 1.2, SBPF v2; 11 unit, 83 LiteSVM and the invariant test. Packages: pricing (40 tests), sdk (41) and jupiter (6, with live parity). Services: maker (15) and keeper (4) on keyless push feeds; `e2e:local` and `dev:local` on Surfpool. Web app: Next.js 16 with the Depth Ladder design, checked in a browser (mouse and keyboard buys, the proof card, 375 px, contrast). CI and Audit 1. Fixed along the way: the keeper's and the maker's clocks, the offers bubbling into the ladder, stale quote answers, echoed upstream errors, and AA contrast on the trigger wash. Nothing deployed, pushed or funded. The spike (T-03 to T-05) is skipped or blocked, pending O-1. |
