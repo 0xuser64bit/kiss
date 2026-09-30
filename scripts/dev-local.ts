@@ -7,7 +7,7 @@
 //   last real price, for touching demo triggers quickly. Synthetic: never present it as market data.
 //
 // It writes apps/web/.env.local for a localnet build; then run `pnpm dev:web` and open
-// http://localhost:3000. The web app offers a local keypair wallet and a faucet on localnet only.
+// http://localhost:3000. The web app offers a local keypair wallet on localnet, and its test faucet.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FEEDS, readPushFeeds } from '@kiss/sdk';
@@ -78,7 +78,9 @@ const env = [
   'NEXT_PUBLIC_MAKER_URLS=http://127.0.0.1:8787,http://127.0.0.1:8788',
   `PRICE_RPC_URL=${stack.rpc}`,
   `MAINNET_RPC_URL=${MAINNET}`,
-  `LOCAL_FAUCET_KEYPAIR=${stack.mintAuthorityPath}`,
+  `FAUCET_KEYPAIR=${stack.mintAuthorityPath}`,
+  'FAUCET_USDC=1000',
+  'FAUCET_SOL=2',
   '',
 ].join('\n');
 writeFileSync(join(ROOT, 'apps/web/.env.local'), env);

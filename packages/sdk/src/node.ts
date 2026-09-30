@@ -13,17 +13,36 @@ export interface Ed25519Signer {
   sign(message: Uint8Array): Uint8Array;
 }
 
-/** A Solana keypair file (a JSON array of 64 bytes); `~/` expands to the home directory. */
-export function readKeypair(path: string): Keypair {
-  const resolved = path.startsWith('~/') ? `${homedir()}${path.slice(1)}` : path;
-  let bytes: number[];
-  try {
-    bytes = JSON.parse(readFileSync(resolved, 'utf8'));
-  } catch (e) {
-    throw new Error(`cannot read keypair file ${resolved}: ${(e as Error).message}`);
+/**
+ * A Solana keypair: a file holding a JSON array of 64 bytes (`~/` expands to the home directory),
+ * or that array itself, as hosts hold secrets in environment variables. Errors never repeat an
+ * inline key.
+ */
+export function readKeypair(pathOrJson: string): Keypair {
+  const inline = pathOrJson.trim().startsWith('[');
+  const resolved = pathOrJson.startsWith('~/') ? `${homedir()}${pathOrJson.slice(1)}` : pathOrJson;
+  const what = inline ? 'the inline keypair' : `keypair file ${resolved}`;
+  let text = pathOrJson;
+  if (!inline) {
+    try {
+      text = readFileSync(resolved, 'utf8');
+    } catch (e) {
+      throw new Error(`cannot read ${what}: ${(e as Error).message}`);
+    }
   }
-  if (!Array.isArray(bytes) || bytes.length !== 64) {
-    throw new Error(`keypair file ${resolved} is not a 64-byte array`);
+  let bytes: unknown;
+  try {
+    bytes = JSON.parse(text);
+  } catch {
+    // Not the parser's message: V8 quotes the input in it, and the input is a secret.
+    throw new Error(`${what} is not JSON`);
+  }
+  if (
+    !Array.isArray(bytes) ||
+    bytes.length !== 64 ||
+    !bytes.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)
+  ) {
+    throw new Error(`${what} is not a 64-byte array`);
   }
   return Keypair.fromSecretKey(Uint8Array.from(bytes));
 }

@@ -613,7 +613,7 @@ export function CoverTicket() {
             </p>
           </div>
           <PurchaseStatus purchase={purchase} />
-          {CLUSTER === 'localnet' && walletKey ? <DevFaucet wallet={walletKey} /> : null}
+          {CLUSTER !== 'mainnet' && walletKey ? <Faucet wallet={walletKey} /> : null}
         </section>
 
         <section className={styles.ladderColumn} aria-labelledby="ladder-title">
@@ -917,27 +917,52 @@ function PurchaseStatus({ purchase }: { purchase: Purchase }) {
   );
 }
 
-function DevFaucet({ wallet }: { wallet: string }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'failed'>('idle');
+const FAUCET_REPLIES: Record<number, string> = {
+  409: ' This wallet already holds enough test USDC and SOL.',
+  429: ' The faucet is busy; try again in a minute.',
+};
+
+/** Test USDC and a little SOL for the connected wallet, where the server runs a faucet. */
+function Faucet({ wallet }: { wallet: string }) {
+  const offer = usePoll(
+    () =>
+      fetch('/api/faucet', { cache: 'no-store' }).then((r) =>
+        r.ok ? (r.json() as Promise<{ usdc: string; sol: string }>) : null,
+      ),
+    3_600_000,
+    'faucet',
+  );
+  const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false });
+  const grant = offer.data;
+  if (!grant) return null;
+  const sol = Number(grant.sol);
   return (
     <p className="hint">
-      Local validator:{' '}
+      Test cluster:{' '}
       <button
         type="button"
         className="btn btn-quiet"
-        disabled={state === 'busy'}
+        disabled={state.busy}
         onClick={async () => {
-          setState('busy');
-          const res = await fetch('/api/dev/faucet', {
+          setState({ busy: true });
+          const res = await fetch('/api/faucet', {
             method: 'POST',
+            headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ wallet }),
           }).catch(() => null);
-          setState(res?.ok ? 'done' : 'failed');
+          setState({
+            busy: false,
+            note: res?.ok
+              ? ' Sent to this wallet.'
+              : (FAUCET_REPLIES[res?.status ?? 0] ?? ' The faucet failed; try again later.'),
+          });
         }}
       >
-        {state === 'busy' ? 'Funding…' : 'fund this wallet with 2 SOL and 1,000 test USDC'}
+        {state.busy
+          ? 'Sending…'
+          : `get ${usdc(parseUsdc(grant.usdc))} test USDC${sol > 0 ? ` and ${sol} SOL` : ''}`}
       </button>
-      {state === 'done' ? ' Funded.' : state === 'failed' ? ' The local faucet failed.' : ''}
+      {state.note}
     </p>
   );
 }

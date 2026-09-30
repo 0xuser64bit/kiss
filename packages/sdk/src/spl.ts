@@ -109,12 +109,17 @@ export function decodeTokenAccount(data: Uint8Array): TokenAccount {
 }
 
 export interface Mint {
+  /** Who can mint more; null once the authority is revoked. */
+  mintAuthority: PublicKey | null;
   supply: bigint;
   decimals: number;
 }
 
 export function decodeMint(data: Uint8Array): Mint {
   if (data.length !== MINT_SIZE) throw new RangeError('not an SPL mint');
-  const r = new ByteReader(data, 36);
-  return { supply: r.u64(), decimals: r.u8() };
+  const r = new ByteReader(data);
+  // A COption: a u32 tag, then the key whether or not it is set.
+  const hasAuthority = r.u32() === 1;
+  const authority = new PublicKey(r.raw(32));
+  return { mintAuthority: hasAuthority ? authority : null, supply: r.u64(), decimals: r.u8() };
 }
