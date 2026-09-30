@@ -51,6 +51,8 @@ Makers normally refuse triggers this close (`too_close`). The demo makers run wi
 ## 4. Preflight (the morning of recording)
 
 - [ ] `pnpm check` green, and the program at the commit you'll show.
+- [ ] `pnpm ops status` with `MAKER_URLS` and `KEEPER_URL` at the hosted services: I1 holds, both
+  makers and the keeper ok, the keeper's fees and the faucet's float not low.
 - [ ] The keeper's `/health`: price age under 2 s, watching covers, no errors.
 - [ ] Both makers' `/health` are ok, with `free` at least 3× the demo payouts.
 - [ ] The Pyth API key works: makers quote and the keeper streams.
