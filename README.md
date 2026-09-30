@@ -111,16 +111,23 @@ and it is the only way to deploy the same program id to another cluster.
 
 ## Host it
 
-The makers and the keeper share one image (`Dockerfile`; Node 24 runs their TypeScript directly),
-with one Fly.io app each (`deploy/fly/*.toml`, commands at the top of each file). Their keys and RPC
-URLs are secrets: a keypair secret holds the JSON array itself. The public devnet RPC rate-limits
-three always-on services from one address, so give them a provider RPC.
+From the repository root, with `.env` holding the deployment's values and the Pyth key, and
+`.keys/` the service keys. Nothing secret is printed, committed or built into an image.
 
-The web app deploys to Vercel from `apps/web` (Next.js, Node 24). Its public settings are the
-`NEXT_PUBLIC_*` values in `.env.example`, with the makers' hosted URLs in `NEXT_PUBLIC_MAKER_URLS`
-(and the web origin in each maker's `MAKER_ALLOWED_ORIGINS`). Server-only: `MAINNET_RPC_URL`,
-`WEB_TRUST_PROXY=true`, and for the faucet `FAUCET_KEYPAIR` (the JSON array), `FAUCET_USDC`,
-`FAUCET_SOL`.
+1. **The makers and the keeper, on Fly.io.** `fly auth login`, then `deploy/fly/deploy.sh [prefix]`:
+   it creates `<prefix>-maker-a`, `<prefix>-maker-b` and `<prefix>-keeper`, sets their keys and the
+   Pyth key as secrets, deploys the one image (`Dockerfile`, built remotely) on one machine each,
+   and checks every `/health`. Fly app names are global: pass a prefix if `kiss` is taken.
+2. **The web app, on Vercel.** `vercel link` at the root, to a new project whose Root Directory is
+   `apps/web`; then `deploy/vercel-env.sh [prefix]` sets the production environment (the makers'
+   URLs from the same prefix; the Pyth key and the faucet's key as sensitive values); then
+   `vercel --prod`. `.vercelignore` keeps `.env`, `.keys/` and build output out of the upload.
+3. **Check it.** `pnpm ops status` with `MAKER_URLS` and `KEEPER_URL` pointing at the hosted
+   services, then the site itself.
+
+Subscribing rather than polling, the three services fit within the public devnet RPC's limits; if
+their logs show 429s, put a provider URL in `SOLANA_RPC_URL` (secret) and keep the browser's
+`NEXT_PUBLIC_SOLANA_RPC_URL` key-free.
 
 ## What's here
 

@@ -1,0 +1,12 @@
+# Never uploaded by `vercel` from the repository root: keys, env files, build output.
+.env
+.env.*
+!.env.example
+.keys
+target
+**/node_modules
+**/.next
+.git
+*.pem
+*.key
+*-keypair.json

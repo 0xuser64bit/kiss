@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# The web app's production environment on Vercel (T-32). From the repository root, after `vercel
+# link` to a project whose Root Directory is apps/web:
+#   deploy/vercel-env.sh [prefix]     # the makers are https://<prefix>-maker-{a,b}.fly.dev
+# Values go from .env and .keys straight to Vercel (secrets marked sensitive); nothing is printed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+prefix="${1:-kiss}"
+set -a; source .env; set +a
+
+put() { printf '%s' "$2" | vercel env add "$1" production --force ${3:+--sensitive} >/dev/null && echo "  $1"; }
+put NEXT_PUBLIC_SOLANA_CLUSTER devnet
+# Browsers call this RPC: a public URL, never SOLANA_RPC_URL, which may carry a provider key.
+put NEXT_PUBLIC_SOLANA_RPC_URL "${NEXT_PUBLIC_SOLANA_RPC_URL:-https://api.devnet.solana.com}"
+put NEXT_PUBLIC_KISS_PROGRAM_ID "$KISS_PROGRAM_ID"
+put NEXT_PUBLIC_USDC_MINT "$USDC_MINT"
+put NEXT_PUBLIC_MAKER_URLS "https://$prefix-maker-a.fly.dev,https://$prefix-maker-b.fly.dev"
+put MAINNET_RPC_URL "$MAINNET_RPC_URL"
+put WEB_TRUST_PROXY true
+put PYTH_API_KEY "$PYTH_API_KEY" sensitive
+put FAUCET_KEYPAIR "$(cat .keys/faucet.json)" sensitive
+put FAUCET_USDC 100
+put FAUCET_SOL 0.02
+# pnpm exactly as package.json pins it (11.24.0).
+put ENABLE_EXPERIMENTAL_COREPACK 1
