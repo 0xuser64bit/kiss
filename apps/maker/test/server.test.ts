@@ -172,6 +172,15 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
     expect((await quote(request, { 'x-forwarded-for': '5.6.7.8' })).status).toBe(200);
   });
 
+  it('allows any origin when configured with *', async () => {
+    const { quote } = await start({ allowedOrigins: ['*'] });
+    const res = await quote(request, { origin: 'https://kiss-git-preview.vercel.app' });
+    expect(res.headers.get('access-control-allow-origin')).toBe(
+      'https://kiss-git-preview.vercel.app',
+    );
+    expect(res.headers.get('vary')).toBe('Origin');
+  });
+
   it('allows CORS only for configured origins', async () => {
     const { base, quote } = await start();
     const ok = await quote(request, { origin: 'http://localhost:3000' });

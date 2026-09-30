@@ -155,8 +155,10 @@ export function createMakerServer(deps: MakerDeps): Server {
 
   return createServer(async (req, res) => {
     res.setHeader('x-content-type-options', 'nosniff');
+    // `*` lets any site ask: the API holds no credentials, and every quote is signed for the
+    // wallet that asked. A list keeps it to the web app's own origins.
     const origin = req.headers.origin;
-    if (origin && deps.allowedOrigins.includes(origin)) {
+    if (origin && (deps.allowedOrigins.includes('*') || deps.allowedOrigins.includes(origin))) {
       res.setHeader('access-control-allow-origin', origin);
       res.setHeader('vary', 'Origin');
     }

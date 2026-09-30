@@ -641,7 +641,8 @@ free balance hasn't been read yet, or the cluster clock lags by more than the st
     `payout − premium`, so the fill would fail on chain)
   - `429 {"error":"rate_limited"}`
   - `503 {"error":"stale_price"}`
-- **Limits:** CORS for `MAKER_ALLOWED_ORIGINS` only; a per-IP token bucket (burst 10, one per
+- **Limits:** CORS for `MAKER_ALLOWED_ORIGINS` only (`*` allows any origin: the API holds no
+  credentials and each quote is signed for the wallet that asked); a per-IP token bucket (burst 10, one per
   second). Behind a proxy, `MAKER_TRUST_PROXY=true` keys it on the **last** `X-Forwarded-For` entry,
   the one the proxy appended; earlier entries come from the client. Idle clients are forgotten; past
   50,000 active clients, new ones get 429 until some go idle.
