@@ -6,10 +6,13 @@
 //        [--max-conf-bps 50] [--start-delay 3] [--grace 600]
 //   deposit <USDC> | withdraw <USDC>   the maker moves its free balance
 //   pause | resume                     the admin stops or restarts new fills; nothing else changes
+//   create-mint                        a test USDC (tUSDC) mint, 6 decimals, FAUCET_KEYPAIR its authority
+//   mint <USDC> --to <wallet>          mint tUSDC into a wallet's token account (makers, the demo buyer)
 //
-// Reads SOLANA_RPC_URL, KISS_PROGRAM_ID and USDC_MINT; the admin signs with DEPLOYER_KEYPAIR and a
-// maker with MAKER_KEYPAIR. Anything that sends a transaction to a cluster other than a local
-// validator needs --yes: without it, the command prints what it would do and stops.
+// Reads SOLANA_RPC_URL, KISS_PROGRAM_ID and USDC_MINT; the admin signs with DEPLOYER_KEYPAIR (who
+// also pays for the test-mint commands), a maker with MAKER_KEYPAIR. Anything that sends a
+// transaction to a cluster other than a local validator needs --yes: without it, the command prints
+// what it would do and stops.
 import { parseArgs } from 'node:util';
 import {
   associatedTokenAddress,
@@ -31,7 +34,7 @@ import {
 } from '@kiss/sdk';
 import { env, readKeypair } from '@kiss/sdk/node';
 import { Connection, type Keypair, PublicKey } from '@solana/web3.js';
-import { send, solvency } from './lib.ts';
+import { createMint, fund, send, solvency } from './lib.ts';
 
 /** Checks the mint `initialize` would fix forever: classic SPL Token, six decimals (ADR 0014). */
 export async function checkMint(connection: Connection, mint: PublicKey): Promise<void> {
@@ -110,6 +113,7 @@ async function main() {
       'max-conf-bps': { type: 'string' },
       'start-delay': { type: 'string' },
       grace: { type: 'string' },
+      to: { type: 'string' },
     },
   });
   const [command, amount] = positionals;
@@ -117,7 +121,10 @@ async function main() {
   const connection = new Connection(rpc, 'confirmed');
   const d: Deployment = {
     programId: new PublicKey(env('KISS_PROGRAM_ID', KISS_PROGRAM_ID.toBase58())),
-    usdcMint: new PublicKey(env('USDC_MINT')),
+    // Read when used: create-mint runs before there is a USDC_MINT.
+    get usdcMint() {
+      return new PublicKey(env('USDC_MINT'));
+    },
   };
   const cluster = `${new URL(rpc).host} (program ${d.programId.toBase58()})`;
   const confirm = (what: string) => {
@@ -193,6 +200,26 @@ async function main() {
       );
       return;
     }
+    case 'create-mint': {
+      const payer = readKeypair(env('DEPLOYER_KEYPAIR', '~/.config/solana/id.json'));
+      const authority = readKeypair(env('FAUCET_KEYPAIR')).publicKey;
+      if (!confirm(`create a 6-decimal test USDC mint with authority ${authority.toBase58()}`))
+        return;
+      const mint = await createMint(connection, payer, authority);
+      console.log(`tUSDC mint: ${mint.toBase58()} (set USDC_MINT and NEXT_PUBLIC_USDC_MINT to it)`);
+      return;
+    }
+    case 'mint': {
+      if (!amount || !values.to) throw new Error('mint needs an amount in USDC and --to <wallet>');
+      const units = parseUsdc(amount);
+      const to = new PublicKey(values.to);
+      const payer = readKeypair(env('DEPLOYER_KEYPAIR', '~/.config/solana/id.json'));
+      const authority = readKeypair(env('FAUCET_KEYPAIR'));
+      if (!confirm(`mint ${formatUsdc(units)} tUSDC to ${to.toBase58()}`)) return;
+      const ata = await fund(connection, payer, d.usdcMint, authority, to, units);
+      console.log(`minted ${formatUsdc(units)} tUSDC to ${ata.toBase58()}`);
+      return;
+    }
     case 'pause':
     case 'resume': {
       const admin = readKeypair(env('DEPLOYER_KEYPAIR', '~/.config/solana/id.json'));
@@ -205,7 +232,8 @@ async function main() {
     default:
       console.error(
         'usage: pnpm ops status | init --max-payout <USDC> [--max-conf-bps n] [--start-delay s] [--grace s]\n' +
-          '                  | deposit <USDC> | withdraw <USDC> | pause | resume   [--yes]',
+          '                  | deposit <USDC> | withdraw <USDC> | pause | resume\n' +
+          '                  | create-mint | mint <USDC> --to <wallet>   [--yes]',
       );
       process.exitCode = 2;
   }
