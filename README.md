@@ -8,9 +8,10 @@ and anyone can resolve it with a signed Pyth price.
 > - The program runs on devnet and settles in a test USDC mint. Two makers and the keeper run
 >   against it: covers are bought through the web app and scripts, a real Pyth touch was proven and
 >   paid keylessly, and expiries settle ([Live on devnet](#live-on-devnet)).
-> - Still ahead: a public URL (hosting), the Pyth API key (real-time proofs on devnet and historical
->   "prove it yourself"), and extension wallets (Phantom, Solflare, Backpack) tested by hand.
->   [docs/STATUS.md](docs/STATUS.md) has the details.
+> - With the Pyth API key the keeper proves from Hermes within seconds of a touch, and anyone can
+>   prove a touch afterwards from Pyth's signed history; both verified on devnet.
+> - Still ahead: a public URL (hosting), and extension wallets (Phantom, Solflare, Backpack) tested
+>   by hand. [docs/STATUS.md](docs/STATUS.md) has the details.
 >
 > Built for the Solana Foundation Perps and Prediction Markets hackathon, and meant to outlive it.
 
@@ -52,10 +53,13 @@ every payout is funded before the cover exists.
 | Keeper | `Ar3TePDennF7dJQ71ek9qeHu6JPFi7U7i5BpcTPsYyEa` (pays fees only) |
 | Deploy · initialize | [`ovrC9rog…`](https://explorer.solana.com/tx/ovrC9rogpZvxSsav4vsQPgH6mCuW2vcNhxm6GiQDP3ZqHmRsuAXh1xrKPYUecdHcaBfQUZqvNSGKeghQHwypJt5?cluster=devnet) · [`4KHvL4od…`](https://explorer.solana.com/tx/4KHvL4odjcCDaiDBD7RKv4rs6RxTqFWJCNWmATfwVewZXSrQBLkAa3gAabhfiojhkHss9b7H4Q2oERuXc31EoC3E?cluster=devnet) |
 | A real touch, proven and paid | Cover [`6pEjfjdL…`](https://explorer.solana.com/address/6pEjfjdLE69RSzJCz72L1YKqaWU1F9VmY3iXK85AHc3E?cluster=devnet): Pyth SOL/USD $118.75 at 18:58:55 UTC on 30 Sep, above its $118.73 trigger; the keeper's proof [`3fFouT6G…`](https://explorer.solana.com/tx/3fFouT6GKYMuFhFSK74FqxR5jwUpFv9iMxwPe3cSaibFKDALSArpF9N1ABGu6AnqniXq1RJ9oRTVQZT7w81XdL1Y?cluster=devnet) used devnet's own Pyth push-feed account, no API key |
+| A touch proven from Hermes | Cover [`F7pHf7jT…`](https://explorer.solana.com/address/F7pHf7jT3LDQ4qxgcdiMW5Qsz6cUDA5jrnFg6Hge4d7C?cluster=devnet): Pyth published $117.8843 at 20:31:26 UTC; the keeper posted that signed update and proved with it in [`4mpv61ws…`](https://explorer.solana.com/tx/4mpv61wsrcscuCR6ZNPRpeGKUFaTG9DVCp3KJVNbKKMhmaN5pr5qTddrqpAMC7ysCGGRZHG2P4qGk5noLpi3dgNq?cluster=devnet), on chain 4 s later |
+| A touch proven from history | Cover [`DCKYB6h8…`](https://explorer.solana.com/address/DCKYB6h8fBDMwMDvxFCrobRpChWgwAoxh1qjaDMyXsVi?cluster=devnet): no keeper running; SOL printed $117.8635 at 20:55:06 UTC, and afterwards `node apps/keeper/src/cli.ts prove --cover DCKYB6h8… --at 1790802906` fetched that signed update from Pyth, posted it and proved it ([`4cub33yu…`](https://explorer.solana.com/tx/4cub33yujL42wA5dAcBmW3fsyXjQGA9HLTVpWYnXnRVY7HuwSfTpffVXp1aGsTghd9BPexbWSkztjDyQ2SFv7ia7?cluster=devnet)) |
 
 Anyone can check a cover from a terminal: `node apps/keeper/src/cli.ts show --cover <address>`
 (with `KISS_PROGRAM_ID` and `USDC_MINT` above), or open it in the app: a tripped cover shows the
-signed price that paid it.
+signed price that paid it. With a Pyth API key, `cli.ts prove --cover <address> --at <unix>` proves
+a touch from history, and `cli.ts post --at <unix>` posts any past update and reads it back.
 
 ## Run it locally
 
