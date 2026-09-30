@@ -16,6 +16,7 @@ import {
   fetchConfig,
   fillInstructions,
   findKissError,
+  formatUsdc,
   parseUsdc,
   type QuoteRequest,
   type QuoteResponse,
@@ -565,6 +566,16 @@ export function CoverTicket() {
               <span className={styles.suffix}>USDC</span>
             </div>
             <div className={styles.presets}>
+              {mode === 'position' && position ? (
+                // What a liquidation would take: Jupiter's collateral is USD at 6 decimals, USDC's scale.
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  onClick={() => setPayoutInput(formatUsdc(BigInt(position.collateralUsd)))}
+                >
+                  my collateral, {usdc(BigInt(position.collateralUsd))}
+                </button>
+              ) : null}
               {PAYOUT_PRESETS.map((p) => (
                 <button
                   key={p}
