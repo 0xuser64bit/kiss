@@ -53,8 +53,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
-      SOLANA_VERSION: 3.1.15
+      # 3.1.15 was never tagged (no installer, no release asset); 3.1.14 is the newest 3.1.x.
+      SOLANA_VERSION: 3.1.14
       ANCHOR_REV: 84a63f9f7112b23581816436fbcf3f6c515779f9 # solana-foundation/anchor v1.2.0
+      # anchor-cli's own lockfile needs rustc >= 1.91; the program stays on rust-toolchain.toml.
+      ANCHOR_RUST: 1.98.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,7 +69,7 @@ jobs:
             ~/.cargo/bin/anchor
             ~/.local/share/solana/install
             ~/.cache/solana
-          key: tools-${{ runner.os }}-solana-${{ env.SOLANA_VERSION }}-anchor-${{ env.ANCHOR_REV }}
+          key: tools-${{ runner.os }}-solana-${{ env.SOLANA_VERSION }}-anchor-${{ env.ANCHOR_REV }}-rust-${{ env.ANCHOR_RUST }}
       - name: Cache Cargo downloads and the build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -78,15 +81,19 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - name: Solana CLI (Agave)
         run: |
+          # Downloaded to a file so a failed download fails the step (sh -c "" would exit 0).
           if [ ! -x "$HOME/.local/share/solana/install/active_release/bin/solana" ]; then
-            sh -c "$(curl -sSfL "https://release.anza.xyz/v${SOLANA_VERSION}/install")"
+            curl -sSfL "https://release.anza.xyz/v${SOLANA_VERSION}/install" -o "$RUNNER_TEMP/solana-install.sh"
+            sh "$RUNNER_TEMP/solana-install.sh"
           fi
+          "$HOME/.local/share/solana/install/active_release/bin/solana" --version
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
       - name: Anchor CLI
         run: |
           if ! anchor --version 2>/dev/null | grep -qx "anchor-cli 1.2.0"; then
-            cargo install --git https://github.com/solana-foundation/anchor --rev "$ANCHOR_REV" \
-              anchor-cli --locked --force
+            rustup toolchain install "$ANCHOR_RUST" --profile minimal
+            cargo +"$ANCHOR_RUST" install --git https://github.com/solana-foundation/anchor \
+              --rev "$ANCHOR_REV" anchor-cli --locked --force
           fi
           anchor --version
       # --ignore-keys: the vanity program keypair is never in the repository. The tests load the

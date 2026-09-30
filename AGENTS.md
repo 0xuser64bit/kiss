@@ -57,7 +57,7 @@ Scripts run with `node --env-file-if-exists=.env <file>.ts`. Node 24 runs TypeSc
 
 - **Node** v24.21.0 via nvm; **pnpm** 11.24.0.
 - **Rust** 1.98.0 (the repository pins 1.89.0 in `rust-toolchain.toml`); **Solana CLI** 3.1.15
-  (Agave).
+  (Agave, from the `stable` channel; 3.1.15 was never tagged, so CI pins 3.1.14).
 - **anchor-cli** 1.2.0 (via avm; T-01 done). It builds with platform tools v1.57.
 - **Surfpool** 1.2.1; **gitleaks** 8.30.1; **python3** 3.14 (only for the golden-vector provenance
   scripts).
