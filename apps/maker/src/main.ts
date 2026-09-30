@@ -3,14 +3,18 @@
 //   MAKER_NAME=B MAKER_PORT=8788 MAKER_VOL_MODE=ewma MAKER_KEYPAIR=.keys/maker-b.json pnpm dev:maker
 import { checkPolicy, ewmaTracker } from '@kiss/pricing';
 import {
+  CLOCK_SYSVAR,
+  configPda,
+  decodeClock,
+  decodeConfig,
+  decodeMaker,
   FEEDS,
-  fetchChainTime,
-  fetchConfig,
-  fetchMaker,
   type Hermes,
+  makerPda,
   type PriceTick,
   readPushFeeds,
   streamHermes,
+  watchPushFeeds,
 } from '@kiss/sdk';
 import { ed25519Signer, env, envList, envNumber, logger, readKeypair } from '@kiss/sdk/node';
 import { Connection, PublicKey } from '@solana/web3.js';
@@ -75,6 +79,8 @@ if (useHermes) {
     env('PRICE_RPC_URL', env('MAINNET_RPC_URL', 'https://api.mainnet-beta.solana.com')),
     'confirmed',
   );
+  // Each update arrives over a subscription as it lands (~5 s on mainnet); the poll is the fallback.
+  watchPushFeeds(priceRpc, feeds, onTick);
   const poll = async () => {
     try {
       for (const tick of (await readPushFeeds(priceRpc, feeds)).values()) onTick(tick);
@@ -83,22 +89,29 @@ if (useHermes) {
     }
   };
   void poll();
-  setInterval(poll, envNumber('MAKER_PRICE_POLL_MS', 1_000, 250, 60_000)).unref();
+  setInterval(poll, envNumber('MAKER_PRICE_POLL_MS', 5_000, 250, 60_000)).unref();
 }
 
 // The maker's free balance, for /health and the capital check; the Config's start delay, which the
 // window and clock-lag checks use; and the cluster clock's offset from this machine's, which quotes
-// expire and windows open by (PROTOCOL.md §6.2).
+// expire and windows open by (PROTOCOL.md §6.2). One read for all three.
 const cluster = new Connection(env('SOLANA_RPC_URL', 'https://api.devnet.solana.com'), 'confirmed');
 let free: bigint | undefined;
 let clockOffset = 0;
 const refreshChain = async () => {
   try {
-    const config = await fetchConfig(cluster, deployment.programId);
-    if (!config) throw new Error('no Kiss Config on this cluster: is the program initialized?');
-    policy.startDelaySecs = config.startDelaySecs;
-    free = (await fetchMaker(cluster, deployment.programId, keypair.publicKey))?.free ?? 0n;
-    clockOffset = (await fetchChainTime(cluster)) - Math.floor(Date.now() / 1000);
+    const [config, maker, clock] = await cluster.getMultipleAccountsInfo([
+      configPda(deployment.programId),
+      makerPda(deployment.programId, keypair.publicKey),
+      CLOCK_SYSVAR,
+    ]);
+    if (!config?.owner.equals(deployment.programId)) {
+      throw new Error('no Kiss Config on this cluster: is the program initialized?');
+    }
+    if (!clock) throw new Error('no Clock sysvar');
+    policy.startDelaySecs = decodeConfig(config.data).startDelaySecs;
+    free = maker?.owner.equals(deployment.programId) ? decodeMaker(maker.data).free : 0n;
+    clockOffset = decodeClock(clock.data) - Math.floor(Date.now() / 1000);
   } catch (e) {
     log.warn('chain_read', { message: (e as Error).message });
   }

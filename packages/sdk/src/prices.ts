@@ -15,6 +15,13 @@ export interface PriceTick {
   publishTime: number;
 }
 
+/** A push-feed account's price, if it is a fully verified update of `feedId` (normalized). */
+export function pushFeedTick(data: Uint8Array, feedId: string): PriceTick | undefined {
+  const u = decodePriceUpdate(data);
+  if (u.verification.level !== 'full' || u.feedId !== feedId) return undefined;
+  return { feedId, price: u.price, conf: u.conf, expo: u.expo, publishTime: u.publishTime };
+}
+
 /** The latest push-feed update for each feed, in one `getMultipleAccounts`. Fully verified only. */
 export async function readPushFeeds(
   connection: Connection,
@@ -28,18 +35,36 @@ export async function readPushFeeds(
   const ticks = new Map<string, PriceTick>();
   infos.forEach((info, i) => {
     const id = ids[i];
-    if (!info || !id) return;
-    const u = decodePriceUpdate(info.data);
-    if (u.verification.level !== 'full' || u.feedId !== id) return;
-    ticks.set(id, {
-      feedId: id,
-      price: u.price,
-      conf: u.conf,
-      expo: u.expo,
-      publishTime: u.publishTime,
-    });
+    const tick = info && id ? pushFeedTick(info.data, id) : undefined;
+    if (tick) ticks.set(tick.feedId, tick);
   });
   return ticks;
+}
+
+/**
+ * Calls `onTick` with every fully verified update the push feeds take, as the cluster confirms it:
+ * no polling. Returns the unsubscribe. Websockets can drop silently, so keep a slow poll beside it.
+ */
+export function watchPushFeeds(
+  connection: Connection,
+  feedIds: readonly string[],
+  onTick: (tick: PriceTick) => void,
+  flavour?: ReceiverFlavour,
+): () => void {
+  const ids = feedIds.map(normalizeFeedId);
+  const subscriptions = ids.map((id) =>
+    connection.onAccountChange(
+      pushFeedAddress(id, flavour),
+      (info) => {
+        const tick = pushFeedTick(info.data, id);
+        if (tick) onTick(tick);
+      },
+      { commitment: 'confirmed' },
+    ),
+  );
+  return () => {
+    for (const s of subscriptions) void connection.removeAccountChangeListener(s);
+  };
 }
 
 export interface Hermes {

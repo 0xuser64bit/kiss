@@ -669,8 +669,9 @@ The normative behaviour of `apps/keeper`.
 
   1. Hermes, when there is an API key (server-side): the keeper posts the signed update through the
      receiver, then proves against the posted account.
-  2. The sponsored push-feed account on the program's cluster, polled every `KEEPER_PUSH_POLL_MS`:
-     keyless, and the account itself is the proof, so nothing is posted. If the feed moves on before
+  2. The sponsored push-feed account on the program's cluster, subscribed to (each update as the
+     cluster confirms it) and polled every `KEEPER_PUSH_POLL_MS` (10 s) as the fallback for a
+     dropped socket: keyless, and the account itself is the proof, so nothing is posted. If the feed moves on before
      the transaction lands, the proof fails harmlessly and the next tick is tried. On devnet the feed
      updates only every ~5 minutes (RESEARCH.md §2), so real-time proofs there need Hermes.
 - **Post promptly.** Batch up to `KEEPER_BATCH` covers that the same update trips. One failing

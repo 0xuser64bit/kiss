@@ -217,7 +217,10 @@ export async function fetchVaultBalance(connection: Connection, programId: Publi
   return info ? decodeTokenAccount(info.data).amount : 0n;
 }
 
-const CLOCK_SYSVAR = new PublicKey('SysvarC1ock11111111111111111111111111111111');
+export const CLOCK_SYSVAR = new PublicKey('SysvarC1ock11111111111111111111111111111111');
+
+/** The Clock sysvar's `unix_timestamp`. */
+export const decodeClock = (data: Uint8Array) => new ByteReader(data, 32).i64AsNumber();
 
 /**
  * The cluster's clock: the `unix_timestamp` the program compares windows and deadlines against.
@@ -226,5 +229,5 @@ const CLOCK_SYSVAR = new PublicKey('SysvarC1ock11111111111111111111111111111111'
 export async function fetchChainTime(connection: Connection): Promise<number> {
   const info = await connection.getAccountInfo(CLOCK_SYSVAR, 'confirmed');
   if (!info) throw new Error('no Clock sysvar');
-  return new ByteReader(info.data, 32).i64AsNumber();
+  return decodeClock(info.data);
 }

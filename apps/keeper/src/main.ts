@@ -16,7 +16,7 @@ const keeper = startKeeper({
   keypair: readKeypair(env('KEEPER_KEYPAIR', '.keys/keeper.json')),
   feeds: Object.values(FEEDS),
   pollMs: envNumber('KEEPER_POLL_MS', 5_000, 500, 600_000),
-  pushPollMs: envNumber('KEEPER_PUSH_POLL_MS', 1_000, 250, 60_000),
+  pushPollMs: envNumber('KEEPER_PUSH_POLL_MS', 10_000, 250, 60_000),
   batch: envNumber('KEEPER_BATCH', 4, 1, 4),
   priorityMicroLamports: envNumber('KEEPER_PRIORITY_MICROLAMPORTS', 10_000, 0, 10_000_000),
   hermes: apiKey

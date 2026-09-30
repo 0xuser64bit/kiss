@@ -15,6 +15,7 @@ import {
   pushFeedAddress,
   readPushFeeds,
   streamHermes,
+  watchPushFeeds,
 } from '@kiss/sdk';
 import type { Logger } from '@kiss/sdk/node';
 import type { Connection, Keypair, PublicKey } from '@solana/web3.js';
@@ -227,17 +228,21 @@ export function startKeeper(c: KeeperConfig) {
   void loop();
   timers.push(setInterval(loop, c.pollMs));
 
-  // Push feeds on the program's cluster: keyless, and a valid proof account whenever they trip.
+  // Push feeds on the program's cluster: keyless, and a valid proof account whenever they trip. A
+  // subscription hears each update as the cluster confirms it; the poll is the fallback for a
+  // dropped socket, and what keeps /health current while a feed is still (devnet: ~5 minutes).
+  const onPushTick = async (tick: PriceTick) => {
+    if ((lastPublish.get(tick.feedId) ?? 0) >= tick.publishTime) return;
+    lastPublish.set(tick.feedId, tick.publishTime);
+    await onTick(tick, { account: pushFeedAddress(tick.feedId) });
+  };
+  const unwatch = watchPushFeeds(c.connection, c.feeds, (tick) => void onPushTick(tick));
   const pollPush = async () => {
     try {
       const ticks = await readPushFeeds(c.connection, c.feeds);
-      // A successful read counts even when the feed hasn't moved: on devnet it moves every ~5 min.
+      // A successful read counts even when the feed hasn't moved.
       lastTickAt = Date.now();
-      for (const tick of ticks.values()) {
-        if (lastPublish.get(tick.feedId) === tick.publishTime) continue;
-        lastPublish.set(tick.feedId, tick.publishTime);
-        await onTick(tick, { account: pushFeedAddress(tick.feedId) });
-      }
+      for (const tick of ticks.values()) await onPushTick(tick);
     } catch (e) {
       c.log.warn('push_feed', { message: (e as Error).message });
     }
@@ -272,6 +277,7 @@ export function startKeeper(c: KeeperConfig) {
     },
     stop() {
       abort.abort();
+      unwatch();
       void c.connection.removeProgramAccountChangeListener(subscription);
       for (const t of timers) clearInterval(t);
     },

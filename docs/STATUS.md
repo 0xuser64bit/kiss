@@ -218,6 +218,7 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Doc and section | Was | Now | Evidence |
 |---|---|---|---|---|
+| 1 Oct | PROTOCOL.md §9, `.env.example` | The keeper polled the push feeds every 1 s; makers polled mainnet every 1 s and read the chain in three calls | Both subscribe to the push-feed accounts and poll only as a fallback (keeper 10 s, makers 5 s); makers read Config, Maker and Clock in one call | Two makers and a keeper on the public devnet RPC drew hundreds of `429 Connection rate limits exceeded` in minutes (1 Oct) |
 | 30 Sep | `.github/workflows/ci.yml`, program job | Solana 3.1.15; anchor-cli built with the repo's rustc 1.89 | Solana 3.1.14 (3.1.15 was never tagged); anchor-cli built with its own rustc 1.98.0; a failed installer download now fails the step | Runs `36327250497`, `36612163678`: `cargo-platform@0.3.3 requires rustc 1.91`, and `curl: (22) … 404` for v3.1.15 |
 | 29 Sep | PROTOCOL.md §9, SECURITY.md operational checks | 503 if no tick for a minute; insolvent on one short read; failed batches dropped | Ages of the last price read and chain cycle; a shortfall must repeat; failed batches retried one by one | A2-1, A2-2; keeper unit tests |
 | 29 Sep | PROTOCOL.md §8 | The limiter "reads `X-Forwarded-For`" | It keys on the last entry, the one the proxy appended; idle clients evicted | A2-3; a spoofing test that fails on the old code |
