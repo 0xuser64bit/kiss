@@ -14,6 +14,7 @@ import {
   coverPda,
   FEEDS,
   fetchConfig,
+  fetchCovers,
   fillInstructions,
   findKissError,
   formatUsdc,
@@ -36,6 +37,7 @@ import {
   MAKER_URLS,
   READOUT_SIGMA,
 } from '@/lib/config';
+import { coverPrice, feedName } from '@/lib/covers';
 import {
   loadMakerHealth,
   loadPositions,
@@ -44,7 +46,7 @@ import {
   type Market,
   type Position,
 } from '@/lib/data';
-import { confidence, distance, percent, price, short, usdc } from '@/lib/format';
+import { confidence, distance, percent, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
 import styles from './CoverTicket.module.css';
 import { Ladder } from './Ladder';
@@ -659,9 +661,32 @@ export function CoverTicket() {
               {Math.max(0, now - spot.publishTime)}s old, ± {confidence(spot.conf)}.
             </p>
           ) : null}
+          <LatestProof />
         </section>
       </div>
     </div>
+  );
+}
+
+/** The newest cover a Pyth price tripped on this cluster: the product's claim, one click away. */
+function LatestProof() {
+  const { connection } = useConnection();
+  const latest = usePoll(
+    async () =>
+      (await fetchCovers(connection, DEPLOYMENT.programId, { status: 'tripped' })).sort(
+        (a, b) => b.cover.tripPublishTime - a.cover.tripPublishTime,
+      )[0] ?? null,
+    60_000,
+    'latest-proof',
+  );
+  if (!latest.data) return null;
+  const { address, cover: c } = latest.data;
+  return (
+    <p className="source">
+      Latest touch on {COVER_CLUSTER_LABEL}: Pyth {feedName(c.feedId)} at $
+      {price(coverPrice(c, c.tripPrice))}, published {utc(c.tripPublishTime, true)}; the buyer was
+      paid {usdc(c.payout)} USDC. <Link href={`/covers/${address.toBase58()}`}>See the proof</Link>
+    </p>
   );
 }
 
