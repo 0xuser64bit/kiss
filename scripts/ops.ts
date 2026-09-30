@@ -1,7 +1,9 @@
 // pnpm ops <command>: operate a Kiss deployment. The admin can only pause and tune new covers; a
 // maker only moves its own free balance (ADR 0012, PROTOCOL.md §4.1–4.4).
 //
-//   status                             Config, vault, makers, armed covers and the I1 check
+//   status                             Config, vault, makers, armed covers and the I1 check; with
+//                                      MAKER_URLS, KEEPER_URL and FAUCET_KEYPAIR set, the services'
+//                                      health and the faucet's float (the daily keep-alive check)
 //   init --max-payout <USDC>           initialize, as the program's upgrade authority
 //        [--max-conf-bps 50] [--start-delay 3] [--grace 600]
 //   deposit <USDC> | withdraw <USDC>   the maker moves its free balance
@@ -32,7 +34,7 @@ import {
   USDC_DECIMALS,
   updateConfigIx,
 } from '@kiss/sdk';
-import { env, readKeypair } from '@kiss/sdk/node';
+import { env, envList, readKeypair } from '@kiss/sdk/node';
 import { Connection, type Keypair, PublicKey } from '@solana/web3.js';
 import { createMint, fund, send, solvency } from './lib.ts';
 
@@ -104,6 +106,18 @@ export async function status(connection: Connection, d: Deployment) {
 
 const isLocal = (url: string) => ['127.0.0.1', 'localhost'].includes(new URL(url).hostname);
 
+/** A service's /health body, with `ok` false if it can't be reached. */
+async function health(url: string): Promise<Record<string, unknown>> {
+  try {
+    const res = await fetch(`${url.replace(/\/$/, '')}/health`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    return { ...((await res.json()) as Record<string, unknown>), ok: res.ok };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
 async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
@@ -163,6 +177,28 @@ async function main() {
           '  SHORTFALL: re-run to rule out a transaction between reads; if it stays, pause.',
         );
         process.exitCode = 1;
+      }
+      // The daily keep-alive check (DEMO.md §7): the running services, and the faucet's float.
+      for (const url of envList('MAKER_URLS')) {
+        const h = await health(url);
+        console.log(
+          `  maker        ${url} ${h.ok ? 'ok' : 'DOWN'} · ${h.name ? `${h.name} · ` : ''}free ${h.free ?? '?'} · price ${typeof h.priceAgeMs === 'number' ? `${(h.priceAgeMs / 1000).toFixed(1)} s` : '?'} old`,
+        );
+        if (!h.ok) process.exitCode = 1;
+      }
+      const keeperUrl = process.env.KEEPER_URL?.trim();
+      if (keeperUrl) {
+        const h = await health(keeperUrl);
+        const last = h.lastProof as { at?: string } | null | undefined;
+        console.log(
+          `  keeper       ${keeperUrl} ${h.ok ? 'ok' : 'DOWN'} · watching ${h.watched ?? '?'} · fees ${h.feeBalanceSol ?? '?'} SOL · last proof ${last?.at ?? 'none'}`,
+        );
+        if (!h.ok) process.exitCode = 1;
+      }
+      const faucet = process.env.FAUCET_KEYPAIR?.trim();
+      if (faucet) {
+        const sol = (await connection.getBalance(readKeypair(faucet).publicKey)) / 1e9;
+        console.log(`  faucet       ${sol} SOL float${sol < 0.2 ? ' · LOW: top it up' : ''}`);
       }
       return;
     }
