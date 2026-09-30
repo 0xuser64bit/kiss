@@ -1,5 +1,5 @@
 {
-  "address": "KissHwgk2Zaa98ZhVweTL2L3FjXNGYg3HBDv3g5pkpD",
+  "address": "KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ",
   "metadata": {
     "name": "kiss",
     "version": "0.1.0",
@@ -184,7 +184,7 @@
         },
         {
           "name": "program",
-          "address": "KissHwgk2Zaa98ZhVweTL2L3FjXNGYg3HBDv3g5pkpD"
+          "address": "KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ"
         },
         {
           "name": "program_data"

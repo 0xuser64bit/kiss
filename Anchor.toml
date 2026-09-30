@@ -7,10 +7,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-kiss = "KissHwgk2Zaa98ZhVweTL2L3FjXNGYg3HBDv3g5pkpD"
+kiss = "KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ"
 
 [programs.devnet]
-kiss = "KissHwgk2Zaa98ZhVweTL2L3FjXNGYg3HBDv3g5pkpD"
+kiss = "KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ"
 
 # Localnet by default, so a stray `anchor deploy` never reaches a shared cluster.
 # Devnet deploys need the owner's yes (AGENTS.md, invariant 10).

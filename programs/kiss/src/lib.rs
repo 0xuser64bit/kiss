@@ -13,7 +13,7 @@ pub mod state;
 
 pub use instructions::*;
 
-declare_id!("KissHwgk2Zaa98ZhVweTL2L3FjXNGYg3HBDv3g5pkpD");
+declare_id!("KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ");
 
 #[program]
 pub mod kiss {

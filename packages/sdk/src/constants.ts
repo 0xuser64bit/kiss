@@ -2,7 +2,7 @@ import { PublicKey } from '@solana/web3.js';
 import { fromHex } from './bytes.ts';
 
 /** The Kiss program (vanity id; the same on every cluster it is deployed to). */
-export const KISS_PROGRAM_ID = new PublicKey('KissHwgk2Zaa98ZhVweTL2L3FjXNGYg3HBDv3g5pkpD');
+export const KISS_PROGRAM_ID = new PublicKey('KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ');
 
 /** PROTOCOL.md §2. */
 export const QUOTE_DOMAIN = new TextEncoder().encode('KISS_QUOTE_00001');

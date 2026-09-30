@@ -58,7 +58,7 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 | Every PROTOCOL.md §4 test green | Done | `cargo test -p kiss`: 11 unit, 83 LiteSVM (27 Sep, `56280f7`) |
 | The invariant test green: ≥ 10,000 steps, ≥ 50 seeds | Done | 64 seeds × 200 steps = 12,800 in the suite; a 128,000-step run also green |
 | Audit #1 findings fixed or ticketed | Done | Audit 1 below: no program findings; the open items are ticketed (T-37, T-38) |
-| Deployed and initialized on devnet; program id recorded | Blocked | Needs the owner's yes. Program id `KissHwgk2Zaa98ZhVweTL2L3FjXNGYg3HBDv3g5pkpD` |
+| Deployed and initialized on devnet; program id recorded | Open | Owner said yes (1 Oct). Program id `KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ` (the `KissHwgk…` keypair was lost with a re-clone; nothing had been deployed there) |
 
 ### M2 gate: the services (target 1 Oct)
 
