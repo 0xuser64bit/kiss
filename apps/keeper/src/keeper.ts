@@ -1,20 +1,22 @@
 // The keeper loop (PROTOCOL.md §9): watch armed covers, prove touches from each new price update,
 // settle expiries, and check solvency. Stateless (ADR 0010): everything rebuilds from chain.
 import {
+  CLOCK_SYSVAR,
   type CoverAccount,
   coverFilters,
   type Deployment,
+  decodeClock,
   decodeCover,
-  fetchChainTime,
+  decodeTokenAccount,
   fetchCovers,
   fetchMakers,
-  fetchVaultBalance,
   type Hermes,
   type HermesUpdate,
   type PriceTick,
   pushFeedAddress,
   readPushFeeds,
   streamHermes,
+  vaultPda,
   watchPushFeeds,
 } from '@kiss/sdk';
 import type { Logger } from '@kiss/sdk/node';
@@ -29,6 +31,10 @@ import {
   type Watched,
 } from './plan.ts';
 import { postAndProve, receiverFor } from './pyth-post.ts';
+
+/** Below this the keeper warns every cycle; below NO_FEES_SOL it can't prove, and /health says so. */
+const LOW_FEES_SOL = 0.05;
+const NO_FEES_SOL = 0.01;
 
 export interface KeeperConfig {
   connection: Connection;
@@ -55,6 +61,8 @@ export interface KeeperHealth {
   lastSettle: { signature: string; covers: string[]; at: string } | null;
   lastError: { message: string; at: string } | null;
   solvent: boolean | null;
+  /** The keeper pays every proof's and settlement's fee; null before the first read. */
+  feeBalanceSol: number | null;
   priceSource: 'hermes' | 'push-feed';
 }
 
@@ -64,6 +72,7 @@ export function startKeeper(c: KeeperConfig) {
   let clockOffset = 0;
   const now = () => Math.floor(Date.now() / 1000) + clockOffset;
   const armed = new Map<string, Watched>();
+  const announced = new Map<string, { w: Watched; at: number }>();
   const inFlight = new Set<string>();
   const lastPublish = new Map<string, number>();
   // Both start at launch, so a keeper that never reads anything turns unhealthy after a minute.
@@ -77,6 +86,7 @@ export function startKeeper(c: KeeperConfig) {
     lastSettle: null,
     lastError: null,
     solvent: null,
+    feeBalanceSol: null,
     priceSource: c.hermes ? 'hermes' : 'push-feed',
   };
   const fail = (event: string, e: unknown, fields: Record<string, unknown> = {}) => {
@@ -86,16 +96,32 @@ export function startKeeper(c: KeeperConfig) {
   };
 
   async function refresh() {
-    clockOffset = (await fetchChainTime(c.connection)) - Math.floor(Date.now() / 1000);
     const covers = await fetchCovers(c.connection, c.deployment.programId, { status: 'armed' });
     armed.clear();
     for (const { address, cover } of covers) armed.set(address.toBase58(), { address, cover });
+    // A cover the subscription announced can be missing from a lagging node's answer: keep it.
+    for (const [key, { w, at }] of announced) {
+      if (Date.now() - at > 60_000) announced.delete(key);
+      else if (!armed.has(key)) armed.set(key, w);
+    }
     health.watched = armed.size;
+    // One read for the clock, the vault and the keeper's own balance; the makers beside it.
     // SECURITY.md, operational checks: vault ≥ Σ free + Σ armed payouts (≥: anyone can send USDC in).
-    const [vault, makers] = await Promise.all([
-      fetchVaultBalance(c.connection, c.deployment.programId),
+    const [[clock, vaultInfo, self], makers] = await Promise.all([
+      c.connection.getMultipleAccountsInfo([
+        CLOCK_SYSVAR,
+        vaultPda(c.deployment.programId),
+        c.keypair.publicKey,
+      ]),
       fetchMakers(c.connection, c.deployment.programId),
     ]);
+    if (!clock) throw new Error('no Clock sysvar');
+    clockOffset = decodeClock(clock.data) - Math.floor(Date.now() / 1000);
+    const vault = vaultInfo ? decodeTokenAccount(vaultInfo.data).amount : 0n;
+    health.feeBalanceSol = (self?.lamports ?? 0) / 1e9;
+    if (health.feeBalanceSol < LOW_FEES_SOL) {
+      c.log.warn('low_fees', { sol: health.feeBalanceSol, action: 'send the keeper SOL' });
+    }
     const owed =
       makers.reduce((s, m) => s + m.free, 0n) + covers.reduce((s, x) => s + x.cover.payout, 0n);
     const verdict = solvencyAfter(shortfall, vault, owed);
@@ -109,6 +135,7 @@ export function startKeeper(c: KeeperConfig) {
   function forget(covers: readonly Watched[]) {
     for (const w of covers) {
       armed.delete(w.address.toBase58());
+      announced.delete(w.address.toBase58());
       inFlight.delete(w.address.toBase58());
     }
     health.watched = armed.size;
@@ -206,7 +233,9 @@ export function startKeeper(c: KeeperConfig) {
       try {
         const cover = decodeCover(accountInfo.data);
         if (cover.status !== 'armed' || armed.has(accountId.toBase58())) return;
-        armed.set(accountId.toBase58(), { address: accountId, cover });
+        const w = { address: accountId, cover };
+        armed.set(accountId.toBase58(), w);
+        announced.set(accountId.toBase58(), { w, at: Date.now() });
         health.watched = armed.size;
       } catch (e) {
         c.log.warn('cover_notification', { message: (e as Error).message });
@@ -269,7 +298,11 @@ export function startKeeper(c: KeeperConfig) {
     health(): KeeperHealth {
       const lastTickAgeMs = Date.now() - lastTickAt;
       const lastCycleAgeMs = Date.now() - lastCycleAt;
-      const ok = health.solvent !== false && lastTickAgeMs < 60_000 && lastCycleAgeMs < 60_000;
+      const ok =
+        health.solvent !== false &&
+        lastTickAgeMs < 60_000 &&
+        lastCycleAgeMs < 60_000 &&
+        (health.feeBalanceSol ?? 1) >= NO_FEES_SOL;
       return { ...health, ok, lastTickAgeMs, lastCycleAgeMs };
     },
     watched(): CoverAccount[] {
