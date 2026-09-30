@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   associatedTokenAddress,
+  confirmSignature,
   createAssociatedTokenAccountIdempotentIx,
   type Deployment,
   fetchCovers,
@@ -44,11 +45,7 @@ export async function send(
   );
   tx.sign([payer, ...signers]);
   const signature = await connection.sendTransaction(tx, { preflightCommitment: 'confirmed' });
-  const { value } = await connection.confirmTransaction(
-    { signature, blockhash, lastValidBlockHeight },
-    'confirmed',
-  );
-  if (value.err) throw new Error(`${signature} failed: ${JSON.stringify(value.err)}`);
+  await confirmSignature(connection, signature, lastValidBlockHeight);
   return signature;
 }
 

@@ -6,6 +6,12 @@ import { Connection, PublicKey } from '@solana/web3.js';
 import { startKeeper } from './keeper.ts';
 
 const log = logger('keeper');
+// A library can leave a rejected promise unhandled (web3.js's confirmTransaction does on one RPC
+// error, and the Pyth receiver's sendAll uses it), and Node would exit. The keeper holds nothing it
+// doesn't rebuild from chain on its next cycle (ADR 0010), so it logs and keeps proving.
+process.on('unhandledRejection', (e) =>
+  log.error('unhandled_rejection', { message: (e as Error)?.message ?? String(e) }),
+);
 const apiKey = process.env.PYTH_API_KEY?.trim();
 const keeper = startKeeper({
   connection: new Connection(env('SOLANA_RPC_URL', 'https://api.devnet.solana.com'), 'confirmed'),

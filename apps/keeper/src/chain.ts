@@ -2,6 +2,7 @@
 // and settlements, each a batch, each simulated by preflight before it costs a fee.
 import {
   associatedTokenAddress,
+  confirmSignature,
   createAssociatedTokenAccountIdempotentIx,
   type Deployment,
   proveTouchIx,
@@ -64,11 +65,6 @@ export async function send(
   const tx = new VersionedTransaction(message);
   tx.sign([payer]);
   const signature = await connection.sendTransaction(tx, { preflightCommitment: 'confirmed' });
-  const result = await connection.confirmTransaction(
-    { signature, blockhash, lastValidBlockHeight },
-    'confirmed',
-  );
-  if (result.value.err)
-    throw new Error(`transaction ${signature} failed: ${JSON.stringify(result.value.err)}`);
+  await confirmSignature(connection, signature, lastValidBlockHeight);
   return signature;
 }

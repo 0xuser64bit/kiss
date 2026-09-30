@@ -1,5 +1,6 @@
 export * from './accounts.ts';
 export * from './bytes.ts';
+export * from './confirm.ts';
 export * from './constants.ts';
 export * from './ed25519.ts';
 export * from './errors.ts';

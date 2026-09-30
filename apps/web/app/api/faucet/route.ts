@@ -3,6 +3,7 @@
 // Devnet and local validators only; see src/server/faucet.ts.
 import {
   associatedTokenAddress,
+  confirmSignature,
   createAssociatedTokenAccountIdempotentIx,
   decodeMint,
   decodeTokenAccount,
@@ -113,11 +114,7 @@ export async function POST(request: Request) {
     }
     tx.sign(faucet);
     const signature = await connection.sendRawTransaction(tx.serialize());
-    const { value } = await connection.confirmTransaction(
-      { signature, blockhash, lastValidBlockHeight },
-      'confirmed',
-    );
-    if (value.err) throw new Error(`faucet transaction ${signature}: ${JSON.stringify(value.err)}`);
+    await confirmSignature(connection, signature, lastValidBlockHeight);
     return Response.json({ usdc: formatUsdc(give.usdc), sol: sol(give.lamports), signature });
   } catch (e) {
     logUpstreamError('faucet', e);
