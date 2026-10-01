@@ -189,6 +189,106 @@
   font-size: var(--text-sm);
 }
 
+/* Where the money is: buyer, vault and maker, then the two outcomes. */
+.flow {
+  display: grid;
+  gap: var(--space-4);
+  margin: calc(var(--space-6) * -1) 0 0;
+  padding: var(--space-5);
+  border: 1px solid var(--rung);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+.fill {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.party {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  border: 1px solid var(--rung-strong);
+  border-radius: var(--radius);
+  background: var(--ground);
+  text-align: center;
+}
+
+.party b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.party span {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.vault {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+}
+
+.flowArrow {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  color: var(--accent);
+}
+
+.flowArrow span {
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+.flowArrowBack svg {
+  transform: rotate(180deg);
+}
+
+.armed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border-top: 1px dashed var(--rung-strong);
+  border-bottom: 1px dashed var(--rung-strong);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.article .armed {
+  max-width: none;
+  font-size: var(--text-sm);
+}
+
+.outcomes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.outcomes > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rung);
+  border-radius: var(--radius);
+  background: var(--ground);
+}
+
+.article .outcomes p {
+  font-size: var(--text-sm);
+  line-height: 1.55;
+}
+
 @media (max-width: 1000px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
@@ -218,6 +318,22 @@
   .limits {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
+  }
+
+  .fill {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .flowArrow svg {
+    transform: rotate(90deg);
+  }
+
+  .flowArrowBack svg {
+    transform: rotate(-90deg);
+  }
+
+  .outcomes {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .limits dt {

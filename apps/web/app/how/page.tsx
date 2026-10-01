@@ -1,6 +1,6 @@
 import { touchProbability } from '@kiss/pricing';
 import Link from 'next/link';
-import { CheckIcon } from '@/components/Icons';
+import { ArrowIcon, CheckIcon } from '@/components/Icons';
 import { PageHead } from '@/components/PageHead';
 import { COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl } from '@/lib/config';
 import { percent } from '@/lib/format';
@@ -75,6 +75,60 @@ export default function HowPage() {
               </li>
             </ol>
           </section>
+
+          <figure className={styles.flow} aria-labelledby="flow-caption">
+            <div className={styles.fill}>
+              <div className={styles.party}>
+                <b>Buyer</b>
+                <span>pays the premium</span>
+              </div>
+              <span className={styles.flowArrow}>
+                <span>premium</span>
+                <ArrowIcon />
+              </span>
+              <div className={`${styles.party} ${styles.vault}`}>
+                <b>Vault</b>
+                <span>holds the whole payout</span>
+              </div>
+              <span className={`${styles.flowArrow} ${styles.flowArrowBack}`}>
+                <span>payout − premium</span>
+                <ArrowIcon />
+              </span>
+              <div className={styles.party}>
+                <b>Maker</b>
+                <span>from its free balance</span>
+              </div>
+            </div>
+            <p className={styles.armed}>
+              <span className="status" data-status="armed">
+                Armed
+              </span>
+              One transaction: the cover exists only once its payout is in the vault.
+            </p>
+            <div className={styles.outcomes}>
+              <div>
+                <span className="status" data-status="tripped">
+                  Tripped
+                </span>
+                <p>
+                  A signed Pyth price inside the window reaches the trigger. Anyone posts it; the
+                  vault pays the buyer the payout in that instruction.
+                </p>
+              </div>
+              <div>
+                <span className="status" data-status="expired">
+                  Expired
+                </span>
+                <p>
+                  No proof by the window’s end plus the grace period. Anyone settles it; the escrow
+                  returns to the maker’s free balance.
+                </p>
+              </div>
+            </div>
+            <figcaption id="flow-caption" className="source">
+              Where the money is at each step. One transition per cover, never both.
+            </figcaption>
+          </figure>
 
           <section id="collateral">
             <h2>Why no maker can default</h2>
