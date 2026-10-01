@@ -27,6 +27,10 @@ colors:
   ok: "#5fd39a"
   ok-wash: "rgb(95 211 154 / 0.1)"
   warn: "#f0b84d"
+  white: "#ffffff"
+  black: "#000000"
+  track: "rgb(255 255 255 / 0.07)"
+  shadow: "rgb(0 0 0 / 0.7)"
 typography:
   display:
     fontFamily: "Bricolage Grotesque, Geist, ui-sans-serif, system-ui, sans-serif"
@@ -40,6 +44,39 @@ typography:
     fontWeight: 700
     lineHeight: 1.04
     letterSpacing: "-0.035em"
+  close:
+    fontFamily: "Bricolage Grotesque, Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "clamp(2.25rem, 5vw, 4.25rem)"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.045em"
+  chance:
+    fontFamily: "Bricolage Grotesque, Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "3.25rem"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.04em"
+  wordmark:
+    fontFamily: "Bricolage Grotesque, Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.5rem"
+    fontWeight: 800
+    letterSpacing: "-0.055em"
+  wordmark-large:
+    fontFamily: "Bricolage Grotesque, Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "2.25rem"
+    fontWeight: 800
+    letterSpacing: "-0.055em"
+  wordmark-intro:
+    fontFamily: "Bricolage Grotesque, Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 800
+    letterSpacing: "-0.055em"
+  cover-title:
+    fontFamily: "Bricolage Grotesque, Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "clamp(1.875rem, 3.4vw, 2.75rem)"
+    fontWeight: 700
+    lineHeight: 1.05
+    letterSpacing: "-0.035em"
   page-title:
     fontFamily: "Bricolage Grotesque, Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "clamp(2rem, 3.2vw, 2.75rem)"
@@ -52,6 +89,17 @@ typography:
     fontWeight: 500
     lineHeight: 1.25
     letterSpacing: "-0.02em"
+  lead:
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.125rem"
+    fontWeight: 400
+    lineHeight: 1.6
+  proof-lead:
+    fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
+    fontSize: "1.375rem"
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: "-0.01em"
   title:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
     fontSize: "1rem"
@@ -88,12 +136,33 @@ typography:
     fontSize: "1.25rem"
     fontWeight: 500
     letterSpacing: "-0.02em"
+  figure-spot:
+    fontFamily: "Geist Mono, ui-monospace, SF Mono, Menlo, monospace"
+    fontSize: "2.25rem"
+    fontWeight: 500
+    letterSpacing: "-0.03em"
+  equation:
+    fontFamily: "Geist Mono, ui-monospace, SF Mono, Menlo, monospace"
+    fontSize: "clamp(1.75rem, 4vw, 3.25rem)"
+    fontWeight: 500
+    lineHeight: 1
+    letterSpacing: "-0.04em"
+  equation-makers:
+    fontFamily: "Geist Mono, ui-monospace, SF Mono, Menlo, monospace"
+    fontSize: "clamp(1.75rem, 3.6vw, 2.75rem)"
+    fontWeight: 500
+    lineHeight: 1
+    letterSpacing: "-0.04em"
+  chart-axis:
+    fontFamily: "Geist Mono, ui-monospace, SF Mono, Menlo, monospace"
+    fontSize: "11px"
 rounded:
   mark: "1px"
   hairline: "2px"
   bar: "3px"
   skeleton: "4px"
   sm: "6px"
+  icon-tile: "7px"
   md: "10px"
   control: "12px"
   menu: "14px"
