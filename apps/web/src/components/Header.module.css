@@ -6,7 +6,6 @@
 }
 
 .banner :global(.frame) {
-  display: block;
   padding-block: 7px;
   text-align: center;
 }

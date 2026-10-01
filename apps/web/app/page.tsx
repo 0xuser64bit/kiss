@@ -174,42 +174,45 @@ export default function Home() {
             </p>
           </div>
           <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <caption className="visually-hidden">
-                Chance of touching the liquidation price, and the premium for 100 USDC of cover
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">SOL long at $200</th>
-                  {HORIZONS.map(([label]) => (
-                    <th key={label} scope="col">
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {POSITIONS.map(([label, trigger]) => (
-                  <tr key={label}>
-                    <th scope="row">
-                      {label}
-                      <span>trigger ${trigger}</span>
-                    </th>
-                    {HORIZONS.map(([h, secs]) => {
-                      const p = touchProbability(200, trigger, 0.6, secs, 'down');
-                      return (
-                        <td key={h}>
-                          <span className="mono">{percent(p)}</span>
-                          <span className="mono">
-                            {usdc(premiumFor(100_000_000n, askFor(p, DEFAULT_POLICY)))}
-                          </span>
-                        </td>
-                      );
-                    })}
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling table must be reachable by keyboard (WCAG 2.1.1) */}
+            <section className={styles.scroller} tabIndex={0} aria-label="Pricing table">
+              <table className={styles.table}>
+                <caption className="visually-hidden">
+                  Chance of touching the liquidation price, and the premium for 100 USDC of cover
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">SOL long at $200</th>
+                    {HORIZONS.map(([label]) => (
+                      <th key={label} scope="col">
+                        {label}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {POSITIONS.map(([label, trigger]) => (
+                    <tr key={label}>
+                      <th scope="row">
+                        {label}
+                        <span>trigger ${trigger}</span>
+                      </th>
+                      {HORIZONS.map(([h, secs]) => {
+                        const p = touchProbability(200, trigger, 0.6, secs, 'down');
+                        return (
+                          <td key={h}>
+                            <span className="mono">{percent(p)}</span>
+                            <span className="mono">
+                              {usdc(premiumFor(100_000_000n, askFor(p, DEFAULT_POLICY)))}
+                            </span>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
             <p className="source">
               Each cell: the chance of a touch, then the premium for 100 USDC of cover. Model: exact
               first-passage probability, σ 60%, no drift, the makers’ default markup. Not a

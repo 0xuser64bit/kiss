@@ -53,11 +53,11 @@ export function Header() {
 export function ClusterBanner() {
   if (CLUSTER === 'mainnet') return null;
   return (
-    <p className={styles.banner}>
-      <span className="frame">
+    <aside className={styles.banner} aria-label="Network">
+      <p className="frame">
         <b>Live on {COVER_CLUSTER_LABEL}.</b> Covers settle in test USDC, so nothing here costs real
         money. Prices and positions are real, read from mainnet.
-      </span>
-    </p>
+      </p>
+    </aside>
   );
 }

@@ -39,6 +39,7 @@ export function CoverView({ address }: { address: string }) {
   if (!key) {
     return (
       <div className="frame page">
+        <h1 className="visually-hidden">Not a cover address</h1>
         <p className="notice" data-tone="warn">
           <strong>That isn’t a cover address.</strong> A cover address is a base58 public key, like
           the one in your transaction.
@@ -75,6 +76,7 @@ function Cover({ address }: { address: PublicKey }) {
   if (cover.loading && !c) {
     return (
       <div className={`frame page ${styles.loading}`}>
+        <h1 className="visually-hidden">Cover {short(address, 6)}</h1>
         <KissLoader label="Reading the cover from chain" size={72} />
       </div>
     );
@@ -83,6 +85,7 @@ function Cover({ address }: { address: PublicKey }) {
     // A read that failed says so; only a read that found nothing says there is no cover.
     return (
       <div className="frame page">
+        <h1 className="visually-hidden">Cover {short(address, 6)}</h1>
         <p className="notice" data-tone="warn">
           {cover.error ? (
             <>

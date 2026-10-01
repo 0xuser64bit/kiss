@@ -174,7 +174,8 @@ export default function HowPage() {
               Chance of touching the liquidation price for a SOL long opened at $200, with
               volatility at 60% (model: exact first-passage probability, no drift):
             </p>
-            <div className={styles.tableWrap}>
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling table must be reachable by keyboard (WCAG 2.1.1) */}
+            <section className={styles.tableWrap} tabIndex={0} aria-label="Chance table">
               <table className={styles.table}>
                 <thead>
                   <tr>
@@ -201,7 +202,7 @@ export default function HowPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </section>
             <p className="source">
               Model, not a prediction. Crypto gaps and jumps; makers price above the model for that.
             </p>
@@ -252,7 +253,8 @@ export default function HowPage() {
               </a>
               . Every cover page shows its signed proof, and this prints any cover from chain:
             </p>
-            <pre className={styles.code}>
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling code block must be reachable by keyboard (WCAG 2.1.1) */}
+            <pre className={styles.code} tabIndex={0}>
               <code>node apps/keeper/src/cli.ts show --cover &lt;address&gt;</code>
             </pre>
             <p>

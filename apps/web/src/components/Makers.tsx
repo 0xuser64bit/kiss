@@ -88,7 +88,8 @@ export function Makers() {
         {MAKER_URLS.length === 0 ? (
           <p className="notice">No makers are configured for this deployment.</p>
         ) : (
-          <div className={`${styles.table} ${styles.flush}`}>
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling table must be reachable by keyboard (WCAG 2.1.1)
+          <section className={`${styles.table} ${styles.flush}`} tabIndex={0} aria-label="Makers">
             <table>
               <thead>
                 <tr>
@@ -207,7 +208,7 @@ export function Makers() {
                 )}
               </tbody>
             </table>
-          </div>
+          </section>
         )}
         <p className="source">
           Free balances and covers: {COVER_CLUSTER_LABEL} reads. Settled result: premiums kept on
