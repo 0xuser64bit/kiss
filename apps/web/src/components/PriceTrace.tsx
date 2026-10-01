@@ -36,8 +36,15 @@ export function PriceTrace(props: {
   if (series.length === 0) {
     return <p className={styles.waiting}>Waiting for the first live price…</p>;
   }
-  const t0 = Math.min(...series.map((x) => x.t));
-  const t1 = Math.max(...series.map((x) => x.t), t0 + 60);
+  // A short window is drawn whole, so the line advances across it toward the close; a long one
+  // is drawn from when this page opened, the only stretch it has prices for.
+  const whole = props.windowEnd - props.windowStart <= 7_200;
+  const t0 = whole
+    ? Math.min(props.windowStart, ...series.map((x) => x.t))
+    : Math.min(...series.map((x) => x.t));
+  const t1 = whole
+    ? Math.max(props.windowEnd, ...series.map((x) => x.t))
+    : Math.max(...series.map((x) => x.t), t0 + 60);
   const values = [...series.map((x) => x.p), props.trigger];
   let lo = Math.min(...values);
   let hi = Math.max(...values);
@@ -104,7 +111,7 @@ export function PriceTrace(props: {
       </svg>
       <figcaption className="source">
         Live Pyth price since you opened this page, against the trigger; the shaded band is the
-        cover’s window.
+        cover’s window{whole ? ', drawn whole' : ''}.
       </figcaption>
     </figure>
   );
