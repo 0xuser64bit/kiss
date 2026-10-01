@@ -4,6 +4,7 @@ import { askFor, DEFAULT_POLICY, premiumFor, touchProbability, triggerFor } from
 import {
   associatedTokenAddress,
   type ConfigAccount,
+  confirmSignature,
   coverPda,
   FEEDS,
   fetchConfig,
@@ -119,6 +120,12 @@ function explainFailure(error: unknown, logs: readonly string[] = []): string {
   }
   if (/insufficient (funds|lamports)|0x1\b/i.test(message)) {
     return 'The wallet does not hold enough USDC or SOL for this cover.';
+  }
+  if (/expired before it was confirmed/.test(message)) {
+    return 'The network never confirmed the transaction, so nothing was charged. Ask for quotes again.';
+  }
+  if (/\b429\b|too many requests/i.test(message)) {
+    return `The ${COVER_CLUSTER_LABEL} RPC is busy. Nothing was charged; try again in a few seconds.`;
   }
   return `The transaction failed: ${message}`;
 }
@@ -415,19 +422,19 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
         );
         const sent = await wallet.sendTransaction(tx, connection);
         setPurchase({ state: 'confirming', maker: offer.name });
-        const result = await connection.confirmTransaction(
-          { signature: sent, blockhash, lastValidBlockHeight },
-          'confirmed',
-        );
-        if (result.value.err) {
-          const status = await connection.getTransaction(sent, {
-            maxSupportedTransactionVersion: 0,
-            commitment: 'confirmed',
-          });
-          throw Object.assign(new Error(JSON.stringify(result.value.err)), {
-            error: result.value.err,
-            logs: status?.meta?.logMessages ?? [],
-          });
+        // Confirmed by polling the signature's status over HTTP, never by a WebSocket: a blocked
+        // or throttled socket left web3.js waiting out the blockhash and reporting "expired"
+        // for a fill that had landed.
+        try {
+          await confirmSignature(connection, sent, lastValidBlockHeight);
+        } catch (e) {
+          if ((e as { error?: unknown }).error) {
+            const status = await connection
+              .getTransaction(sent, { maxSupportedTransactionVersion: 0, commitment: 'confirmed' })
+              .catch(() => null);
+            throw Object.assign(e as Error, { logs: status?.meta?.logMessages ?? [] });
+          }
+          throw e;
         }
         const cover = coverPda(DEPLOYMENT.programId, quote.maker, quote.nonce).toBase58();
         setPurchase({

@@ -4,6 +4,7 @@ import { touchProbability } from '@kiss/pricing';
 import {
   associatedTokenAddress,
   type CoverAccount,
+  confirmSignature,
   createAssociatedTokenAccountIdempotentIx,
   fetchCover,
   findKissError,
@@ -489,11 +490,7 @@ function ProveYourself(props: {
       }
       tx.add(proveTouchIx(DEPLOYMENT, address, pushFeedAddress(c.feedId), ata));
       const sig = await wallet.sendTransaction(tx, connection);
-      const { value } = await connection.confirmTransaction(
-        { signature: sig, blockhash, lastValidBlockHeight },
-        'confirmed',
-      );
-      if (value.err) throw Object.assign(new Error('the proof failed'), { error: value.err });
+      await confirmSignature(connection, sig, lastValidBlockHeight);
     } catch (e) {
       const kiss = findKissError((e as { error?: unknown }).error ?? e, [(e as Error).message]);
       setMessage(
@@ -658,12 +655,7 @@ function Settle({
               lastValidBlockHeight,
             }).add(settleExpiredIx(DEPLOYMENT.programId, address, c.maker));
             const sig = await wallet.sendTransaction(tx, connection);
-            const { value } = await connection.confirmTransaction(
-              { signature: sig, blockhash, lastValidBlockHeight },
-              'confirmed',
-            );
-            if (value.err)
-              throw Object.assign(new Error('settlement failed'), { error: value.err });
+            await confirmSignature(connection, sig, lastValidBlockHeight);
             setMessage(undefined);
             setState('idle');
             onDone();
