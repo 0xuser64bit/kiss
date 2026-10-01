@@ -1,8 +1,15 @@
 # Kiss
 
+![Kiss: set a kiss at your liquidation price](apps/web/app/opengraph-image.png)
+
 **Set a kiss at your liquidation price.** Liquidation cover for Solana perps: a fully
 collateralized contract that pays you if the price touches your trigger. Competing makers quote it,
 and anyone can resolve it with a signed Pyth price.
+
+**Try it in a minute** at [setakiss.vercel.app](https://setakiss.vercel.app), no extension needed:
+Get covered → Connect wallet → Burner wallet → "Get test USDC" → "Watch one pay out" → Get signed
+quotes → Buy. Then open your cover and watch: when Pyth's price touches the trigger, the keeper
+posts the signed price and the buyer is paid in the same instruction, on screen.
 
 > **Status, 1 Oct 2026: live at [setakiss.vercel.app](https://setakiss.vercel.app), on Solana
 > devnet, hosted for $0.**
