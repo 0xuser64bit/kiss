@@ -16,7 +16,7 @@ import {
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
 import { coverPrice, feedName, findProof, phase, proofGap } from '@/lib/covers';
 import { loadPrices } from '@/lib/data';
@@ -58,6 +58,14 @@ function Cover({ address }: { address: PublicKey }) {
   );
   const prices = usePoll(loadPrices, 2_000, 'prices');
   const c = cover.data;
+  // A cover that trips while it is on screen gets its moment: the buyer was just paid.
+  const lastStatus = useRef<CoverAccount['status']>(undefined);
+  const [justTripped, setJustTripped] = useState(false);
+  useEffect(() => {
+    if (!c) return;
+    if (lastStatus.current === 'armed' && c.status === 'tripped') setJustTripped(true);
+    lastStatus.current = c.status;
+  }, [c]);
   const proof = usePoll(
     c?.status === 'tripped' ? () => findProof(connection, DEPLOYMENT.programId, address) : null,
     600_000,
@@ -112,6 +120,21 @@ function Cover({ address }: { address: PublicKey }) {
           <span>{stageLine(c, stage, now)}</span>
         </p>
       </header>
+
+      {justTripped ? (
+        <div className={styles.celebrate} role="status">
+          <KissLoader progress={1} size={72} label="Touched" />
+          <div>
+            <p className={styles.celebrateTitle}>Touched. The buyer was just paid.</p>
+            <p>
+              Pyth printed ${price(coverPrice(c, c.tripPrice))} at {utc(c.tripPublishTime)}, the
+              keeper posted the signed price, and the program sent{' '}
+              <span className={styles.paid}>{usdc(c.payout)} USDC</span> to the buyer in the same
+              instruction.
+            </p>
+          </div>
+        </div>
+      ) : null}
 
       <div className={styles.grid}>
         <div className={styles.main}>

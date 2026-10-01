@@ -12,13 +12,14 @@ import { coverPrice, feedName, findProof } from '@/lib/covers';
 import { loadPrices, MARKETS, type Market } from '@/lib/data';
 import { confidence, distance, percent, price, short, usdc, utc } from '@/lib/format';
 import { usePoll } from '@/lib/hooks';
+import { WINDOWS, type WindowKey } from '@/lib/terms';
 import { ArrowIcon, ExternalIcon } from './Icons';
 import styles from './Landing.module.css';
 import { Segmented } from './Segmented';
 
 const LEVERAGE = ['3', '5', '10', '20'] as const;
-const WINDOWS = { '1 h': 3_600, '24 h': 86_400, '3 d': 259_200, '7 d': 604_800 } as const;
-type WindowKey = keyof typeof WINDOWS;
+// The hero reads out the windows a position is held over; the ticket also offers 10 minutes.
+const HERO_WINDOWS = ['1 h', '24 h', '3 d', '7 d'] as const satisfies readonly WindowKey[];
 /**
  * A new Jupiter position's liquidation sits at 1/leverage from entry, less what the venue keeps:
  * the 0.06% open and close fees and its 500x maintenance margin (RESEARCH.md §4). Borrow fees,
@@ -104,7 +105,7 @@ export function RiskInstrument() {
           legend="Window"
           showLegend
           value={windowKey}
-          options={(Object.keys(WINDOWS) as WindowKey[]).map((w) => ({ value: w, label: w }))}
+          options={HERO_WINDOWS.map((w) => ({ value: w, label: w }))}
           onChange={setWindowKey}
         />
       </div>

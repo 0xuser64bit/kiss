@@ -3,7 +3,13 @@
 // well-formed values pass; anything else falls back to the ticket's defaults.
 import type { Market } from './data';
 
-export const WINDOWS = { '1 h': 3_600, '24 h': 86_400, '3 d': 259_200, '7 d': 604_800 } as const;
+export const WINDOWS = {
+  '10 m': 600,
+  '1 h': 3_600,
+  '24 h': 86_400,
+  '3 d': 259_200,
+  '7 d': 604_800,
+} as const;
 export type WindowKey = keyof typeof WINDOWS;
 
 export interface Terms {
@@ -25,7 +31,7 @@ export function parseTerms(query: Record<string, string | string[] | undefined>)
   const trigger = one(query.trigger);
   if (trigger && /^\d{1,9}(\.\d{1,2})?$/.test(trigger) && Number(trigger) > 0)
     terms.trigger = trigger;
-  const windowKey = one(query.window)?.replace(/^(\d+)\s*([hd])$/, '$1 $2');
+  const windowKey = one(query.window)?.replace(/^(\d+)\s*([mhd])$/, '$1 $2');
   if (windowKey && windowKey in WINDOWS) terms.windowKey = windowKey as WindowKey;
   const payout = one(query.payout);
   if (payout && /^\d{1,9}(\.\d{1,6})?$/.test(payout)) terms.payout = payout;

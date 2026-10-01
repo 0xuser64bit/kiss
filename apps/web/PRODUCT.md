@@ -11,7 +11,9 @@ web
 - **Primary: a perps trader with a live leveraged position** (3–10x on Jupiter Perps; Phoenix later)
   who wants to cover a specific window: overnight, a weekend, an FOMC or CPI print. They arrive
   with a wallet, want to know how likely their liquidation is, and may buy cover in one
-  transaction. The first screen serves this person first (owner, 27 Sep 2026).
+  transaction. The first screen serves this person first (owner, 27 Sep 2026): since 2 Oct it is
+  the landing page, whose live instrument gives the chance of liquidation for a long or short at
+  3x to 20x and opens the ticket (/cover) on those terms.
 - **Makers**: anyone selling fully collateralized tail risk for a premium. During the hackathon,
   two bots the team runs with different volatility models.
 - **Judges** of the Solana Foundation Perps and Prediction Markets hackathon, scoring "could this be
@@ -20,7 +22,7 @@ web
 ## Product Purpose
 
 Kiss is liquidation cover for perpetual-futures traders on Solana. A trader picks a trigger price at
-or just before their liquidation price, a window (one hour to seven days) and a payout; competing
+or just before their liquidation price, a window (ten minutes to seven days) and a payout; competing
 makers quote a premium over signed RFQ; one transaction buys the cover and escrows the whole payout
 on-chain. If Pyth's price touches the trigger in the window, anyone can post the signed price that
 proves it and the buyer is paid in the same instruction; otherwise the escrow returns to the maker

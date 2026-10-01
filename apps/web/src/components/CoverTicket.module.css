@@ -248,6 +248,30 @@
   background: var(--panel-3);
 }
 
+/* The test-cluster shortcut to a cover that resolves while you watch. */
+.demo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: calc(var(--space-2) * -1);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius);
+  background: var(--accent-wash);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.demo b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.demo :global(.btn) {
+  flex: none;
+}
+
 /* The window tiles. */
 .windows {
   display: grid;
@@ -265,7 +289,7 @@
 
 .tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -273,7 +297,8 @@
   position: relative;
   display: grid;
   gap: 1px;
-  padding: 9px var(--space-3) 10px;
+  min-width: 0;
+  padding: 9px 10px 10px;
   border: 1px solid var(--rung-strong);
   border-radius: var(--radius);
   background: var(--ground);
@@ -655,7 +680,7 @@
   }
 
   .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .summary dd {

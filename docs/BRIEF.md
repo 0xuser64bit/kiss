@@ -18,7 +18,7 @@ building a real product, not a throwaway demo, but the deadline is fixed.
 
 Kiss is liquidation cover for perpetual-futures traders on Solana. A trader with a leveraged
 position sets a **trigger price** at, or just before, their liquidation price and picks a **window**
-(one hour to seven days). Competing **makers** quote, over signed RFQ, a price for a contract that pays
+(ten minutes to seven days). Competing **makers** quote, over signed RFQ, a price for a contract that pays
 a fixed USDC **payout** if the Pyth price touches the trigger during the window. One transaction buys
 it, and at that moment the whole payout is escrowed on-chain. If the price touches, **anyone** can
 post the signed Pyth price that proves it, and the program pays the buyer in the same instruction. If

@@ -443,6 +443,18 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
     [connection, wallet, balance.refresh],
   );
 
+  // A cover a visitor can watch resolve: a 0.15% move inside ten minutes touches more often than
+  // not, and the keeper proves it within seconds. Test clusters only; it's test money.
+  const demo = () => {
+    if (!spot) return;
+    linked.current = true;
+    setMode('manual');
+    setDirection('down');
+    setTriggerInput(roundTrigger(spot.price * 0.9985, 'down'));
+    setWindowKey('10 m');
+    setPayoutInput('10');
+  };
+
   const pickMarket = (m: Market) => {
     if (m === market && mode === 'manual') return;
     setMode('manual');
@@ -485,6 +497,18 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
               Model: σ {Math.round(sigma * 100)}%, no drift. A model, not a prediction.
             </p>
           </header>
+
+          {CLUSTER !== 'mainnet' ? (
+            <div className={styles.demo}>
+              <p>
+                <b>Watch one pay out.</b> Cover a 0.15% dip over 10 minutes, roughly a coin flip
+                under the model, and watch the keeper prove a touch within seconds.
+              </p>
+              <button type="button" className="btn btn-sm" disabled={!spot} onClick={demo}>
+                Set it up
+              </button>
+            </div>
+          ) : null}
 
           <div className={styles.block}>
             <Segmented

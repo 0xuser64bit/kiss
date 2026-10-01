@@ -35,6 +35,10 @@ describe('parseTerms', () => {
     expect(parseTerms({ trigger: '123.456' })).toEqual({});
   });
 
+  it('reads the ten-minute window', () => {
+    expect(parseTerms({ window: '10m' })).toEqual({ windowKey: '10 m' });
+  });
+
   it('takes the first of repeated parameters', () => {
     expect(parseTerms({ market: ['BTC', 'SOL'] })).toEqual({ market: 'BTC' });
   });

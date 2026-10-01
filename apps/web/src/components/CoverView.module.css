@@ -92,6 +92,35 @@
   white-space: nowrap;
 }
 
+/* The moment a watched cover trips. */
+.celebrate {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--rung));
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--ok) 7%, var(--panel));
+  color: var(--ink-2);
+  animation: arrive 520ms var(--ease);
+}
+
+.celebrateTitle {
+  margin-bottom: var(--space-1);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
 /* The live readout. */
 .live {
   display: grid;
