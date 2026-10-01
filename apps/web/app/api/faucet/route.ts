@@ -17,6 +17,10 @@ import { logUpstreamError, WEB_TRUST_PROXY } from '@/server/env';
 import { DEVNET_GENESIS, faucetConfig, topUp } from '@/server/faucet';
 import { throttle } from '@/server/throttle';
 
+// A grant waits for its devnet transaction to confirm, a few seconds as a rule: room for a slow RPC
+// within any host's limit for a function.
+export const maxDuration = 30;
+
 const config = faucetConfig(process.env);
 const connection = new Connection(RPC_URL, 'confirmed');
 // Per client (behind a trusted proxy): two grants in ten minutes. Across everyone: a burst of five,
