@@ -71,7 +71,7 @@ required.
 
 ```bash
 pnpm install
-pnpm check            # lint, typecheck, 129 TypeScript tests, program build and 94 Rust tests
+pnpm check            # lint, typecheck, 130 TypeScript tests, program build and 94 Rust tests
 pnpm e2e:local        # the whole system on an offline validator, checked step by step
 ```
 
