@@ -1,9 +1,6 @@
-.page {
-  display: grid;
-  gap: var(--space-6);
-  max-width: 920px;
-  margin: 0 auto;
-  padding: var(--space-5) var(--space-5) var(--space-7);
+.loading {
+  place-items: center;
+  min-height: 50vh;
 }
 
 .head {
@@ -12,21 +9,42 @@
 }
 
 .crumb {
+  display: flex;
+  gap: var(--space-2);
   color: var(--ink-3);
   font-size: var(--text-sm);
 }
 
+.crumb a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.crumb a:hover {
+  color: var(--ink);
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
 .title {
-  font-size: var(--text-3xl);
-  font-weight: 500;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-size: clamp(1.875rem, 3.4vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
 }
 
 .trigger {
-  color: var(--accent-ink);
+  color: var(--accent);
   font-family: var(--font-mono);
   font-weight: 600;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
 }
 
 .state {
@@ -37,21 +55,128 @@
   color: var(--ink-2);
 }
 
-.live {
+.grid {
   display: grid;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  gap: var(--space-5);
+  align-items: start;
 }
 
-.facts,
+.main,
+.aside {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.aside {
+  position: sticky;
+  top: calc(var(--header-h) + var(--space-5));
+}
+
+.cardTitle {
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.red {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.paid {
+  color: var(--ok);
+  font-family: var(--font-mono);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The live readout. */
+.live {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+}
+
+.facts div {
+  display: grid;
+  gap: var(--space-1);
+  padding-right: var(--space-4);
+}
+
+.facts dt {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.timeline {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.track {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--panel-3);
+}
+
+.track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ink-2);
+  transition: width 1s linear;
+}
+
+/* The proof. */
+.proof {
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: 1px solid var(--accent-line);
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgb(255 61 87 / 0.08), transparent 60%), var(--panel);
+  box-shadow: var(--lift);
+}
+
+.proof h2 {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.proofLead {
+  max-width: 64ch;
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+  line-height: 1.6;
+}
+
 .proofFacts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0;
   margin: 0;
-  border-top: 1px solid var(--rung);
+  border-top: 1px solid var(--rung-strong);
 }
 
-.facts div,
 .proofFacts div {
   display: grid;
   gap: 2px;
@@ -59,47 +184,13 @@
   border-bottom: 1px solid var(--rung);
 }
 
-.facts dt,
 .proofFacts dt {
   color: var(--ink-3);
   font-size: var(--text-xs);
 }
 
-.facts dd,
 .proofFacts dd {
   margin: 0;
-  font-size: var(--text-lg);
-}
-
-.proof {
-  display: grid;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--rung));
-  border-radius: 10px;
-  background: var(--panel);
-}
-
-.proof h2 {
-  font-size: var(--text-2xl);
-}
-
-.proofLead {
-  max-width: 68ch;
-  color: var(--ink-2);
-}
-
-.proofLead :global(.mono) {
-  color: var(--accent-ink);
-  font-weight: 600;
-}
-
-.proofFacts {
-  border-top-color: var(--rung-strong);
-}
-
-.proofFacts dd {
-  font-size: var(--text-md);
 }
 
 .verify {
@@ -122,49 +213,25 @@
 .outcome {
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-5);
-  border: 1px solid var(--rung-strong);
-  border-radius: 10px;
+  padding: var(--space-6);
 }
 
 .outcome h2 {
-  font-size: var(--text-xl);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 .outcome p {
-  max-width: 68ch;
+  max-width: 64ch;
   color: var(--ink-2);
 }
 
-.sectionTitle {
-  margin-bottom: var(--space-3);
-  font-size: var(--text-lg);
-}
-
-.terms {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-
-.terms th,
-.terms td {
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--rung);
-  text-align: left;
-  vertical-align: top;
-}
-
-.terms th {
-  width: 190px;
-  padding-right: var(--space-4);
-  color: var(--ink-3);
-  font-weight: 500;
-}
-
-.terms td {
-  overflow-wrap: anywhere;
-  color: var(--ink);
+.chart {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
 }
 
 .prove {
@@ -172,21 +239,18 @@
   gap: var(--space-3);
   justify-items: start;
   padding: var(--space-5);
-  border: 1px solid var(--rung-strong);
-  border-radius: 10px;
   color: var(--ink-2);
 }
 
-.prove .sectionTitle {
-  margin: 0;
+.prove .cardTitle {
   color: var(--ink);
 }
 
-.proveLead {
+.prove > p {
   max-width: 68ch;
 }
 
-.prove b {
+.tick b {
   color: var(--ink);
   font-weight: 600;
 }
@@ -196,28 +260,162 @@
   color: var(--ink);
 }
 
+/* The touch timeline. */
+.touch {
+  position: relative;
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-8) 0 0;
+}
+
+.touchTrack {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--panel-3);
+}
+
+.touchTrack span {
+  display: block;
+  width: calc(var(--at) * 100%);
+  height: 100%;
+  background: linear-gradient(90deg, var(--rung-strong), var(--accent));
+}
+
+.touchMark {
+  position: absolute;
+  top: calc(var(--space-8) - 16px);
+  left: calc(var(--at) * 100%);
+  color: var(--accent);
+  transform: translateX(-50%);
+}
+
+.touchLabel {
+  position: absolute;
+  top: 0;
+  left: clamp(0px, calc(var(--at) * 100% - 90px), calc(100% - 180px));
+  display: grid;
+  width: 180px;
+  line-height: 1.35;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.touchEnds {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.touchEnds b,
+.touchLabel b {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+/* Terms. */
+.terms {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.terms dl {
+  display: grid;
+  margin: 0;
+}
+
+.terms dl div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--rung);
+}
+
+.terms dl div:last-child {
+  border-bottom: 0;
+}
+
+.terms dt {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.terms dd {
+  margin: 0;
+  font-size: var(--text-sm);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.terms dd a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  text-decoration: none;
+}
+
+.terms dd a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
 .settle {
   display: grid;
   gap: var(--space-3);
   justify-items: start;
+  padding: var(--space-5);
+  border-color: color-mix(in srgb, var(--warn) 40%, var(--rung));
   color: var(--ink-2);
   font-size: var(--text-sm);
 }
 
-@media (max-width: 640px) {
-  .page {
-    padding: var(--space-4) var(--space-4) var(--space-6);
+.settle .cardTitle {
+  color: var(--ink);
+}
+
+.facts div + div {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--rung);
+}
+
+@media (max-width: 1000px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .title {
-    font-size: var(--text-2xl);
+  .aside {
+    position: static;
+  }
+}
+
+@media (max-width: 640px) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) 0;
+  }
+
+  .facts div:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .facts dd {
+    font-size: var(--text-xl);
   }
 
   .proof {
-    padding: var(--space-4);
+    padding: var(--space-5);
   }
 
-  .terms th {
-    width: 38%;
+  .proof h2 {
+    font-size: var(--text-2xl);
   }
 }

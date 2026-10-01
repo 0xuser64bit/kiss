@@ -5,12 +5,15 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import type { PublicKey } from '@solana/web3.js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { COVER_CLUSTER_LABEL, DEPLOYMENT } from '@/lib/config';
 import { coverPrice, feedName, phase } from '@/lib/covers';
 import { duration, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
+import { KissMark } from './Brand';
+import { ArrowIcon } from './Icons';
 import styles from './MyCovers.module.css';
+import { PageHead } from './PageHead';
 
 const ORDER = { armed: 0, tripped: 1, expired: 2 } as const;
 
@@ -28,26 +31,36 @@ export function MyCovers() {
     (a, b) =>
       ORDER[a.cover.status] - ORDER[b.cover.status] || b.cover.windowEnd - a.cover.windowEnd,
   );
+  const sum = (status: CoverAccount['status'], pick: (c: CoverAccount) => bigint) =>
+    sorted.filter((c) => c.cover.status === status).reduce((s, c) => s + pick(c.cover), 0n);
+  const count = (status: CoverAccount['status']) =>
+    sorted.filter((c) => c.cover.status === status).length;
 
   return (
-    <div className={styles.page}>
-      <div className={styles.head}>
-        <h1>My covers</h1>
+    <div className="frame page">
+      <PageHead
+        title="My covers"
+        lead={`Every cover this wallet bought on ${COVER_CLUSTER_LABEL}, read from chain every 10 seconds. Nothing here is stored by Kiss.`}
+      >
         <Lookup />
-      </div>
+      </PageHead>
+
       {!publicKey ? (
-        <div className={styles.empty}>
-          <p>Connect the wallet you bought with to see its covers on {COVER_CLUSTER_LABEL}.</p>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => window.dispatchEvent(new Event('kiss:connect'))}
-          >
-            Connect wallet
-          </button>
-        </div>
+        <Empty
+          title="Connect the wallet you bought with"
+          body={`Its covers on ${COVER_CLUSTER_LABEL} appear here, armed ones first. Any cover can also be opened by its address, above.`}
+          action={
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => window.dispatchEvent(new Event('kiss:connect'))}
+            >
+              Connect wallet
+            </button>
+          }
+        />
       ) : covers.loading && !covers.data ? (
-        <div className={styles.rows} aria-busy="true">
+        <div className={`card ${styles.rows}`} aria-busy="true">
           {[0, 1, 2].map((i) => (
             <span key={i} className="skeleton" style={{ height: 44 }} />
           ))}
@@ -57,22 +70,66 @@ export function MyCovers() {
           <strong>Couldn’t read covers from {COVER_CLUSTER_LABEL}.</strong> {covers.error}
         </p>
       ) : sorted.length === 0 ? (
-        <div className={styles.empty}>
-          <p>
-            No covers for {short(key ?? '')} yet. A cover starts on the ladder: pick a trigger, get
-            two signed offers, buy one.
-          </p>
-          <Link className="btn btn-primary" href="/cover">
-            Open the ladder
-          </Link>
-        </div>
+        <Empty
+          title="No covers yet"
+          body={`No covers for ${short(key ?? '')} on ${COVER_CLUSTER_LABEL}. A cover takes a minute: pick a trigger, take the best of two signed quotes, buy it in one transaction.`}
+          action={
+            <Link className="btn btn-primary" href="/cover">
+              Get covered
+              <ArrowIcon />
+            </Link>
+          }
+        />
       ) : (
-        <CoverTable covers={sorted} now={now} />
+        <section className={`card ${styles.blotterCard}`} aria-label="Covers">
+          <dl className={styles.totals}>
+            <div>
+              <dt>
+                <span className="status" data-status="armed">
+                  Armed
+                </span>
+              </dt>
+              <dd>
+                <b className="mono">{usdc(sum('armed', (c) => c.payout))}</b> USDC escrowed for you
+                across {count('armed')}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <span className="status" data-status="tripped">
+                  Tripped
+                </span>
+              </dt>
+              <dd>
+                <b className="mono">{usdc(sum('tripped', (c) => c.payout))}</b> USDC paid to you
+                across {count('tripped')}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <span className="status" data-status="expired">
+                  Expired
+                </span>
+              </dt>
+              <dd>
+                <b className="mono">{count('expired')}</b> ran their window without a touch
+              </dd>
+            </div>
+          </dl>
+          <CoverTable covers={sorted} now={now} />
+        </section>
       )}
-      <p className="source">
-        Covers on {COVER_CLUSTER_LABEL}, read from chain every 10 seconds. Nothing here is stored by
-        Kiss.
-      </p>
+    </div>
+  );
+}
+
+function Empty(props: { title: string; body: string; action: ReactNode }) {
+  return (
+    <div className={`card ${styles.empty}`}>
+      <KissMark size={56} className={styles.emptyMark} />
+      <h2>{props.title}</h2>
+      <p>{props.body}</p>
+      {props.action}
     </div>
   );
 }
@@ -83,26 +140,28 @@ export function CoverTable(props: {
   now: number;
 }) {
   return (
-    <table className={styles.blotter}>
-      <thead>
-        <tr>
-          <th scope="col">Status</th>
-          <th scope="col">Cover</th>
-          <th scope="col">Window</th>
-          <th scope="col" className={styles.num}>
-            Payout
-          </th>
-          <th scope="col" className={styles.num}>
-            Premium
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {props.covers.map(({ address, cover }) => (
-          <Row key={address.toBase58()} address={address} cover={cover} now={props.now} />
-        ))}
-      </tbody>
-    </table>
+    <div className={styles.scroll}>
+      <table className={styles.blotter}>
+        <thead>
+          <tr>
+            <th scope="col">Status</th>
+            <th scope="col">Cover</th>
+            <th scope="col">Window</th>
+            <th scope="col" className={styles.num}>
+              Payout
+            </th>
+            <th scope="col" className={styles.num}>
+              Premium
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {props.covers.map(({ address, cover }) => (
+            <Row key={address.toBase58()} address={address} cover={cover} now={props.now} />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -126,6 +185,7 @@ function Row({ address, cover: c, now }: { address: PublicKey; cover: CoverAccou
         </span>
       </td>
       <td>
+        {/* The link stretches over the whole row, so any part of it opens the cover. */}
         <Link href={`/covers/${address.toBase58()}`} className={styles.cover}>
           {feedName(c.feedId)} {c.direction === 'down' ? '≤' : '≥'}{' '}
           <span className="mono">${price(coverPrice(c, c.barrier))}</span>
@@ -155,7 +215,9 @@ function Lookup() {
       <input
         id="lookup"
         className="input"
-        placeholder="Look up any cover by address"
+        placeholder="Open any cover by its address"
+        autoComplete="off"
+        spellCheck={false}
         value={value}
         onChange={(e) => setValue(e.target.value)}
       />

@@ -1,60 +1,103 @@
-.page {
+.layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-7);
-  max-width: 760px;
-  margin: 0 auto;
-  padding: var(--space-6) var(--space-5) var(--space-7);
+  grid-template-columns: 220px minmax(0, 720px);
+  gap: var(--space-8);
+  align-items: start;
 }
 
-.page section {
+.toc {
+  position: sticky;
+  top: calc(var(--header-h) + var(--space-6));
   display: grid;
   gap: var(--space-3);
 }
 
-.page h2 {
-  font-size: var(--text-xl);
+.toc ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--rung);
+  list-style: none;
 }
 
-.page p,
-.page li,
-.page dd {
-  max-width: 68ch;
-  color: var(--ink-2);
-  font-size: var(--text-lg);
-  line-height: 1.6;
+.toc a {
+  display: block;
+  margin-left: -1px;
+  padding: 6px var(--space-3);
+  border-left: 1px solid transparent;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  text-decoration: none;
+  transition:
+    color 160ms var(--ease),
+    border-color 160ms var(--ease);
 }
 
-.head {
+.toc a:hover {
+  border-left-color: var(--accent);
+  color: var(--ink);
+}
+
+.article {
+  display: grid;
+  gap: var(--space-8);
+}
+
+.article section {
   display: grid;
   gap: var(--space-4);
 }
 
-.head h1 {
+.article h2 {
+  font-family: var(--font-display);
   font-size: var(--text-3xl);
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.article p,
+.article li,
+.article dd {
+  color: var(--ink-2);
+  font-size: var(--text-lg);
+  line-height: 1.7;
 }
 
 /* Addresses and commands are long unbroken words; let them wrap on a phone. */
-.page code {
+.article code {
   overflow-wrap: anywhere;
-}
-
-.page .lead {
-  color: var(--ink);
 }
 
 .steps {
   display: grid;
   gap: var(--space-4);
   margin: 0;
-  padding-left: 1.4em;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
 }
 
-.steps li::marker {
-  color: var(--ink-3);
+.steps li {
+  position: relative;
+  padding-left: 44px;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 2px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--rung-strong);
+  border-radius: 50%;
+  color: var(--ink-2);
   font-family: var(--font-mono);
+  font-size: var(--text-xs);
 }
 
 .steps b,
@@ -65,9 +108,26 @@
 
 .rules {
   display: grid;
-  gap: var(--space-1);
+  gap: var(--space-2);
   margin: 0;
-  padding-left: 1.2em;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--rung);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  list-style: none;
+}
+
+.rules li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  font-size: var(--text-md);
+}
+
+.rules svg {
+  color: var(--ok);
+  transform: translateY(2px);
 }
 
 .tableWrap {
@@ -82,7 +142,7 @@
 
 .table th,
 .table td {
-  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) 0;
   border-bottom: 1px solid var(--rung);
   text-align: right;
 }
@@ -104,23 +164,64 @@
 
 .limits {
   display: grid;
-  grid-template-columns: 150px 1fr;
-  gap: var(--space-3) var(--space-5);
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: var(--space-4) var(--space-5);
   margin: 0;
+}
+
+.limits dt {
+  font-size: var(--text-lg);
+  line-height: 1.7;
 }
 
 .limits dd {
   margin: 0;
 }
 
+.code {
+  margin: 0;
+  overflow-x: auto;
+  padding: var(--space-4);
+  border: 1px solid var(--rung);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 1000px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .toc {
+    position: static;
+  }
+}
+
 @media (max-width: 640px) {
-  .page {
-    padding: var(--space-5) var(--space-4) var(--space-6);
+  .article {
+    gap: var(--space-7);
+  }
+
+  .article h2 {
+    font-size: var(--text-2xl);
+  }
+
+  .article p,
+  .article li,
+  .article dd {
+    font-size: var(--text-md);
   }
 
   .limits {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
+  }
+
+  .limits dt {
+    font-size: var(--text-md);
   }
 
   .limits dd {

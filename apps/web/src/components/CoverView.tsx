@@ -22,7 +22,9 @@ import { coverPrice, feedName, findProof, phase, proofGap } from '@/lib/covers';
 import { loadPrices } from '@/lib/data';
 import { confidence, distance, duration, percent, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
+import { KissLoader, KissMark } from './Brand';
 import styles from './CoverView.module.css';
+import { CheckIcon, CopyIcon, ExternalIcon } from './Icons';
 import { PriceTrace } from './PriceTrace';
 
 export function CoverView({ address }: { address: string }) {
@@ -35,7 +37,7 @@ export function CoverView({ address }: { address: string }) {
   }, [address]);
   if (!key) {
     return (
-      <div className={styles.page}>
+      <div className="frame page">
         <p className="notice" data-tone="warn">
           <strong>That isn’t a cover address.</strong> A cover address is a base58 public key, like
           the one in your transaction.
@@ -64,15 +66,14 @@ function Cover({ address }: { address: PublicKey }) {
 
   if (cover.loading && !c) {
     return (
-      <div className={styles.page} aria-busy="true">
-        <span className="skeleton" style={{ width: 280, height: 28 }} />
-        <span className="skeleton" style={{ height: 160 }} />
+      <div className={`frame page ${styles.loading}`}>
+        <KissLoader label="Reading the cover from chain" size={72} />
       </div>
     );
   }
   if (!c) {
     return (
-      <div className={styles.page}>
+      <div className="frame page">
         <p className="notice" data-tone="warn">
           <strong>
             No cover at {short(address, 6)} on {COVER_CLUSTER_LABEL}.
@@ -90,15 +91,20 @@ function Cover({ address }: { address: PublicKey }) {
   const stage = phase(c, now);
 
   return (
-    <div className={styles.page}>
+    <div className="frame page">
       <header className={styles.head}>
-        <p className={styles.crumb}>
-          <Link href="/covers">My covers</Link> / <span className="mono">{short(address, 6)}</span>
-        </p>
-        <h1 className={styles.title}>
-          {feed} {c.direction === 'down' ? 'at or below' : 'at or above'}{' '}
-          <span className={styles.trigger}>${price(trigger)}</span>
-        </h1>
+        <nav className={styles.crumb} aria-label="Breadcrumb">
+          <Link href="/covers">My covers</Link>
+          <span aria-hidden="true">/</span>
+          <span className="mono">{short(address, 6)}</span>
+        </nav>
+        <div className={styles.titleRow}>
+          <h1 className={styles.title}>
+            {feed} {c.direction === 'down' ? 'at or below' : 'at or above'}{' '}
+            <span className={styles.trigger}>${price(trigger)}</span>
+          </h1>
+          <CopyLink />
+        </div>
         <p className={styles.state}>
           <span className="status" data-status={c.status}>
             {c.status}
@@ -107,44 +113,116 @@ function Cover({ address }: { address: PublicKey }) {
         </p>
       </header>
 
-      {c.status === 'tripped' ? (
-        <ProofCard cover={c} address={address} proof={proof.data} loading={proof.loading} />
-      ) : c.status === 'expired' ? (
-        <section className={styles.outcome}>
-          <h2>Expired</h2>
-          <p>
-            No signed price proved a touch before {utc(proofDeadline(c), true)}, so the{' '}
-            {usdc(c.payout)} USDC escrow was credited back to the maker. That is the cover’s other
-            outcome, settled by anyone.
-          </p>
-        </section>
-      ) : (
-        <LiveReadout cover={c} spot={spot?.price} now={now} stage={stage} market={market} />
-      )}
+      <div className={styles.grid}>
+        <div className={styles.main}>
+          {c.status === 'tripped' ? (
+            <ProofCard cover={c} address={address} proof={proof.data} loading={proof.loading} />
+          ) : c.status === 'expired' ? (
+            <section className={`card ${styles.outcome}`}>
+              <h2>Expired, settled to the maker</h2>
+              <p>
+                No signed price proved a touch before {utc(proofDeadline(c), true)}, so the{' '}
+                {usdc(c.payout)} USDC escrow was credited back to the maker. That is the cover’s
+                other outcome, and anyone can settle it.
+              </p>
+            </section>
+          ) : (
+            <LiveReadout cover={c} spot={spot?.price} now={now} market={market} />
+          )}
 
-      {c.status !== 'expired' ? (
-        <PriceTrace
-          spot={spot}
-          trigger={trigger}
-          windowStart={c.windowStart}
-          windowEnd={c.windowEnd}
-          trip={
-            c.status === 'tripped'
-              ? { price: coverPrice(c, c.tripPrice), time: c.tripPublishTime }
-              : undefined
-          }
-        />
-      ) : null}
+          {c.status === 'tripped' ? (
+            <TouchTimeline cover={c} />
+          ) : c.status === 'armed' ? (
+            <section className={`card ${styles.chart}`} aria-labelledby="chart-title">
+              <h2 id="chart-title" className={styles.cardTitle}>
+                Live price against the trigger
+              </h2>
+              <PriceTrace
+                spot={spot}
+                trigger={trigger}
+                windowStart={c.windowStart}
+                windowEnd={c.windowEnd}
+              />
+            </section>
+          ) : null}
 
-      {stage === 'open' || stage === 'grace' ? (
-        <ProveYourself cover={c} address={address} now={now} onDone={cover.refresh} />
-      ) : null}
+          {stage === 'open' || stage === 'grace' ? (
+            <ProveYourself cover={c} address={address} now={now} onDone={cover.refresh} />
+          ) : null}
+        </div>
 
-      <Terms cover={c} address={address} />
-      {stage === 'settleable' ? (
-        <Settle cover={c} address={address} onDone={cover.refresh} />
-      ) : null}
+        <aside className={styles.aside}>
+          {stage === 'settleable' ? (
+            <Settle cover={c} address={address} onDone={cover.refresh} />
+          ) : null}
+          <Terms cover={c} address={address} />
+        </aside>
+      </div>
     </div>
+  );
+}
+
+/** Where in its window a cover was touched: the window as a bar, the touch as the mark. */
+function TouchTimeline({ cover: c }: { cover: CoverAccount }) {
+  const span = Math.max(1, c.windowEnd - c.windowStart);
+  const at = Math.min(1, Math.max(0, (c.tripPublishTime - c.windowStart) / span));
+  const tripped = coverPrice(c, c.tripPrice);
+  const trigger = coverPrice(c, c.barrier);
+  return (
+    <section className={`card ${styles.chart}`} aria-labelledby="touch-title">
+      <h2 id="touch-title" className={styles.cardTitle}>
+        The touch, inside the window
+      </h2>
+      <div className={styles.touch} style={{ ['--at' as string]: String(at) }}>
+        <span className={styles.touchTrack} aria-hidden="true">
+          <span />
+        </span>
+        <span className={styles.touchMark} aria-hidden="true">
+          <KissMark size={26} />
+        </span>
+        <span className={styles.touchLabel}>
+          <b className="mono">{utc(c.tripPublishTime)}</b>
+          <span>touched, {duration(c.tripPublishTime - c.windowStart)} in</span>
+        </span>
+        <span className={styles.touchEnds}>
+          <span>
+            <b className="mono">{utc(c.windowStart)}</b> opens
+          </span>
+          <span>
+            <b className="mono">{utc(c.windowEnd)}</b> closes
+          </span>
+        </span>
+      </div>
+      <p className="source">
+        Pyth printed ${price(tripped)} ± {confidence(coverPrice(c, c.tripConf))},{' '}
+        {c.direction === 'down' ? 'at or below' : 'at or above'} the ${price(trigger)} trigger by{' '}
+        {confidence(Math.abs(tripped - trigger))}. Times are Pyth’s publish times, which the program
+        checks against the window.
+      </p>
+    </section>
+  );
+}
+
+/** Copies this page's address: a cover, and its proof, are meant to be shared. */
+function CopyLink() {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      type="button"
+      className="btn btn-sm"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1_600);
+        } catch {
+          // Clipboard access can be refused; the address bar still has the link.
+        }
+      }}
+    >
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      {copied ? 'Link copied' : 'Copy link'}
+    </button>
   );
 }
 
@@ -169,7 +247,6 @@ function LiveReadout(props: {
   cover: CoverAccount;
   spot: number | undefined;
   now: number;
-  stage: ReturnType<typeof phase>;
   market: 'SOL' | 'BTC';
 }) {
   const c = props.cover;
@@ -180,11 +257,13 @@ function LiveReadout(props: {
     props.spot && remaining > 0
       ? touchProbability(props.spot, trigger, sigma, remaining, c.direction)
       : undefined;
+  const span = Math.max(1, c.windowEnd - c.windowStart);
+  const elapsed = Math.min(1, Math.max(0, (props.now - c.windowStart) / span));
   return (
-    <section className={styles.live} aria-label="Live readout">
+    <section className={`card ${styles.live}`} aria-label="Live readout">
       <dl className={styles.facts}>
         <div>
-          <dt>Spot</dt>
+          <dt>Spot, Pyth</dt>
           <dd className="mono">{props.spot ? `$${price(props.spot)}` : '–'}</dd>
         </div>
         <div>
@@ -192,14 +271,23 @@ function LiveReadout(props: {
           <dd className="mono">{props.spot ? distance(props.spot, trigger) : '–'}</dd>
         </div>
         <div>
-          <dt>Chance of a touch in the rest of the window</dt>
-          <dd className="mono">{chance === undefined ? '–' : percent(chance)}</dd>
+          <dt>Chance of a touch before it ends</dt>
+          <dd className={`mono ${styles.red}`}>{chance === undefined ? '–' : percent(chance)}</dd>
         </div>
         <div>
           <dt>Escrowed for the buyer</dt>
           <dd className="mono">{usdc(c.payout)} USDC</dd>
         </div>
       </dl>
+      <div className={styles.timeline}>
+        <span className={styles.track} aria-hidden="true">
+          <span style={{ width: `${elapsed * 100}%` }} />
+        </span>
+        <span className="source">
+          Opened {utc(c.windowStart)} · closes {utc(c.windowEnd)} · proofs until{' '}
+          {utc(proofDeadline(c))}
+        </span>
+      </div>
       <p className="source">
         Chance: model, σ {Math.round(sigma * 100)}%, no drift. The keeper watches every Pyth update
         and proves a touch the moment one prints; anyone else can too.
@@ -221,9 +309,10 @@ function ProofCard(props: {
     <section className={styles.proof} aria-labelledby="proof-title">
       <h2 id="proof-title">Touched, proven, paid</h2>
       <p className={styles.proofLead}>
-        Pyth published {feedName(c.feedId)} at <span className="mono">${price(tripped)}</span>,{' '}
-        {c.direction === 'down' ? 'at or below' : 'at or above'} the trigger, inside the window. The
-        program checked the signed price and paid {usdc(c.payout)} USDC to the buyer in the same
+        Pyth published {feedName(c.feedId)} at <span className={styles.red}>${price(tripped)}</span>
+        , {c.direction === 'down' ? 'at or below' : 'at or above'} the trigger, inside the window.
+        The program checked the signed price and paid{' '}
+        <span className={styles.paid}>{usdc(c.payout)} USDC</span> to the buyer in the same
         instruction.
       </p>
       <dl className={styles.proofFacts}>
@@ -244,12 +333,12 @@ function ProofCard(props: {
         <div>
           <dt>Window</dt>
           <dd className="mono">
-            {utc(c.windowStart, true)} to {utc(c.windowEnd, true)}
+            {utc(c.windowStart)} to {utc(c.windowEnd)}
           </dd>
         </div>
         <div>
           <dt>Verification</dt>
-          <dd>Full (the Pyth router quorum)</dd>
+          <dd>Full, the Pyth signer quorum</dd>
         </div>
         <div>
           <dt>Confidence limit</dt>
@@ -363,18 +452,18 @@ function ProveYourself(props: {
   };
 
   return (
-    <section className={styles.prove} aria-labelledby="prove-title">
-      <h2 id="prove-title" className={styles.sectionTitle}>
+    <section className={`card ${styles.prove}`} aria-labelledby="prove-title">
+      <h2 id="prove-title" className={styles.cardTitle}>
         Prove it yourself
       </h2>
-      <p className={styles.proveLead}>
+      <p>
         You don’t need our keeper. Pyth keeps a fully verified {feedName(c.feedId)} price on{' '}
         {COVER_CLUSTER_LABEL}; whenever it trips this cover, anyone can submit it and the program
         pays the buyer.
       </p>
       {tick ? (
-        <p aria-live="polite">
-          Latest on-chain price:{' '}
+        <p aria-live="polite" className={styles.tick}>
+          Latest on-chain price{' '}
           <span className="mono">
             ${price(coverPrice(c, tick.price))} ± {confidence(coverPrice(c, tick.conf))}
           </span>
@@ -419,43 +508,48 @@ function ProveYourself(props: {
 }
 
 function Terms({ cover: c, address }: { cover: CoverAccount; address: PublicKey }) {
-  const rows: Array<[string, string, string?]> = [
-    ['Cover', address.toBase58(), explorerUrl('address', address.toBase58())],
-    ['Buyer', c.buyer.toBase58(), explorerUrl('address', c.buyer.toBase58())],
-    ['Maker', c.maker.toBase58(), explorerUrl('address', c.maker.toBase58())],
+  const accounts: Array<[string, string]> = [
+    ['Cover', address.toBase58()],
+    ['Buyer', c.buyer.toBase58()],
+    ['Maker', c.maker.toBase58()],
+  ];
+  const rows: Array<[string, string]> = [
     [
       'Trigger',
       `${c.direction === 'down' ? '≤' : '≥'} $${price(coverPrice(c, c.barrier))} (${c.barrier} × 10^${c.expo})`,
     ],
-    ['Window', `${utc(c.windowStart, true)} to ${utc(c.windowEnd, true)}`],
+    ['Window opens', utc(c.windowStart, true)],
+    ['Window closes', utc(c.windowEnd, true)],
     ['Proofs accepted until', utc(proofDeadline(c), true)],
     ['Payout', `${usdc(c.payout, true)} USDC`],
     ['Premium paid', `${usdc(c.premium, true)} USDC`],
+    ['Confidence limit', `${(c.maxConfBps / 100).toFixed(2)}% of price`],
     ['Nonce', c.nonce.toString()],
   ];
   return (
-    <section aria-labelledby="terms-title">
-      <h2 id="terms-title" className={styles.sectionTitle}>
+    <section className={`card ${styles.terms}`} aria-labelledby="terms-title">
+      <h2 id="terms-title" className={styles.cardTitle}>
         Terms, as filled
       </h2>
-      <table className={styles.terms}>
-        <tbody>
-          {rows.map(([k, v, href]) => (
-            <tr key={k}>
-              <th scope="row">{k}</th>
-              <td className="mono">
-                {href ? (
-                  <a href={href} target="_blank" rel="noreferrer">
-                    {v}
-                  </a>
-                ) : (
-                  v
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <dl>
+        {accounts.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd className="mono">
+              <a href={explorerUrl('address', v)} target="_blank" rel="noreferrer" title={v}>
+                {short(v, 6)}
+                <ExternalIcon />
+              </a>
+            </dd>
+          </div>
+        ))}
+        {rows.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd className="mono">{v}</dd>
+          </div>
+        ))}
+      </dl>
       <p className="source">
         Read from the Cover account on {COVER_CLUSTER_LABEL}. Terms never change after the fill.
       </p>
@@ -477,7 +571,10 @@ function Settle({
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle');
   const [message, setMessage] = useState<string>();
   return (
-    <section className={styles.settle}>
+    <section className={`card ${styles.settle}`} aria-labelledby="settle-title">
+      <h2 id="settle-title" className={styles.cardTitle}>
+        Ready to settle
+      </h2>
       <p>
         Settlement is permissionless: it credits the escrow to the maker and moves no tokens. The
         keeper usually does it within seconds.

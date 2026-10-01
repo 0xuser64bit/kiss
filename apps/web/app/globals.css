@@ -511,3 +511,7 @@ code {
   }
 }
 /* biome-ignore-end lint/complexity/noImportantStyles: see above */
+
+.accent {
+  color: var(--accent);
+}

@@ -11,6 +11,7 @@ import { price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
 import styles from './Makers.module.css';
 import { CoverTable } from './MyCovers';
+import { PageHead } from './PageHead';
 
 export function Makers() {
   const { connection } = useConnection();
@@ -38,23 +39,21 @@ export function Makers() {
     .slice(0, 8);
 
   return (
-    <div className={styles.page}>
-      <div className={styles.head}>
-        <h1>Makers</h1>
-        <p className={styles.lead}>
-          Makers sell cover for a premium and lock the rest of every payout in the vault when a
-          cover is bought. None of them can default: the payout exists before the cover does.
-        </p>
-      </div>
+    <div className="frame page">
+      <PageHead
+        title="Makers"
+        lead="Makers sell cover for a premium and lock the rest of every payout in the vault the moment a cover is bought. None of them can default: the payout exists before the cover does."
+      />
 
-      <section aria-labelledby="solvency-title" className={styles.solvency}>
+      <section aria-labelledby="solvency-title" className={`card ${styles.solvency}`}>
         <h2 id="solvency-title" className={styles.sectionTitle}>
           The vault, from chain
         </h2>
         {book.data ? (
           <p className={styles.equation}>
             <span>
-              vault <b className="mono">{usdc(book.data.vault)}</b>
+              <b className="mono">{usdc(book.data.vault)}</b>
+              <span>in the vault</span>
             </span>
             <span className={styles.op}>
               {book.data.vault === free + escrow
@@ -64,13 +63,16 @@ export function Makers() {
                   : '<'}
             </span>
             <span>
-              makers’ free <b className="mono">{usdc(free)}</b>
+              <b className="mono">{usdc(free)}</b>
+              <span>makers’ free capital</span>
             </span>
             <span className={styles.op}>+</span>
             <span>
-              escrow of {armed.length} armed covers <b className="mono">{usdc(escrow)}</b>
+              <b className="mono">{usdc(escrow)}</b>
+              <span>
+                escrowed for {armed.length} armed cover{armed.length === 1 ? '' : 's'}
+              </span>
             </span>
-            <span className={styles.unit}>USDC</span>
           </p>
         ) : book.error ? (
           <p className="notice" data-tone="warn">
@@ -87,19 +89,19 @@ export function Makers() {
           </p>
         ) : null}
         <p className="source">
-          Invariant I1 of the protocol, checked in this browser from {COVER_CLUSTER_LABEL} reads.
-          Anyone can send USDC to the vault, so on a live cluster it can only be ≥.
+          USDC on {COVER_CLUSTER_LABEL}. Invariant I1 of the protocol, checked in this browser from
+          chain reads. Anyone can send USDC to the vault, so on a live cluster it can only be ≥.
         </p>
       </section>
 
-      <section aria-labelledby="makers-title">
+      <section aria-labelledby="makers-title" className={`card ${styles.section}`}>
         <h2 id="makers-title" className={styles.sectionTitle}>
           Quoting now
         </h2>
         {MAKER_URLS.length === 0 ? (
           <p className="notice">No makers are configured for this deployment.</p>
         ) : (
-          <div className={styles.table}>
+          <div className={`${styles.table} ${styles.flush}`}>
             <table>
               <thead>
                 <tr>
@@ -155,6 +157,8 @@ export function Makers() {
                         (deltas.get(market) ?? 0) + makerDelta(Number(cover.payout) / 1e6, dPdS),
                       );
                     }
+                    // A delta under a ten-thousandth of a coin rounds to nothing to hedge.
+                    for (const [m, d] of deltas) if (Math.abs(d) < 1e-4) deltas.delete(m);
                     return (
                       <tr key={h.url}>
                         <th scope="row">
@@ -227,12 +231,14 @@ export function Makers() {
         </p>
       </section>
 
-      <section aria-labelledby="latest-title">
+      <section aria-labelledby="latest-title" className={`card ${styles.section}`}>
         <h2 id="latest-title" className={styles.sectionTitle}>
           Latest covers
         </h2>
         {latest.length > 0 ? (
-          <CoverTable covers={latest} now={now} />
+          <div className={styles.flush}>
+            <CoverTable covers={latest} now={now} />
+          </div>
         ) : (
           <p className="hint">{book.data ? `No covers on ${COVER_CLUSTER_LABEL} yet.` : '…'}</p>
         )}

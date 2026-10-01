@@ -7,12 +7,12 @@
 .svg {
   width: 100%;
   height: auto;
-  border-top: 1px solid var(--rung);
-  border-bottom: 1px solid var(--rung);
+  border-radius: var(--radius);
+  background: var(--ground);
 }
 
 .window {
-  fill: var(--panel);
+  fill: var(--panel-2);
 }
 
 .trigger {
