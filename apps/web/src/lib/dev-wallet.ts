@@ -17,7 +17,7 @@ const STORAGE_KEY = 'kiss.dev-wallet';
 const ICON =
   'data:image/svg+xml;base64,' +
   btoa(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#17191c"/><path d="M8 11h16M8 16h16M8 21h16" stroke="#ebe8e3" stroke-width="2"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#202026"/><g fill="#f4f1ed" transform="translate(3 8) scale(.26)"><path d="M2 31C10 21 17 7 30 7C40 7 45 13 50 17C55 13 60 7 70 7C83 7 90 21 98 31C85 31 67 24.5 50 28.5C33 24.5 15 31 2 31Z"/><path d="M5 36C20 36.5 35 40 50 40C65 40 80 36.5 95 36C87 50 71 59 50 59C29 59 13 50 5 36Z"/></g></svg>',
   );
 
 export const DevWalletName = 'Burner wallet (test only)' as WalletName<'Burner wallet (test only)'>;
