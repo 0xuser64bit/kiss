@@ -576,7 +576,8 @@
   display: block;
   height: 100%;
   background: var(--ink-3);
-  transition: width 1s linear;
+  transform-origin: left;
+  transition: transform 1s linear;
 }
 
 .offer[data-best] .validity span {

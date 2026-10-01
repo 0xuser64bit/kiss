@@ -980,7 +980,7 @@ function Offers(props: {
                 {expired ? 'expired' : `valid ${left}s`}
               </span>
               <span className={styles.validity} aria-hidden="true">
-                <span style={{ width: `${Math.max(0, Math.min(1, left / ttl)) * 100}%` }} />
+                <span style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / ttl))})` }} />
               </span>
               <button
                 type="button"

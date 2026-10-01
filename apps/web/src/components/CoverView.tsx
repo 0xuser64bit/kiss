@@ -281,7 +281,7 @@ function LiveReadout(props: {
       </dl>
       <div className={styles.timeline}>
         <span className={styles.track} aria-hidden="true">
-          <span style={{ width: `${elapsed * 100}%` }} />
+          <span style={{ transform: `scaleX(${elapsed})` }} />
         </span>
         <span className="source">
           Opened {utc(c.windowStart)} · closes {utc(c.windowEnd)} · proofs until{' '}

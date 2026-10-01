@@ -110,13 +110,13 @@
 }
 
 .bar {
-  justify-self: end;
-  width: calc(var(--p, 0) * 100%);
-  min-width: 1px;
+  width: 100%;
   height: 6px;
   border-radius: 1px;
   background: var(--bar);
-  transition: width 240ms var(--ease);
+  transform: scaleX(max(var(--p, 0), 0.01));
+  transform-origin: right;
+  transition: transform 240ms var(--ease);
 }
 
 .chance {

@@ -117,7 +117,7 @@ export function RiskInstrument() {
           {windowKey}
         </p>
         <span className={styles.meter} aria-hidden="true">
-          <span style={{ width: `${Math.max(0.6, Math.min(1, chance ?? 0) * 100)}%` }} />
+          <span style={{ transform: `scaleX(${Math.max(0.006, Math.min(1, chance ?? 0))})` }} />
         </span>
         <p className="source">
           {liquidation && spot ? (
