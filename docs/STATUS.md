@@ -241,6 +241,7 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Doc and section | Was | Now | Evidence |
 |---|---|---|---|---|
+| 1 Oct | PRICING.md §5, maker B's EWMA | λ = 0.94 on one-minute returns: an 11-minute half-life | λ = 0.998: a 5.8-hour half-life; the λ 0.94 vectors kept as the recursion check, new ones at 0.998 (from the appendix script) | On the live site maker B quoted 0.03 USDC per 10 of payout at σ 30% after a quiet night, maker A 1.57 at σ 65%, for the same 24-hour cover |
 | 1 Oct | PROTOCOL.md §9, health | No fee balance on the keeper's `/health` | `feeBalanceSol`; a warning below 0.05 SOL, 503 below 0.01 SOL | `a23b149`; the keeper spent 0.000027 SOL on its first devnet proof and settlements |
 | 1 Oct | PROTOCOL.md §9, `.env.example` | The keeper polled the push feeds every 1 s; makers polled mainnet every 1 s and read the chain in three calls | Both subscribe to the push-feed accounts and poll only as a fallback (keeper 10 s, makers 5 s); makers read Config, Maker and Clock in one call | Two makers and a keeper on the public devnet RPC drew hundreds of `429 Connection rate limits exceeded` in minutes (1 Oct) |
 | 30 Sep | `.github/workflows/ci.yml`, program job | Solana 3.1.15; anchor-cli built with the repo's rustc 1.89 | Solana 3.1.14 (3.1.15 was never tagged); anchor-cli built with its own rustc 1.98.0; a failed installer download now fails the step | Runs `36327250497`, `36612163678`: `cargo-platform@0.3.3 requires rustc 1.91`, and `curl: (22) … 404` for v3.1.15 |

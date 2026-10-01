@@ -1,5 +1,9 @@
-/** PRICING.md §5: maker B's volatility, an EWMA of one-minute log returns. */
-export const EWMA_LAMBDA = 0.94;
+/**
+ * PRICING.md §5: maker B's volatility, an EWMA of one-minute log returns. λ 0.998 is a half-life of
+ * about 5.8 hours of minutes, for covers of an hour to a week. RiskMetrics' 0.94 is meant for daily
+ * returns; on minutes it remembers about 11, and a quiet quarter-hour priced a day of cover.
+ */
+export const EWMA_LAMBDA = 0.998;
 export const MINUTES_PER_YEAR = 525_600;
 export const SIGMA_FLOOR = 0.2;
 export const SIGMA_CAP = 3;

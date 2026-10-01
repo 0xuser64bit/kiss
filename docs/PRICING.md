@@ -144,19 +144,25 @@ the fill plus the start delay, so the maker never under-prices by the quote's la
 
   ```
   r_i   = ln(p_i / p_{i−1})
-  var_i = λ · var_{i−1} + (1 − λ) · r_i²          λ = 0.94
+  var_i = λ · var_{i−1} + (1 − λ) · r_i²          λ = 0.998
   var_0 = σ_fixed² / 525,600                        (525,600 minutes a year)
   σ     = clamp(√(var · 525,600), 0.20, 3.00)
   ```
 
   Until 30 returns are collected, Maker B quotes with `σ_fixed`.
 
-Golden EWMA vectors, `σ_fixed` 0.65, λ 0.94, before clamping, assert to 1e-9:
+  **Why λ = 0.998.** Its half-life is about 346 one-minute returns (5.8 hours), the scale of the
+  covers it prices (an hour to a week). RiskMetrics' 0.94 is a decay for *daily* returns: on minutes
+  its half-life is 11 minutes, so a quiet quarter-hour sets the price of a day. On 1 Oct a quiet
+  night took maker B to σ 30% under it, and a 24-hour cover 5% under spot to 0.03 USDC per 10 of
+  payout, against maker A's 1.57.
 
-| Prices, one per minute | σ |
-|---|---|
-| 200.00, 200.50, 199.80, 200.90, 200.10, 199.50 | 1.542816029322 |
-| 200.00 × 6 (flat) | 0.556843289862 (= 0.65 · 0.94^2.5) |
+Golden EWMA vectors, `σ_fixed` 0.65, before clamping, assert to 1e-9:
+
+| Prices, one per minute | σ at λ 0.998 (quoting) | σ at λ 0.94 (the recursion check) |
+|---|---|---|
+| 200.00, 200.50, 199.80, 200.90, 200.10, 199.50 | 0.703787774512 | 1.542816029322 |
+| 200.00 × 6 (flat) | 0.646754873375 (= 0.65 · 0.998^2.5) | 0.556843289862 (= 0.65 · 0.94^2.5) |
 
 Two makers with different volatility models is the point of the RFQ demo: their premiums differ, and
 the buyer takes the cheaper one.
@@ -257,7 +263,7 @@ def delta(S, B, sigma, t, d):
     h = S * 1e-5
     return (touch(S + h, B, sigma, t, d) - touch(S - h, B, sigma, t, d)) / (2 * h)
 
-def ewma(prices, sigma0, lam=0.94, per_year=525600):
+def ewma(prices, sigma0, lam=0.998, per_year=525600):
     var = sigma0 ** 2 / per_year
     for a, b in zip(prices, prices[1:]):
         r = math.log(b / a); var = lam * var + (1 - lam) * r * r
@@ -266,7 +272,8 @@ def ewma(prices, sigma0, lam=0.94, per_year=525600):
 print(f"{touch(200, 182, 0.6, 86400, 'down'):.10f}")          # P1 0.0028020658
 print(premium(100_000_000, touch(200, 182, 0.6, 86400, 'down')))  # (0.0052223757…, 522238)
 print(f"{delta(200, 182, 0.6, 86400, 'down'):.10f}")          # -0.0014588734
-print(f"{ewma([200, 200.5, 199.8, 200.9, 200.1, 199.5], 0.65):.12f}")  # 1.542816029322
+print(f"{ewma([200, 200.5, 199.8, 200.9, 200.1, 199.5], 0.65):.12f}")  # 0.703787774512
+print(f"{ewma([200, 200.5, 199.8, 200.9, 200.1, 199.5], 0.65, 0.94):.12f}")  # 1.542816029322
 ```
 
 </details>

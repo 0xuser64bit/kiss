@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { clampSigma, EWMA_MIN_RETURNS, ewmaSigma, ewmaTracker } from '../src/index.ts';
+import { clampSigma, EWMA_LAMBDA, EWMA_MIN_RETURNS, ewmaSigma, ewmaTracker } from '../src/index.ts';
 
 describe('EWMA σ (PRICING.md §5)', () => {
-  it('matches the golden vectors to 1e-9', () => {
-    expect(
-      Math.abs(ewmaSigma([200, 200.5, 199.8, 200.9, 200.1, 199.5], 0.65) - 1.542816029322),
-    ).toBeLessThanOrEqual(1e-9);
-    const flat = ewmaSigma([200, 200, 200, 200, 200, 200], 0.65);
+  const wiggle = [200, 200.5, 199.8, 200.9, 200.1, 199.5];
+  const flatPrices = [200, 200, 200, 200, 200, 200];
+
+  it('matches the golden vectors to 1e-9: the recursion at λ 0.94', () => {
+    expect(Math.abs(ewmaSigma(wiggle, 0.65, 0.94) - 1.542816029322)).toBeLessThanOrEqual(1e-9);
+    const flat = ewmaSigma(flatPrices, 0.65, 0.94);
     expect(Math.abs(flat - 0.556843289862)).toBeLessThanOrEqual(1e-9);
     expect(Math.abs(flat - 0.65 * 0.94 ** 2.5)).toBeLessThanOrEqual(1e-12);
+  });
+
+  it('quotes with λ 0.998, a half-life of about 5.8 hours of minute returns', () => {
+    expect(EWMA_LAMBDA).toBe(0.998);
+    expect(Math.abs(ewmaSigma(wiggle, 0.65) - 0.703787774512)).toBeLessThanOrEqual(1e-9);
+    expect(Math.abs(ewmaSigma(flatPrices, 0.65) - 0.646754873375)).toBeLessThanOrEqual(1e-9);
+    expect(Math.log(0.5) / Math.log(EWMA_LAMBDA)).toBeCloseTo(346.2, 1);
   });
 
   it('clamps to [0.20, 3.00]', () => {
