@@ -16,8 +16,23 @@ function key(value: string | undefined, fallback: string): PublicKey {
 const cluster = process.env.NEXT_PUBLIC_SOLANA_CLUSTER?.trim();
 export const CLUSTER: Cluster =
   cluster === 'localnet' || cluster === 'mainnet' ? cluster : 'devnet';
-export const RPC_URL =
+/** The cover cluster's public RPC: key-free, for subscriptions, and for reads when no relay runs. */
+export const PUBLIC_RPC_URL =
   process.env.NEXT_PUBLIC_SOLANA_RPC_URL?.trim() || 'https://api.devnet.solana.com';
+const RELAY = process.env.NEXT_PUBLIC_RPC_RELAY?.trim() === 'true';
+/**
+ * Where the browser sends JSON-RPC: this site's /api/rpc when it relays to a keyed provider (the
+ * key stays on the server), else the public RPC. Server-side rendering never sends any.
+ */
+export const RPC_URL =
+  RELAY && typeof window !== 'undefined' ? `${window.location.origin}/api/rpc` : PUBLIC_RPC_URL;
+/** Subscriptions go to the public RPC's WebSocket (the relay is HTTP only), as web3.js derives it. */
+export const WS_URL = (() => {
+  const u = new URL(PUBLIC_RPC_URL);
+  u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:';
+  if (u.port) u.port = String(Number(u.port) + 1);
+  return u.toString();
+})();
 export const DEPLOYMENT = {
   programId: key(process.env.NEXT_PUBLIC_KISS_PROGRAM_ID, KISS_PROGRAM_ID.toBase58()),
   usdcMint: key(process.env.NEXT_PUBLIC_USDC_MINT, '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU'),
@@ -34,7 +49,7 @@ export function explorerUrl(kind: 'tx' | 'address', value: string): string {
   const base = `https://explorer.solana.com/${kind}/${value}`;
   if (CLUSTER === 'mainnet') return base;
   if (CLUSTER === 'devnet') return `${base}?cluster=devnet`;
-  return `${base}?cluster=custom&customUrl=${encodeURIComponent(RPC_URL)}`;
+  return `${base}?cluster=custom&customUrl=${encodeURIComponent(PUBLIC_RPC_URL)}`;
 }
 
 /** The σ the risk readout uses (maker A's default), always shown beside the numbers. */

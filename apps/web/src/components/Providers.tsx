@@ -3,7 +3,7 @@
 import type { Adapter } from '@solana/wallet-adapter-base';
 import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react';
 import { type ReactNode, useMemo } from 'react';
-import { CLUSTER, RPC_URL } from '@/lib/config';
+import { CLUSTER, RPC_URL, WS_URL } from '@/lib/config';
 import { DevWalletAdapter } from '@/lib/dev-wallet';
 
 /**
@@ -16,7 +16,7 @@ export function Providers({ children }: { children: ReactNode }) {
     [],
   );
   return (
-    <ConnectionProvider endpoint={RPC_URL} config={{ commitment: 'confirmed' }}>
+    <ConnectionProvider endpoint={RPC_URL} config={{ commitment: 'confirmed', wsEndpoint: WS_URL }}>
       <WalletProvider
         wallets={wallets}
         autoConnect

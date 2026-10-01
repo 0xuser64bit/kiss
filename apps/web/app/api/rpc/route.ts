@@ -1,0 +1,17 @@
+// POST /api/rpc: the browser's JSON-RPC relayed to the cover cluster's keyed RPC (SOLANA_RPC_URL),
+// so a provider key never reaches a browser (src/server/relay.ts). Off (404) without the key.
+import { logUpstreamError, SOLANA_RPC_URL, WEB_TRUST_PROXY } from '@/server/env';
+import { rpcRelay } from '@/server/relay';
+import { throttle } from '@/server/throttle';
+
+// A page polls about once a second: a client gets bursts of 40, then 8 a second.
+export const POST = rpcRelay({
+  url: SOLANA_RPC_URL,
+  limits: throttle({
+    perClient: { burst: 40, perSecond: 8 },
+    global: { burst: 300, perSecond: 80 },
+    maxInFlight: 64,
+    trustProxy: WEB_TRUST_PROXY,
+  }),
+  log: (e) => logUpstreamError('rpc', e),
+});

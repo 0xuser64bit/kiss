@@ -12,8 +12,8 @@ import {
 } from '@kiss/sdk';
 import { readKeypair } from '@kiss/sdk/node';
 import { Connection, PublicKey, SystemProgram, Transaction } from '@solana/web3.js';
-import { DEPLOYMENT, RPC_URL } from '@/lib/config';
-import { logUpstreamError, WEB_TRUST_PROXY } from '@/server/env';
+import { DEPLOYMENT, PUBLIC_RPC_URL } from '@/lib/config';
+import { logUpstreamError, SOLANA_RPC_URL, WEB_TRUST_PROXY } from '@/server/env';
 import { DEVNET_GENESIS, faucetConfig, topUp } from '@/server/faucet';
 import { throttle } from '@/server/throttle';
 
@@ -22,7 +22,7 @@ import { throttle } from '@/server/throttle';
 export const maxDuration = 30;
 
 const config = faucetConfig(process.env);
-const connection = new Connection(RPC_URL, 'confirmed');
+const connection = new Connection(SOLANA_RPC_URL ?? PUBLIC_RPC_URL, 'confirmed');
 // Per client (behind a trusted proxy): two grants in ten minutes. Across everyone: a burst of five,
 // then one every 30 s. A spray of fresh wallets from many addresses gets at most 120 grants an hour;
 // the float (FAUCET_SOL each, plus a token account's rent) is the ceiling on what it can take.
@@ -36,7 +36,7 @@ const limits = throttle({
 let isTestCluster: Promise<boolean> | undefined;
 /** A validator on this machine, or devnet by its genesis hash: never mainnet, whatever the env says. */
 function testCluster(): Promise<boolean> {
-  const host = new URL(RPC_URL).hostname;
+  const host = new URL(SOLANA_RPC_URL ?? PUBLIC_RPC_URL).hostname;
   if (host === '127.0.0.1' || host === 'localhost') return Promise.resolve(true);
   isTestCluster ??= connection
     .getGenesisHash()

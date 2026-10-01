@@ -21,6 +21,12 @@ put() {
 put NEXT_PUBLIC_SOLANA_CLUSTER devnet
 # Browsers call this RPC: a public URL, never SOLANA_RPC_URL, which may carry a provider key.
 put NEXT_PUBLIC_SOLANA_RPC_URL "${NEXT_PUBLIC_SOLANA_RPC_URL:-https://api.devnet.solana.com}"
+# With a provider URL in SOLANA_RPC_URL, browsers read through the site's /api/rpc relay, which
+# holds that URL server-side; the public devnet RPC throttles a busy browser within minutes.
+if [ -n "${SOLANA_RPC_URL:-}" ] && [ "$SOLANA_RPC_URL" != "https://api.devnet.solana.com" ]; then
+  put SOLANA_RPC_URL "$SOLANA_RPC_URL" sensitive
+  put NEXT_PUBLIC_RPC_RELAY true
+fi
 put NEXT_PUBLIC_KISS_PROGRAM_ID "$KISS_PROGRAM_ID"
 put NEXT_PUBLIC_USDC_MINT "$USDC_MINT"
 put NEXT_PUBLIC_MAKER_URLS "${services%/}/maker-a,${services%/}/maker-b"

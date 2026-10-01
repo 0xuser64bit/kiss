@@ -12,11 +12,12 @@ import {
   type MakerAccount,
 } from '@kiss/sdk';
 import { Connection, type PublicKey } from '@solana/web3.js';
-import { DEPLOYMENT, RPC_URL } from './config';
+import { DEPLOYMENT, RPC_URL, WS_URL } from './config';
 
 export const readConnection = new Connection(RPC_URL, {
   commitment: 'confirmed',
   disableRetryOnRateLimit: true,
+  wsEndpoint: WS_URL,
 });
 
 export interface Book {
