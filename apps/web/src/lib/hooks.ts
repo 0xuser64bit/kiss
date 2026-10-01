@@ -13,7 +13,7 @@ export interface Polled<T> {
   refresh: () => void;
 }
 
-/** Runs `load` now and every `ms` (slower while the tab is hidden); `null` skips it. */
+/** Runs `load` now and every `ms` (slower while the tab is hidden, sooner after a failure); `null` skips it. */
 export function usePoll<T>(load: (() => Promise<T>) | null, ms: number, key: string): Polled<T> {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string>();
@@ -39,6 +39,7 @@ export function usePoll<T>(load: (() => Promise<T>) | null, ms: number, key: str
         setLoading(false);
         return;
       }
+      let failed = false;
       try {
         const value = await fn();
         if (alive) {
@@ -46,11 +47,15 @@ export function usePoll<T>(load: (() => Promise<T>) | null, ms: number, key: str
           setError(undefined);
         }
       } catch (e) {
+        failed = true;
         if (alive) setError((e as Error).message || 'request failed');
       } finally {
         if (alive) {
           setLoading(false);
-          timer = setTimeout(run, document.hidden ? ms * 4 : ms);
+          // A failed read (a throttled RPC, a dropped connection) retries within 5 s rather than
+          // after the full interval, which is a minute for some reads.
+          const next = failed ? Math.min(ms, 5_000) : document.hidden ? ms * 4 : ms;
+          timer = setTimeout(run, next);
         }
       }
     };

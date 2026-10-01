@@ -646,6 +646,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             <ActionZone
               connected={Boolean(walletKey)}
               canAsk={canAsk}
+              loadingProgram={programState === 'loading'}
               asking={asking}
               offers={offers}
               purchase={purchase}
@@ -825,6 +826,7 @@ function WindowTiles(props: {
 function ActionZone(props: {
   connected: boolean;
   canAsk: boolean;
+  loadingProgram: boolean;
   asking: { answered: number; total: number } | null;
   offers: Offer[] | undefined;
   purchase: Purchase;
@@ -946,7 +948,11 @@ function ActionZone(props: {
         onClick={props.onAsk}
         disabled={props.connected && !props.canAsk}
       >
-        {props.connected ? 'Get signed quotes' : 'Connect a wallet to get quotes'}
+        {!props.connected
+          ? 'Connect a wallet to get quotes'
+          : props.loadingProgram
+            ? `Reading Kiss on ${COVER_CLUSTER_LABEL}…`
+            : 'Get signed quotes'}
       </button>
       <p className="hint">
         {MAKER_URLS.length === 0
