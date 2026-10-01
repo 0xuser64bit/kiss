@@ -252,10 +252,13 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
 
   // Quotes are verified, and premiums paid, against this build's mint: one that differs from the
   // deployment's own Config would fail every fill, so nothing is offered for sale.
-  const programState: 'loading' | 'missing' | 'misconfigured' | 'paused' | 'ready' =
-    config.data === undefined && !config.error
-      ? 'loading'
-      : !config.data
+  // A read that failed is "unreachable", never "missing": only a read that found no Config is.
+  const programState: 'loading' | 'unreachable' | 'missing' | 'misconfigured' | 'paused' | 'ready' =
+    config.data === undefined
+      ? config.error
+        ? 'unreachable'
+        : 'loading'
+      : config.data === null
         ? 'missing'
         : !config.data.usdcMint.equals(DEPLOYMENT.usdcMint)
           ? 'misconfigured'
@@ -1029,10 +1032,10 @@ function ProgramNotice({ state, error }: { state: string; error: string | undefi
       </p>
     );
   }
-  if (error) {
+  if (state === 'unreachable') {
     return (
       <p className="notice" data-tone="warn">
-        <strong>Can’t reach {COVER_CLUSTER_LABEL}.</strong> {error}
+        <strong>Can’t read Kiss on {COVER_CLUSTER_LABEL} yet.</strong> {error}
       </p>
     );
   }

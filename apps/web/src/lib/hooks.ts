@@ -4,7 +4,17 @@ import { associatedTokenAddress, decodeTokenAccount, fetchChainTime } from '@kis
 import { useConnection } from '@solana/wallet-adapter-react';
 import type { PublicKey } from '@solana/web3.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEPLOYMENT } from './config';
+import { COVER_CLUSTER_LABEL, DEPLOYMENT } from './config';
+
+/** A failed read in words a visitor can act on, never a raw JSON-RPC body. */
+export function readableError(e: unknown): string {
+  const message = (e as Error)?.message || String(e) || 'The request failed.';
+  if (/\b429\b|too many requests/i.test(message))
+    return `The ${COVER_CLUSTER_LABEL} RPC is rate-limiting this browser for a moment; retrying.`;
+  if (/failed to fetch|fetch failed|networkerror|network request failed|timed? ?out/i.test(message))
+    return 'The network request failed; retrying.';
+  return message.length > 160 ? `${message.slice(0, 157)}…` : message;
+}
 
 export interface Polled<T> {
   data: T | undefined;
@@ -48,7 +58,7 @@ export function usePoll<T>(load: (() => Promise<T>) | null, ms: number, key: str
         }
       } catch (e) {
         failed = true;
-        if (alive) setError((e as Error).message || 'request failed');
+        if (alive) setError(readableError(e));
       } finally {
         if (alive) {
           setLoading(false);

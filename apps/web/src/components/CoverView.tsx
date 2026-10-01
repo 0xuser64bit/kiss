@@ -80,13 +80,23 @@ function Cover({ address }: { address: PublicKey }) {
     );
   }
   if (!c) {
+    // A read that failed says so; only a read that found nothing says there is no cover.
     return (
       <div className="frame page">
         <p className="notice" data-tone="warn">
-          <strong>
-            No cover at {short(address, 6)} on {COVER_CLUSTER_LABEL}.
-          </strong>{' '}
-          {cover.error ?? 'Check the address, or the cluster this app points at.'}
+          {cover.error ? (
+            <>
+              <strong>Couldn’t read this cover from {COVER_CLUSTER_LABEL} yet.</strong>{' '}
+              {cover.error}
+            </>
+          ) : (
+            <>
+              <strong>
+                No cover at {short(address, 6)} on {COVER_CLUSTER_LABEL}.
+              </strong>{' '}
+              Check the address, or the cluster this app points at.
+            </>
+          )}
         </p>
       </div>
     );
