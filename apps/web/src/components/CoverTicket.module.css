@@ -415,16 +415,21 @@
 .summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
   gap: var(--space-3);
   margin: 0;
 }
 
+/* Labels can wrap to two lines on a phone; the figures still share a baseline. */
 .summary div {
   display: grid;
+  grid-template-rows: 1fr auto;
   gap: 2px;
+  height: 100%;
 }
 
 .summary dt {
+  align-self: end;
   color: var(--ink-3);
   font-size: var(--text-xs);
 }
