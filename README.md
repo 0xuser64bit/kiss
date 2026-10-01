@@ -4,15 +4,14 @@
 collateralized contract that pays you if the price touches your trigger. Competing makers quote it,
 and anyone can resolve it with a signed Pyth price.
 
-> **Status, 1 Oct 2026: live on Solana devnet; the makers and keeper are hosted; the web app's
-> hosting is next.**
-> - The program runs on devnet and settles in a test USDC mint. Two makers and the keeper run
->   against it: covers are bought through the web app and scripts, a real Pyth touch was proven and
->   paid keylessly, and expiries settle ([Live on devnet](#live-on-devnet)).
-> - With the Pyth API key the keeper proves from Hermes within seconds of a touch, and anyone can
->   prove a touch afterwards from Pyth's signed history; both verified on devnet.
-> - Still ahead: the web app's public URL (Vercel), and extension wallets (Phantom, Solflare,
->   Backpack) tested by hand. [docs/STATUS.md](docs/STATUS.md) has the details.
+> **Status, 1 Oct 2026: live at [setakiss.vercel.app](https://setakiss.vercel.app), on Solana
+> devnet, hosted for $0.**
+> - The program runs on devnet and settles in a test USDC mint; two makers and the keeper run on a
+>   free VM. Connect a wallet (or use the burner), get test USDC from the faucet, and buy a cover:
+>   a real Pyth touch is proven and paid within seconds ([Live on devnet](#live-on-devnet)).
+> - Anyone can prove a touch afterwards from Pyth's signed history; verified on devnet.
+> - Still ahead: extension wallets (Phantom, Solflare, Backpack) tested by hand.
+>   [docs/STATUS.md](docs/STATUS.md) has the details.
 >
 > Built for the Solana Foundation Perps and Prediction Markets hackathon, and meant to outlive it.
 
@@ -46,6 +45,7 @@ every payout is funded before the cover exists.
 
 | | |
 |---|---|
+| Web app | [setakiss.vercel.app](https://setakiss.vercel.app): Vercel's free tier; the burner wallet and the faucet work without an extension |
 | Program | [`KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ`](https://explorer.solana.com/address/KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ?cluster=devnet), upgradeable, SBPF v2 |
 | Upgrade authority and admin | `3bdgsL3Cipcq98aMWCw1c1G7W5KQ1yv4NfwieK8xb6CP` (can pause and tune new covers only; ADR 0012) |
 | USDC | tUSDC, a test mint: [`DL1xgagZwvqrYQdtoDvs6Jikovk42ip6ZyoqReAciqRb`](https://explorer.solana.com/address/DL1xgagZwvqrYQdtoDvs6Jikovk42ip6ZyoqReAciqRb?cluster=devnet) (6 decimals) |
@@ -127,10 +127,12 @@ and `.keys/` the service keys. Nothing secret is printed, committed or built int
    block to the VM's Caddy (backed up, validated, reloaded gracefully) and checks every `/health`
    from outside. Its hostname is `<ip-with-dashes>.sslip.io` unless you pass one; run it again to
    deploy a new commit.
-2. **The web app, on Vercel.** `vercel link` at the root, to a new project whose Root Directory is
-   `apps/web`; then `deploy/vercel-env.sh https://<services host>` sets the production environment
-   (the makers under that host; the Pyth key and the faucet's key as sensitive values); then
-   `vercel --prod`. `.vercelignore` keeps `.env`, `.keys/` and build output out of the upload.
+2. **The web app, on Vercel.** `vercel project add kiss`, then `vercel project update kiss
+   --root-directory apps/web --node-version 24.x --framework nextjs --yes` and `vercel link --yes
+   --project kiss` at the root; `deploy/vercel-env.sh https://<services host>` sets the production
+   environment (the makers under that host; the Pyth key and the faucet's key as sensitive values);
+   then `vercel deploy --prod`. `.vercelignore` keeps `.env`, `.keys/` and build output out of the
+   upload.
 3. **Check it.** `pnpm ops status` with `MAKER_URLS` and `KEEPER_URL` pointing at the hosted
    services, then the site itself.
 

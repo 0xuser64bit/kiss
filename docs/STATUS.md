@@ -5,17 +5,14 @@ Updated every session (`/status`). Newest first within each section. The Session
 
 ## Now
 
-- **Milestone:** M0, M1 and M2 are met on devnet (program `KissVNBh…MdzJ`, tUSDC `DL1xgag…ciqRb`),
-  and M4's devnet rows with the burner wallet. The makers and the keeper run on the owner's free
-  VM behind its Caddy (`https://92-4-67-109.sslip.io/...`, ADR 0016); the keeper proves from Hermes
-  (~4 s from Pyth's publish to the proof on chain). The web app isn't public yet.
-- **Next (the owner):** `vercel link` (Root Directory `apps/web`), `deploy/vercel-env.sh
-  https://92-4-67-109.sslip.io`, `vercel --prod`; push `main`. By hand: Phantom on devnet (M4).
-  Confirm the Pyth key lasts until 23 Oct.
-- **Waiting on the owner:** the Vercel deploy and the push (O-7, O-9), O-13 (Playwright and axe),
-  the hackathon registration and videos (O-5, O-11).
-- **Last session:** 1 Oct, session 4: the devnet deployment, Hermes, the services hosted; nothing
-  pushed, the web app not deployed.
+- **Milestone:** live at https://setakiss.vercel.app on devnet, $0: the web app on Vercel, the makers
+  and keeper on the owner's free VM (ADR 0016), the keeper proving from Hermes. M0, M1 and M2 are
+  met, M4's devnet rows (burner wallet) and M5's live-URL row too.
+- **Next (the owner):** push `main` (then `vercel git connect` deploys every push). By hand: buy a
+  cover with Phantom on devnet (M4). Confirm the Pyth key lasts until 23 Oct. The hackathon:
+  registration, the videos, the submission.
+- **Waiting on the owner:** the push (O-9), O-13 (Playwright and axe), O-5, O-10, O-11.
+- **Last session:** 1 Oct, session 4: everything above; nothing pushed.
 
 ## Owner checklist
 
@@ -29,7 +26,7 @@ Things only Arth can do. An agent that needs one stops and asks with the exact s
 | O-4 | M3 gate, demo | A small real Jupiter Perps SOL long on mainnet (5–10x, $10–20 collateral). Optional; the owner's own money. | Open |
 | O-5 | ~2 Oct | Register on hackathons.solana.com; share the rules text and any bounties when they're published | Open |
 | O-6 | T-25 | Approve the design direction | Done: "The Depth Ladder", chosen in chat (27 Sep) |
-| O-7 | T-32 | Hosting: $0 (owner, 1 Oct): the owner's free Oracle VM for the services, Vercel's free tier for the web app | Services: on the VM (ADR 0016). Web app: the owner's `vercel` deploy |
+| O-7 | T-32 | Hosting: $0 (owner, 1 Oct): the owner's free Oracle VM for the services, Vercel's free tier for the web app | Done 1 Oct: services on the VM (ADR 0016); the web app at https://setakiss.vercel.app (Vercel project `kiss`, scope `init-0ne`) |
 | O-8 | T-33 | Mainnet canary go or no-go (about 2.5 SOL of rent plus about 20 USDC) | Open |
 | O-9 | T-22, T-34 | Create the GitHub repository (public at submission) and approve pushes | Repo exists (private; `main` at `b583e5d`). Pushes wait for a yes |
 | O-10 | T-34 | Review the README's AI disclosure table | Open |
@@ -79,9 +76,9 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 
 | Check | State | Result |
 |---|---|---|
-| Wallet connect → armed cover in under 60 s on devnet | Done (burner) | 1 Oct, headless Chrome against devnet: burner wallet, faucet (100 tUSDC, 0.02 SOL), two signed offers, armed ~4 s after connecting, no console errors. Extension wallets untested (row 4) |
+| Wallet connect → armed cover in under 60 s on devnet | Done (burner) | 1 Oct, on the live site https://setakiss.vercel.app in a fresh headless Chrome with real CORS: burner, faucet, two signed offers from the hosted makers, armed ~5 s after connecting, no console errors. Extension wallets untested (row 4) |
 | A real touch shows its proof card | Done | A market touch on devnet (cover `6pEjfjdL…`, Pyth $118.75 at 18:58:55 UTC, 30 Sep) proven by the keeper shows its proof card: Full, the price-update account, the proof transaction |
-| Usable at 375 px; axe clean on key pages | Partial | 375 px: every page swept again on devnet (1 Oct), with the day's additions (the prove panel, faucet, burner dialog, latest covers, latest proof): no horizontal overflow, no console errors. axe not run (O-13); earlier: a structural check on 6 pages and computed WCAG contrast for every token pair |
+| Usable at 375 px; axe clean on key pages | Partial | 375 px: every page of the live site swept (1 Oct): no horizontal overflow, no console errors. axe not run (O-13); earlier: a structural check on 6 pages and computed WCAG contrast for every token pair |
 | Ed25519 → `fill_quote` adjacency survives Phantom, Solflare and Backpack | — | Not tested: no extension wallets in the agent's browser |
 
 ### M5 gate: ship (8 Oct, 12:00 UTC)
@@ -89,7 +86,7 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 | Check | State | Result |
 |---|---|---|
 | Audit #2 clean | — | |
-| Live URL works in a fresh browser; services healthy | Partial | Services healthy on the VM, `pnpm ops status` green against them (1 Oct). The live URL waits on the Vercel deploy |
+| Live URL works in a fresh browser; services healthy | Done | https://setakiss.vercel.app in a fresh browser profile (1 Oct); the hosted makers and keeper healthy, `pnpm ops status` green against them |
 | Videos cut and uploaded | — | |
 | Submitted | — | |
 
@@ -132,7 +129,7 @@ check. Agent: `program` = program-engineer, `offchain` = offchain-engineer, `web
 | T-29 | M4 | Makers page (balances, exposure, delta and hedge as display) and the how-it-works page | T-26 | web | Numbers match the SDK and pricing outputs | done · `7af6209`, `7314ffe` |
 | T-30 | M4 | Playwright smoke and axe (no wallet), 375 px; manual wallet adjacency check (ADR 0007) | T-27…T-29 | web | **M4 gate**; feature freeze | partial · 375 px, keyboard and contrast checked by hand; Playwright and axe wait on O-13; wallets untested |
 | T-31 | M5 | `/audit` #2 across everything; one commit per fix | T-30 | lead | Audits table clean | todo |
-| T-32 | M5 | Hosting: web on Vercel; makers and keeper on the free VM (ADR 0016); secrets; health checks; alive until 23 Oct | O-7, T-30 | lead | The live URL and health endpoints green from outside | partial · services live on the VM since 1 Oct (`https://92-4-67-109.sslip.io/{maker-a,maker-b,keeper}/health` all 200 from outside; Let's Encrypt; restart unless stopped; Docker and Caddy enabled at boot; ~75–95 MB each). The web app waits on the owner's `vercel` deploy, rehearsed locally: the production build against the hosted makers, real CORS, a cover armed |
+| T-32 | M5 | Hosting: web on Vercel; makers and keeper on the free VM (ADR 0016); secrets; health checks; alive until 23 Oct | O-7, T-30 | lead | The live URL and health endpoints green from outside | done · 1 Oct: https://setakiss.vercel.app (production build; Pyth and faucet keys as sensitive values) and the services at `https://92-4-67-109.sslip.io/{maker-a,maker-b,keeper}/health`, all green from outside; e2e run 10 green against them |
 | T-33 | M5 | Mainnet canary: deploy, `initialize` with `max_payout` 10 USDC, one real cover | O-8, T-31 | lead | Mainnet signatures recorded | todo |
 | T-34 | M5 | README final (why Solana, verify a proof yourself, ids, links, AI disclosure, disclosures); consolidate the docs | T-31, O-10 | lead | Owner read-through | todo |
 | T-35 | M5 | Pitch (≤ 3:00) and technical (≤ 5:00) videos per DEMO.md | T-32, O-11 | lead | Uploaded; links work logged out | todo |
@@ -259,7 +256,7 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Session | What happened |
 |---|---|---|
-| 1 Oct | 4 | Owner's brief: own the product, commit by commit, don't push. Deployed to devnet with the owner's yes: the `KissHwgk…` keypair was gone with a re-clone, so a new vanity id `KissVNBh…`; tUSDC with an in-app faucet (O-3); makers and keeper run against it. Added the burner wallet, "prove it yourself" in the browser, the makers' settled result and latest covers, the collateral payout, `pnpm ops create-mint` and `mint`, `pnpm e2e:devnet` (green with a real keyless touch), RPC-frugal services, the image and Fly configs. Audit 3: a web3.js confirmation bug that could crash the keeper, keyed RPC URLs in logs. Browser checks in headless Chrome over the DevTools protocol. Then, with the owner's Pyth key: M0's live and historical posts at `Full`, ADR 0008 accepted, the keeper and makers on Hermes, e2e run 7 green with a Hermes proof, a touch proven from history with `cli.ts prove --at`, the production build checked on devnet (strict CSP, the faucet's inline key), keys backed up, one-command Fly and Vercel scripts. Then, $0 hosting (owner): the Fly configs removed; the makers and keeper deployed to the owner's Oracle VM with Docker Compose behind its existing Caddy (one appended site block, validated; the VM's other sites untouched), checked from outside and with a browser rehearsal of the Vercel setup. Nothing pushed; the web app not deployed. |
+| 1 Oct | 4 | Owner's brief: own the product, commit by commit, don't push. Deployed to devnet with the owner's yes: the `KissHwgk…` keypair was gone with a re-clone, so a new vanity id `KissVNBh…`; tUSDC with an in-app faucet (O-3); makers and keeper run against it. Added the burner wallet, "prove it yourself" in the browser, the makers' settled result and latest covers, the collateral payout, `pnpm ops create-mint` and `mint`, `pnpm e2e:devnet` (green with a real keyless touch), RPC-frugal services, the image and Fly configs. Audit 3: a web3.js confirmation bug that could crash the keeper, keyed RPC URLs in logs. Browser checks in headless Chrome over the DevTools protocol. Then, with the owner's Pyth key: M0's live and historical posts at `Full`, ADR 0008 accepted, the keeper and makers on Hermes, e2e run 7 green with a Hermes proof, a touch proven from history with `cli.ts prove --at`, the production build checked on devnet (strict CSP, the faucet's inline key), keys backed up, one-command Fly and Vercel scripts. Then, $0 hosting (owner): the Fly configs removed; the makers and keeper deployed to the owner's Oracle VM with Docker Compose behind its existing Caddy (one appended site block, validated; the VM's other sites untouched), checked from outside and with a browser rehearsal of the Vercel setup. Then the web app on Vercel (project `kiss`, https://setakiss.vercel.app), checked in a fresh browser with real CORS and at 375 px; maker B's EWMA fixed after the live site showed it quoting 50× under maker A (λ 0.94 on minutes, an 11-minute memory); e2e run 10 green against the hosted services. Nothing pushed. |
 | 29 Sep | 3 | Owner's brief: take the repo to the strongest MVP. Read every component, then ran the full check and `e2e:local` as a baseline (green). Decided against rewrites: the spec-first build holds. Audit 2 fixed nine defects (the worst: a failed keeper batch, or a touch before the keeper's next poll, could cost tripped buyers their proof), built T-37, T-38 and T-39, and added `pnpm ops` for running a real deployment, exercised by `e2e:local`. Checked the web app in headless Chrome, including the buy flow. Nothing deployed, pushed or funded. |
 | 27 Sep | 0 | Idea chosen. The strategy report is outside the repo, in `../discuss/reports/`, and calls it AIRBAG; renamed Tripwire because the owner already has a project called Airbag. Repository set up: brief, research, protocol and pricing specs with golden vectors, ADRs 0001–0013, architecture, security, demo plan, this backlog, and the agent configuration (AGENTS.md, CLAUDE.md, `.claude/`). No product code. |
 | 27 Sep | 2 | The build, M1 to M4, on a local validator. Program: Anchor 1.2, SBPF v2; 11 unit, 83 LiteSVM and the invariant test. Packages: pricing (40 tests), sdk (41) and jupiter (6, with live parity). Services: maker (15) and keeper (4) on keyless push feeds; `e2e:local` and `dev:local` on Surfpool. Web app: Next.js 16 with the Depth Ladder design, checked in a browser (mouse and keyboard buys, the proof card, 375 px, contrast). CI and Audit 1. Fixed along the way: the keeper's and the maker's clocks, the offers bubbling into the ladder, stale quote answers, echoed upstream errors, and AA contrast on the trigger wash. Nothing deployed, pushed or funded. The spike (T-03 to T-05) is skipped or blocked, pending O-1. |

@@ -9,7 +9,15 @@ cd "$(dirname "$0")/.."
 services="${1:?usage: deploy/vercel-env.sh https://<services host>}"
 set -a; source .env; set +a
 
-put() { printf '%s' "$2" | vercel env add "$1" production --force ${3:+--sensitive} >/dev/null && echo "  $1"; }
+put() {
+  local out
+  if out=$(printf '%s' "$2" | vercel env add "$1" production --force ${3:+--sensitive} 2>&1); then
+    echo "  $1"
+  else
+    echo "  $1 FAILED: $(printf '%s' "$out" | tail -3)" >&2
+    return 1
+  fi
+}
 put NEXT_PUBLIC_SOLANA_CLUSTER devnet
 # Browsers call this RPC: a public URL, never SOLANA_RPC_URL, which may carry a provider key.
 put NEXT_PUBLIC_SOLANA_RPC_URL "${NEXT_PUBLIC_SOLANA_RPC_URL:-https://api.devnet.solana.com}"
