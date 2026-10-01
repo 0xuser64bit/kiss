@@ -17,14 +17,14 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
+import { CLUSTER, COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
 import { coverPrice, feedName, findProof, phase, proofGap } from '@/lib/covers';
 import { loadPrices } from '@/lib/data';
 import { confidence, distance, duration, percent, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
 import { KissLoader, KissMark } from './Brand';
 import styles from './CoverView.module.css';
-import { CheckIcon, CopyIcon, ExternalIcon } from './Icons';
+import { CheckIcon, CopyIcon, ExternalIcon, ShareIcon } from './Icons';
 import { PriceTrace } from './PriceTrace';
 
 export function CoverView({ address }: { address: string }) {
@@ -111,7 +111,14 @@ function Cover({ address }: { address: PublicKey }) {
             {feed} {c.direction === 'down' ? 'at or below' : 'at or above'}{' '}
             <span className={styles.trigger}>${price(trigger)}</span>
           </h1>
-          <CopyLink />
+          <div className={styles.share}>
+            {c.status === 'tripped' ? (
+              <ShareProof
+                text={`A Kiss cover just paid out: Pyth printed ${feed} at $${price(coverPrice(c, c.tripPrice))}, ${c.direction === 'down' ? 'at or below' : 'at or above'} its $${price(trigger)} trigger, and the buyer was paid ${usdc(c.payout)} ${CLUSTER === 'mainnet' ? 'USDC' : `test USDC on ${COVER_CLUSTER_LABEL}`} in the same instruction. Check the proof:`}
+              />
+            ) : null}
+            <CopyLink />
+          </div>
         </div>
         <p className={styles.state}>
           <span className="status" data-status={c.status}>
@@ -223,6 +230,23 @@ function TouchTimeline({ cover: c }: { cover: CoverAccount }) {
         checks against the window.
       </p>
     </section>
+  );
+}
+
+/** A post on X with the proof's link: a payout anyone can verify is worth showing. */
+function ShareProof({ text }: { text: string }) {
+  return (
+    <button
+      type="button"
+      className="btn btn-sm"
+      onClick={() => {
+        const url = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(window.location.href)}`;
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }}
+    >
+      <ShareIcon />
+      Share the proof
+    </button>
   );
 }
 

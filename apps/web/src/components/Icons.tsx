@@ -50,3 +50,9 @@ export const ChevronIcon = () => (
     <path d="m4.5 6 3.5 3.5L11.5 6" />
   </Icon>
 );
+
+export const ShareIcon = () => (
+  <Icon size={14}>
+    <path d="M8 2.5v8M4.5 6 8 2.5 11.5 6M3 9.5v3.5h10V9.5" />
+  </Icon>
+);

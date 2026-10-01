@@ -7,7 +7,6 @@ import {
   coverPda,
   FEEDS,
   fetchConfig,
-  fetchCovers,
   fillInstructions,
   findKissError,
   formatUsdc,
@@ -30,7 +29,6 @@ import {
   MAKER_URLS,
   READOUT_SIGMA,
 } from '@/lib/config';
-import { coverPrice, feedName } from '@/lib/covers';
 import {
   loadMakerHealth,
   loadPositions,
@@ -40,13 +38,14 @@ import {
   type Position,
   type Spot,
 } from '@/lib/data';
-import { confidence, distance, percent, price, short, usdc, utc } from '@/lib/format';
+import { confidence, distance, percent, price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll, useUsdcBalance } from '@/lib/hooks';
 import { type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
 import { KissLoader, KissMark } from './Brand';
 import styles from './CoverTicket.module.css';
 import { ArrowIcon, ExternalIcon } from './Icons';
 import { Ladder } from './Ladder';
+import { LatestTouch } from './LatestTouch';
 import { Segmented } from './Segmented';
 
 type Mode = 'position' | 'manual';
@@ -743,32 +742,6 @@ function MarketTabs(props: {
       })}
       {props.locked ? <span className={styles.marketsNote}>Set by your position</span> : null}
     </fieldset>
-  );
-}
-
-/** The newest cover a Pyth price tripped on this cluster: the product's claim, one click away. */
-function LatestTouch() {
-  const { connection } = useConnection();
-  const latest = usePoll(
-    async () =>
-      (await fetchCovers(connection, DEPLOYMENT.programId, { status: 'tripped' })).sort(
-        (a, b) => b.cover.tripPublishTime - a.cover.tripPublishTime,
-      )[0] ?? null,
-    60_000,
-    'latest-proof',
-  );
-  if (!latest.data) return null;
-  const { address, cover: c } = latest.data;
-  return (
-    <Link href={`/covers/${address.toBase58()}`} className={styles.latest}>
-      <span className={styles.latestLabel}>Latest touch</span>
-      <span>
-        Pyth {feedName(c.feedId)} <span className="mono">${price(coverPrice(c, c.tripPrice))}</span>
-        , {utc(c.tripPublishTime)}, buyer paid{' '}
-        <span className={`mono ${styles.paid}`}>{usdc(c.payout)} USDC</span>
-      </span>
-      <ArrowIcon />
-    </Link>
   );
 }
 

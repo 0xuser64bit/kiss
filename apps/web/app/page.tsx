@@ -4,6 +4,7 @@ import { KissMark } from '@/components/Brand';
 import { ArrowIcon } from '@/components/Icons';
 import { LiveProof, RiskInstrument, VaultLive } from '@/components/Landing';
 import styles from '@/components/Landing.module.css';
+import { LatestTouch } from '@/components/LatestTouch';
 import { CLUSTER, COVER_CLUSTER_LABEL } from '@/lib/config';
 import { percent, usdc } from '@/lib/format';
 
@@ -90,6 +91,9 @@ export default function Home() {
                 click away, no extension needed.
               </p>
             ) : null}
+            <div className={styles.heroLatest}>
+              <LatestTouch />
+            </div>
           </div>
           <RiskInstrument />
         </div>

@@ -69,6 +69,10 @@
   font-size: var(--text-sm);
 }
 
+.heroLatest {
+  min-height: 40px;
+}
+
 /* The instrument. */
 .instrument {
   display: grid;
