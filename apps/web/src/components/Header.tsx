@@ -3,56 +3,61 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { CLUSTER, COVER_CLUSTER_LABEL } from '@/lib/config';
+import { Wordmark } from './Brand';
 import styles from './Header.module.css';
 import { WalletButton } from './WalletButton';
 
 const NAV = [
-  { href: '/', label: 'Cover' },
-  { href: '/covers', label: 'My covers' },
-  { href: '/makers', label: 'Makers' },
-  { href: '/how', label: 'How it works' },
+  { href: '/cover', label: 'Get covered', match: (p: string) => p === '/cover' },
+  { href: '/covers', label: 'My covers', match: (p: string) => p.startsWith('/covers') },
+  { href: '/makers', label: 'Makers', match: (p: string) => p.startsWith('/makers') },
+  { href: '/how', label: 'How it works', match: (p: string) => p.startsWith('/how') },
 ];
 
 export function Header() {
   const path = usePathname();
   return (
     <header className={styles.header}>
-      <div className={styles.inner}>
-        <Link href="/" className={styles.mark} aria-label="Kiss, home">
-          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-            <path d="M2 6h16M2 10h16M2 14h16" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M2 10h16" stroke="var(--accent)" strokeWidth="2" />
-          </svg>
-          <span>kiss</span>
+      <div className={`frame ${styles.inner}`}>
+        <Link href="/" className={styles.brand} aria-label="Kiss, home">
+          <Wordmark />
         </Link>
         <nav aria-label="Main" className={styles.nav}>
-          {NAV.map((item) => {
-            const active = item.href === '/' ? path === '/' : path.startsWith(item.href);
-            return (
-              <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined}>
-                {item.label}
-              </Link>
-            );
-          })}
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={item.match(path) ? 'page' : undefined}
+            >
+              {item.label}
+            </Link>
+          ))}
         </nav>
         <div className={styles.right}>
           <span
-            className={styles.cluster}
-            title="Covers run on this cluster; positions are read from mainnet"
+            className={`pill ${styles.cluster}`}
+            data-cluster={CLUSTER}
+            title="Covers run on this cluster; positions and prices are read from mainnet"
           >
-            covers <b>{COVER_CLUSTER_LABEL}</b>
-            <span aria-hidden="true"> · </span>
-            positions <b>mainnet</b>
+            <span className={styles.clusterDot} aria-hidden="true" />
+            {COVER_CLUSTER_LABEL}
           </span>
           <WalletButton />
         </div>
       </div>
-      {CLUSTER !== 'mainnet' ? (
-        <p className={styles.disclosure}>
-          Covers here settle in test USDC on {COVER_CLUSTER_LABEL}, not real money. Positions and
-          prices are real.
-        </p>
-      ) : null}
     </header>
+  );
+}
+
+/** One line above the header on test clusters: what is real here and what isn't. */
+export function ClusterBanner() {
+  if (CLUSTER === 'mainnet') return null;
+  return (
+    <p className={styles.banner}>
+      <span className="frame">
+        <b>Live on {COVER_CLUSTER_LABEL}.</b> Covers settle in test USDC, so nothing here costs real
+        money. Prices and positions are real, read from mainnet.
+      </span>
+    </p>
   );
 }

@@ -62,7 +62,7 @@ export function MyCovers() {
             No covers for {short(key ?? '')} yet. A cover starts on the ladder: pick a trigger, get
             two signed offers, buy one.
           </p>
-          <Link className="btn btn-primary" href="/">
+          <Link className="btn btn-primary" href="/cover">
             Open the ladder
           </Link>
         </div>

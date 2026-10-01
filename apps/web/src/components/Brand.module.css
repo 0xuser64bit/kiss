@@ -1,0 +1,83 @@
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.055em;
+}
+
+.wordmark[data-size="lg"] {
+  gap: 12px;
+  font-size: 2.25rem;
+}
+
+.mark {
+  color: var(--accent);
+  transform: translateY(1px);
+}
+
+/* The loader. */
+.loader {
+  display: inline-grid;
+  place-items: center;
+}
+
+.loader svg {
+  overflow: visible;
+}
+
+.lips {
+  fill: var(--accent);
+  opacity: 0.16;
+  transform-origin: 50% 55%;
+  transition: opacity 420ms var(--ease);
+}
+
+.contour {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  transition: stroke-dashoffset 480ms var(--ease);
+}
+
+.loader[data-mode="travel"] .contour {
+  stroke-dasharray: 26 74;
+  animation: travel 1.5s linear infinite;
+}
+
+.loader[data-done] .lips {
+  opacity: 1;
+  animation: kiss 620ms var(--ease) 120ms both;
+}
+
+@keyframes travel {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes kiss {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.12);
+  }
+  65% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

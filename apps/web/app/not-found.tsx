@@ -10,7 +10,7 @@ export default function NotFound() {
         The page doesn’t exist. Covers live at <code>/covers/&lt;address&gt;</code>.
       </p>
       <p>
-        <Link href="/">Back to the ladder</Link>
+        <Link href="/cover">Get covered</Link>
       </p>
     </div>
   );

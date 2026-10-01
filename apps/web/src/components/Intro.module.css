@@ -1,0 +1,108 @@
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--ground);
+  animation: leave 420ms var(--ease) 1250ms forwards;
+}
+
+.stage {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-4);
+  animation: rise 420ms var(--ease) 1250ms forwards;
+}
+
+.stage svg {
+  overflow: visible;
+}
+
+.lips {
+  fill: var(--accent);
+  opacity: 0.14;
+  transform-origin: 50% 55%;
+  animation:
+    fill 260ms var(--ease) 820ms forwards,
+    kiss 520ms var(--ease) 860ms;
+}
+
+.contour {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: draw 760ms cubic-bezier(0.65, 0, 0.35, 1) 80ms forwards;
+}
+
+.word {
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  opacity: 0;
+  animation: word 360ms var(--ease) 700ms forwards;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fill {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes kiss {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.14);
+  }
+  70% {
+    transform: scale(0.96);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes word {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rise {
+  to {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro {
+    display: none;
+  }
+}

@@ -170,7 +170,7 @@ export default function HowPage() {
           from chain.
         </p>
         <p>
-          <Link href="/">Open the ladder</Link>
+          <Link href="/cover">Get covered</Link>
         </p>
       </section>
     </article>
