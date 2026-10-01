@@ -43,7 +43,7 @@ import {
 import { confidence, distance, percent, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll, useUsdcBalance } from '@/lib/hooks';
 import { type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
-import { KissLoader } from './Brand';
+import { KissLoader, KissMark } from './Brand';
 import styles from './CoverTicket.module.css';
 import { ArrowIcon, ExternalIcon } from './Icons';
 import { Ladder } from './Ladder';
@@ -499,15 +499,14 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
           </header>
 
           {CLUSTER !== 'mainnet' ? (
-            <div className={styles.demo}>
-              <p>
-                <b>Watch one pay out.</b> Cover a 0.15% dip over 10 minutes, roughly a coin flip
-                under the model, and watch the keeper prove a touch within seconds.
-              </p>
-              <button type="button" className="btn btn-sm" disabled={!spot} onClick={demo}>
-                Set it up
-              </button>
-            </div>
+            <button type="button" className={styles.demo} disabled={!spot} onClick={demo}>
+              <KissMark size={18} />
+              <span>
+                <b>Watch one pay out:</b> a 0.15% dip over 10 minutes, about a coin flip, proven
+                while you watch
+              </span>
+              <ArrowIcon />
+            </button>
           ) : null}
 
           <div className={styles.block}>
@@ -608,7 +607,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                 autoComplete="off"
                 value={payoutInput}
                 aria-invalid={Boolean(payoutError)}
-                aria-describedby="payout-hint"
+                aria-describedby={payoutError ? 'payout-hint' : undefined}
                 onChange={(e) => setPayoutInput(e.target.value.trim())}
               />
               <span className={styles.suffix}>USDC</span>
@@ -636,10 +635,11 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                 </button>
               ))}
             </div>
-            <p id="payout-hint" className="hint">
-              {payoutError ??
-                'Escrowed in full when you buy: your premium, plus the rest from the maker.'}
-            </p>
+            {payoutError ? (
+              <p id="payout-hint" className="hint">
+                {payoutError}
+              </p>
+            ) : null}
           </div>
 
           <div className={styles.action}>
@@ -797,7 +797,7 @@ function WindowTiles(props: {
               />
               <span className={styles.tileWindow}>{w}</span>
               <span className={`mono ${styles.tileChance}`}>
-                {p === undefined ? '–' : percent(p)}
+                {p === undefined ? '–' : p < 1e-4 ? '< 0.01%' : percent(p)}
               </span>
               <span className={`mono ${styles.tilePremium}`}>
                 {premium === undefined ? '–' : `≈ ${usdc(premium)}`}
@@ -807,13 +807,12 @@ function WindowTiles(props: {
         })}
       </div>
       <p className="hint">
-        Chance of a touch and the model premium for each window.{' '}
         {props.startDelay === undefined
-          ? 'Starts a few seconds after your transaction lands.'
+          ? 'Starts a few seconds after your transaction lands'
           : props.startDelay === 0
-            ? 'Starts when your transaction lands.'
-            : `Starts ${props.startDelay} second${props.startDelay === 1 ? '' : 's'} after your transaction lands.`}{' '}
-        A touch before that never counts.
+            ? 'Starts when your transaction lands'
+            : `Starts ${props.startDelay} s after your transaction lands`}
+        ; a price from before that never counts.
       </p>
     </fieldset>
   );
@@ -970,7 +969,9 @@ function Offers(props: {
   return (
     <div className={styles.offers} aria-live="polite">
       <div className={styles.offersHead}>
-        <p className="label">Signed quotes</p>
+        <p className="label">
+          Signed quotes <span className="hint">checked here, and again on-chain</span>
+        </p>
         <button type="button" className="btn btn-quiet btn-sm" onClick={props.onAskAgain}>
           Ask again
         </button>
@@ -1018,10 +1019,6 @@ function Offers(props: {
           );
         })}
       </ul>
-      <p className="source">
-        Premiums are read from each maker’s signed quote; the signature is checked in your browser
-        and again on-chain.
-      </p>
     </div>
   );
 }

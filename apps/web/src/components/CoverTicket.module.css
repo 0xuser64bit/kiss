@@ -162,7 +162,7 @@
   grid-column: 2;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: 20px;
   min-width: 0;
   padding: var(--space-5);
 }
@@ -252,24 +252,41 @@
 .demo {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
+  width: 100%;
+  min-height: 44px;
   margin-top: calc(var(--space-2) * -1);
-  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--accent-line);
   border-radius: var(--radius);
   background: var(--accent-wash);
   color: var(--ink-2);
   font-size: var(--text-sm);
+  text-align: left;
+  transition:
+    border-color 160ms var(--ease),
+    background 160ms var(--ease);
+}
+
+.demo:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-wash-strong);
+}
+
+.demo > svg:first-child {
+  flex: none;
+  color: var(--accent);
+}
+
+.demo > svg:last-child {
+  flex: none;
+  margin-left: auto;
+  color: var(--accent-ink);
 }
 
 .demo b {
   color: var(--ink);
   font-weight: 600;
-}
-
-.demo :global(.btn) {
-  flex: none;
 }
 
 /* The window tiles. */
@@ -425,7 +442,7 @@
   display: grid;
   align-content: start;
   gap: var(--space-3);
-  min-height: 252px;
+  min-height: 290px;
   margin-top: auto;
   padding-top: var(--space-5);
   border-top: 1px solid var(--rung);
@@ -506,6 +523,11 @@
   justify-content: space-between;
 }
 
+.offersHead :global(.hint) {
+  margin-left: var(--space-2);
+  font-weight: 400;
+}
+
 .offers ul {
   display: grid;
   gap: var(--space-2);
@@ -516,15 +538,14 @@
 
 .offer {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   grid-template-areas:
-    "name buy"
-    "premium buy"
-    "note note"
-    "bar bar";
+    "name premium buy"
+    "note premium buy"
+    "bar bar bar";
   align-items: center;
-  gap: 2px var(--space-3);
-  padding: var(--space-3) var(--space-4) 0;
+  gap: 0 var(--space-3);
+  padding: 10px var(--space-3) 0 var(--space-4);
   overflow: hidden;
   border: 1px solid var(--rung-strong);
   border-radius: 12px;
@@ -538,7 +559,7 @@
 .offer[data-empty] {
   grid-template-areas: "name" "note";
   grid-template-columns: minmax(0, 1fr);
-  padding-bottom: var(--space-3);
+  padding-bottom: 10px;
   border-style: dashed;
 }
 
@@ -564,8 +585,9 @@
 
 .offerPremium {
   grid-area: premium;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  text-align: right;
 }
 
 .offerPremium b {
@@ -577,7 +599,7 @@
 
 .offerNote {
   grid-area: note;
-  padding-bottom: var(--space-3);
+  padding-bottom: 10px;
   color: var(--ink-3);
   font-size: var(--text-xs);
 }
@@ -593,7 +615,7 @@
 .validity {
   grid-area: bar;
   height: 2px;
-  margin: 0 calc(var(--space-4) * -1);
+  margin: 0 calc(var(--space-3) * -1) 0 calc(var(--space-4) * -1);
   background: rgb(255 255 255 / 0.05);
 }
 
