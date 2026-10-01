@@ -3,8 +3,6 @@
 // The landing page's live parts: the risk instrument, the latest real payout and the vault.
 // Every number here comes from Pyth, from chain, or from the model, and says which.
 import { askFor, DEFAULT_POLICY, premiumFor, touchProbability, triggerFor } from '@kiss/pricing';
-import { fetchCovers, fetchMakers, fetchVaultBalance } from '@kiss/sdk';
-import { useConnection } from '@solana/wallet-adapter-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
@@ -12,6 +10,7 @@ import { coverPrice, feedName, findProof } from '@/lib/covers';
 import { loadPrices, MARKETS, type Market } from '@/lib/data';
 import { confidence, distance, percent, price, short, usdc, utc } from '@/lib/format';
 import { usePoll } from '@/lib/hooks';
+import { latestTripped, loadBook, readConnection } from '@/lib/rpc';
 import { WINDOWS, type WindowKey } from '@/lib/terms';
 import { ArrowIcon, ExternalIcon } from './Icons';
 import styles from './Landing.module.css';
@@ -152,13 +151,11 @@ export function RiskInstrument() {
 
 /** The newest cover a Pyth price tripped on the cover cluster, and the transaction that paid it. */
 export function LiveProof() {
-  const { connection } = useConnection();
   const latest = usePoll(
     async () => {
-      const tripped = await fetchCovers(connection, DEPLOYMENT.programId, { status: 'tripped' });
-      const newest = tripped.sort((a, b) => b.cover.tripPublishTime - a.cover.tripPublishTime)[0];
+      const newest = await latestTripped();
       if (!newest) return null;
-      const proof = await findProof(connection, DEPLOYMENT.programId, newest.address).catch(
+      const proof = await findProof(readConnection, DEPLOYMENT.programId, newest.address).catch(
         () => null,
       );
       return { ...newest, proof };
@@ -253,14 +250,10 @@ export function LiveProof() {
 
 /** Invariant I1, read from chain in the visitor's browser: vault = makers' free + armed escrow. */
 export function VaultLive() {
-  const { connection } = useConnection();
   const book = usePoll(
     async () => {
-      const [vault, makers, armed] = await Promise.all([
-        fetchVaultBalance(connection, DEPLOYMENT.programId),
-        fetchMakers(connection, DEPLOYMENT.programId),
-        fetchCovers(connection, DEPLOYMENT.programId, { status: 'armed' }),
-      ]);
+      const { vault, makers, covers } = await loadBook();
+      const armed = covers.filter((c) => c.cover.status === 'armed');
       return {
         vault,
         free: makers.reduce((s, m) => s + m.free, 0n),

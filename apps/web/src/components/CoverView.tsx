@@ -22,6 +22,7 @@ import { coverPrice, feedName, findProof, phase, proofGap } from '@/lib/covers';
 import { loadPrices } from '@/lib/data';
 import { confidence, distance, duration, percent, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
+import { readConnection } from '@/lib/rpc';
 import { KissLoader, KissMark } from './Brand';
 import styles from './CoverView.module.css';
 import { CheckIcon, CopyIcon, ExternalIcon, ShareIcon } from './Icons';
@@ -49,10 +50,9 @@ export function CoverView({ address }: { address: string }) {
 }
 
 function Cover({ address }: { address: PublicKey }) {
-  const { connection } = useConnection();
   const now = useChainNow();
   const cover = usePoll(
-    () => fetchCover(connection, DEPLOYMENT.programId, address),
+    () => fetchCover(readConnection, DEPLOYMENT.programId, address),
     5_000,
     `cover:${address.toBase58()}`,
   );
@@ -67,7 +67,7 @@ function Cover({ address }: { address: PublicKey }) {
     lastStatus.current = c.status;
   }, [c]);
   const proof = usePoll(
-    c?.status === 'tripped' ? () => findProof(connection, DEPLOYMENT.programId, address) : null,
+    c?.status === 'tripped' ? () => findProof(readConnection, DEPLOYMENT.programId, address) : null,
     600_000,
     `proof:${address.toBase58()}:${c?.status}`,
   );
@@ -458,7 +458,7 @@ function ProveYourself(props: {
   const { connection } = useConnection();
   const wallet = useWallet();
   const feed = usePoll(
-    () => readPushFeeds(connection, [c.feedId]).then((m) => m.get(c.feedId) ?? null),
+    () => readPushFeeds(readConnection, [c.feedId]).then((m) => m.get(c.feedId) ?? null),
     3_000,
     `push:${c.feedId}`,
   );

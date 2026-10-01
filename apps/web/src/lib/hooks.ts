@@ -1,10 +1,10 @@
 'use client';
 
 import { associatedTokenAddress, decodeTokenAccount, fetchChainTime } from '@kiss/sdk';
-import { useConnection } from '@solana/wallet-adapter-react';
 import type { PublicKey } from '@solana/web3.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { COVER_CLUSTER_LABEL, DEPLOYMENT } from './config';
+import { readConnection } from './rpc';
 
 /** A failed read in words a visitor can act on, never a raw JSON-RPC body. */
 export function readableError(e: unknown): string {
@@ -86,14 +86,13 @@ export function usePoll<T>(load: (() => Promise<T>) | null, ms: number, key: str
  * that clock, updated every second.
  */
 export function useChainNow(): number {
-  const { connection } = useConnection();
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   useEffect(() => {
     let alive = true;
     const sync = async () => {
       try {
-        const chain = await fetchChainTime(connection);
+        const chain = await fetchChainTime(readConnection);
         if (alive) setOffset(chain - Date.now() / 1000);
       } catch {
         // Keep the last offset; the machine clock is a fine fallback for display.
@@ -105,7 +104,7 @@ export function useChainNow(): number {
       alive = false;
       clearInterval(every);
     };
-  }, [connection]);
+  }, []);
   useEffect(() => {
     const t = setInterval(() => setNow(Math.floor(Date.now() / 1000 + offset)), 1_000);
     setNow(Math.floor(Date.now() / 1000 + offset));
@@ -116,12 +115,11 @@ export function useChainNow(): number {
 
 /** The wallet's balance of the deployment's USDC, in base units; 0 when it has no token account. */
 export function useUsdcBalance(owner: PublicKey | null): Polled<bigint> {
-  const { connection } = useConnection();
   return usePoll(
     owner
       ? async () => {
           const ata = associatedTokenAddress(owner, DEPLOYMENT.usdcMint);
-          const info = await connection.getAccountInfo(ata, 'confirmed');
+          const info = await readConnection.getAccountInfo(ata, 'confirmed');
           return info ? decodeTokenAccount(info.data).amount : 0n;
         }
       : null,

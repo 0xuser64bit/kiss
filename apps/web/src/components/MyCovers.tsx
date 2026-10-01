@@ -1,7 +1,7 @@
 'use client';
 
 import { type CoverAccount, fetchCovers, proofDeadline } from '@kiss/sdk';
-import { useConnection, useWallet } from '@solana/wallet-adapter-react';
+import { useWallet } from '@solana/wallet-adapter-react';
 import type { PublicKey } from '@solana/web3.js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -10,6 +10,7 @@ import { COVER_CLUSTER_LABEL, DEPLOYMENT } from '@/lib/config';
 import { coverPrice, feedName, phase } from '@/lib/covers';
 import { duration, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
+import { readConnection } from '@/lib/rpc';
 import { KissMark } from './Brand';
 import { ArrowIcon } from './Icons';
 import styles from './MyCovers.module.css';
@@ -18,12 +19,13 @@ import { PageHead } from './PageHead';
 const ORDER = { armed: 0, tripped: 1, expired: 2 } as const;
 
 export function MyCovers() {
-  const { connection } = useConnection();
   const { publicKey } = useWallet();
   const now = useChainNow();
   const key = publicKey?.toBase58();
   const covers = usePoll(
-    publicKey ? () => fetchCovers(connection, DEPLOYMENT.programId, { buyer: publicKey }) : null,
+    publicKey
+      ? () => fetchCovers(readConnection, DEPLOYMENT.programId, { buyer: publicKey })
+      : null,
     10_000,
     `covers:${key}`,
   );

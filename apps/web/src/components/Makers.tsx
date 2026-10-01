@@ -1,35 +1,22 @@
 'use client';
 
 import { makerDelta, touchDelta } from '@kiss/pricing';
-import { fetchCovers, fetchMakers, fetchVaultBalance } from '@kiss/sdk';
-import { useConnection } from '@solana/wallet-adapter-react';
 import { PublicKey } from '@solana/web3.js';
-import { COVER_CLUSTER_LABEL, DEPLOYMENT, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
+import { COVER_CLUSTER_LABEL, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
 import { coverPrice, feedName } from '@/lib/covers';
 import { loadMakerHealth, loadPrices } from '@/lib/data';
 import { price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
+import { loadBook } from '@/lib/rpc';
 import styles from './Makers.module.css';
 import { CoverTable } from './MyCovers';
 import { PageHead } from './PageHead';
 
 export function Makers() {
-  const { connection } = useConnection();
   const now = useChainNow();
   const health = usePoll(() => loadMakerHealth(MAKER_URLS), 15_000, 'makers');
   const prices = usePoll(loadPrices, 5_000, 'prices');
-  const book = usePoll(
-    async () => {
-      const [vault, makers, covers] = await Promise.all([
-        fetchVaultBalance(connection, DEPLOYMENT.programId),
-        fetchMakers(connection, DEPLOYMENT.programId),
-        fetchCovers(connection, DEPLOYMENT.programId),
-      ]);
-      return { vault, makers, covers };
-    },
-    15_000,
-    'book',
-  );
+  const book = usePoll(loadBook, 15_000, 'book');
 
   const free = book.data?.makers.reduce((s, m) => s + m.free, 0n) ?? 0n;
   const armed = book.data?.covers.filter((c) => c.cover.status === 'armed') ?? [];

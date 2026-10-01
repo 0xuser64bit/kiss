@@ -40,6 +40,7 @@ import {
 } from '@/lib/data';
 import { confidence, distance, percent, price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll, useUsdcBalance } from '@/lib/hooks';
+import { readConnection } from '@/lib/rpc';
 import { type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
 import { KissLoader, KissMark } from './Brand';
 import styles from './CoverTicket.module.css';
@@ -135,7 +136,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
     `positions:${walletKey}`,
   );
   const config = usePoll<ConfigAccount | null>(
-    () => fetchConfig(connection, DEPLOYMENT.programId),
+    () => fetchConfig(readConnection, DEPLOYMENT.programId),
     60_000,
     'config',
   );
