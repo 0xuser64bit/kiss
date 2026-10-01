@@ -408,10 +408,9 @@ code {
   border-style: dashed;
 }
 
+/* A notice reads as one paragraph: its bold lead, then the detail, wrapping together. */
 .notice {
-  display: flex;
-  gap: var(--space-3);
-  align-items: baseline;
+  display: block;
   padding: var(--space-3) var(--space-4);
   border: 1px solid var(--rung-strong);
   border-radius: var(--radius);
