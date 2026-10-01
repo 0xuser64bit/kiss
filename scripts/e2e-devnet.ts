@@ -32,7 +32,7 @@ import {
 } from '@kiss/sdk';
 import { env, envList, readKeypair } from '@kiss/sdk/node';
 import { Connection, PublicKey } from '@solana/web3.js';
-import { askMakers, send, solvency, tokenBalance, usd, waitFor } from './lib.ts';
+import { askMakers, retry, send, solvency, tokenBalance, usd, waitFor } from './lib.ts';
 
 const connection = new Connection(
   env('SOLANA_RPC_URL', 'https://api.devnet.solana.com'),
@@ -56,7 +56,7 @@ const check = (ok: boolean, message: string) => {
 };
 
 async function assertSolvent(when: string) {
-  const s = await solvency(connection, d);
+  const s = await retry(() => solvency(connection, d));
   check(
     s.solvent,
     `I1 ${when}: vault ${usd(s.vault)} ${s.exact ? '=' : '≥'} free ${usd(s.free)} + escrow ${usd(s.escrow)}`,
@@ -75,7 +75,7 @@ async function buy(label: string, request: QuoteRequest): Promise<PublicKey> {
   if (!best) throw new Error(`${label}: no maker offered`);
   const { quote } = best;
   const [paid, free] = [
-    await tokenBalance(connection, ata),
+    await retry(() => tokenBalance(connection, ata)),
     (await fetchMaker(connection, d.programId, quote.maker))?.free ?? 0n,
   ];
   const signature = await send(
@@ -94,7 +94,7 @@ async function buy(label: string, request: QuoteRequest): Promise<PublicKey> {
   const cover = await fetchCover(connection, d.programId, address);
   check(cover?.status === 'armed', `${label}: cover ${address.toBase58()} armed (${best.url})`);
   check(
-    (await tokenBalance(connection, ata)) === paid - quote.premium,
+    (await retry(() => tokenBalance(connection, ata))) === paid - quote.premium,
     `${label}: the buyer paid exactly the signed premium, ${usd(quote.premium)}`,
   );
   // Another buyer can fill against the same maker meanwhile, so the maker's side is a bound.
@@ -190,11 +190,10 @@ async function main() {
   const pairDeadline = Date.now() + (windowEnd + 30 - (await fetchChainTime(connection))) * 1000;
   // Every armed cover of this buyer, earlier runs' leftovers included: any of them can trip and pay
   // while this run waits.
-  const armedBefore = await fetchCovers(connection, d.programId, {
-    buyer: buyer.publicKey,
-    status: 'armed',
-  });
-  const before = await tokenBalance(connection, ata);
+  const armedBefore = await retry(() =>
+    fetchCovers(connection, d.programId, { buyer: buyer.publicKey, status: 'armed' }),
+  );
+  const before = await retry(() => tokenBalance(connection, ata));
   const pair = await Promise.all(
     [down, up].map((address) => settled(address, pairDeadline).catch(() => undefined)),
   );
@@ -209,12 +208,14 @@ async function main() {
   // balance, and trust the pair only if nothing tripped in between.
   const trippedSince = async () =>
     (
-      await fetchCovers(connection, d.programId, { buyer: buyer.publicKey, status: 'tripped' })
+      await retry(() =>
+        fetchCovers(connection, d.programId, { buyer: buyer.publicKey, status: 'tripped' }),
+      )
     ).filter((t) => armedBefore.some((a) => a.address.equals(t.address)));
   let after = 0n;
   let nowTripped = await trippedSince();
   for (let i = 0; ; i++) {
-    after = await tokenBalance(connection, ata);
+    after = await retry(() => tokenBalance(connection, ata));
     const again = await trippedSince();
     if (again.length === nowTripped.length) break;
     if (i === 2) throw new Error('covers kept tripping while the balance was read');

@@ -141,6 +141,21 @@ export async function waitFor<T>(
 export const usd = (units: bigint) => (Number(units) / 1e6).toFixed(6);
 
 /**
+ * A read, tried again after a pause when the RPC blips (a 429, a dropped connection), up to
+ * `attempts` times. Reads only: a transaction resent blindly could land twice.
+ */
+export async function retry<T>(read: () => Promise<T>, attempts = 4, pauseMs = 2_000): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await read();
+    } catch (e) {
+      if (i >= attempts) throw e;
+      await new Promise((r) => setTimeout(r, pauseMs * i));
+    }
+  }
+}
+
+/**
  * A quote race, as the web app runs it: ask every maker, decode and verify each signed answer
  * against the request, cheapest first. Refusals and failures come back with their reason.
  */
