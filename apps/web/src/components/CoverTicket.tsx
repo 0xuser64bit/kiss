@@ -1,13 +1,6 @@
 'use client';
 
-import {
-  askFor,
-  DEFAULT_POLICY,
-  premiumFor,
-  READOUT_WINDOWS,
-  touchProbability,
-  triggerFor,
-} from '@kiss/pricing';
+import { askFor, DEFAULT_POLICY, premiumFor, touchProbability, triggerFor } from '@kiss/pricing';
 import {
   associatedTokenAddress,
   type ConfigAccount,
@@ -45,21 +38,18 @@ import {
   MARKETS,
   type Market,
   type Position,
+  type Spot,
 } from '@/lib/data';
 import { confidence, distance, percent, price, short, usdc, utc } from '@/lib/format';
-import { useChainNow, usePoll } from '@/lib/hooks';
+import { useChainNow, usePoll, useUsdcBalance } from '@/lib/hooks';
+import { type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
+import { KissLoader } from './Brand';
 import styles from './CoverTicket.module.css';
+import { ArrowIcon, ExternalIcon } from './Icons';
 import { Ladder } from './Ladder';
 import { Segmented } from './Segmented';
 
 type Mode = 'position' | 'manual';
-type WindowKey = '1 h' | '24 h' | '3 d' | '7 d';
-const WINDOWS: Record<WindowKey, number> = {
-  '1 h': 3_600,
-  '24 h': 86_400,
-  '3 d': 259_200,
-  '7 d': 604_800,
-};
 const PAYOUT_PRESETS = ['25', '100', '250'];
 
 interface Offer {
@@ -69,6 +59,8 @@ interface Offer {
   detail: string;
   verified?: VerifiedQuote & { ok: true };
   sigma?: number;
+  /** The chain time the offer arrived, for its validity bar. */
+  received: number;
 }
 
 type Purchase =
@@ -89,6 +81,12 @@ const REFUSALS: Record<string, string> = {
   insufficient_capital: 'it lacks the capital for this payout',
 };
 
+const BUY_STEPS = {
+  checking: { progress: 0.2, text: 'Checking your USDC balance' },
+  signing: { progress: 0.45, text: 'Approve the transaction in your wallet' },
+  confirming: { progress: 0.75, text: `Confirming on ${COVER_CLUSTER_LABEL}` },
+} as const;
+
 /** Rounds a trigger to cents on the side that keeps the buffer. */
 function roundTrigger(value: number, direction: 'down' | 'up'): string {
   const cents = direction === 'down' ? Math.ceil(value * 100) : Math.floor(value * 100);
@@ -106,9 +104,9 @@ function explainFailure(error: unknown, logs: readonly string[] = []): string {
   ]);
   switch (kiss?.name) {
     case 'QuoteExpired':
-      return 'The offer expired before the transaction landed. Ask for offers again.';
+      return 'The offer expired before the transaction landed. Ask for quotes again.';
     case 'InsufficientFree':
-      return 'The maker no longer has the capital for this offer. Ask again for fresh offers.';
+      return 'The maker no longer has the capital for this offer. Ask again for fresh quotes.';
     case 'Paused':
       return 'Fills are paused by the admin. Existing covers are unaffected.';
     case 'MissingEd25519Instruction':
@@ -125,7 +123,7 @@ function explainFailure(error: unknown, logs: readonly string[] = []): string {
   return `The transaction failed: ${message}`;
 }
 
-export function CoverTicket() {
+export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const { connection } = useConnection();
   const wallet = useWallet();
   const walletKey = wallet.publicKey?.toBase58();
@@ -143,16 +141,19 @@ export function CoverTicket() {
     'config',
   );
   const health = usePoll(() => loadMakerHealth(MAKER_URLS), 30_000, 'makers');
+  const balance = useUsdcBalance(wallet.publicKey);
 
+  // Terms from a link win over the position the wallet holds: the visitor chose them.
+  const linked = useRef(initial.trigger !== undefined);
   const [mode, setMode] = useState<Mode>('manual');
   const [positionAddress, setPositionAddress] = useState<string>();
-  const [market, setMarket] = useState<Market>('SOL');
-  const [direction, setDirection] = useState<'down' | 'up'>('down');
-  const [triggerInput, setTriggerInput] = useState('');
-  const [windowKey, setWindowKey] = useState<WindowKey>('24 h');
-  const [payoutInput, setPayoutInput] = useState('100');
+  const [market, setMarket] = useState<Market>(initial.market ?? 'SOL');
+  const [direction, setDirection] = useState<'down' | 'up'>(initial.direction ?? 'down');
+  const [triggerInput, setTriggerInput] = useState(initial.trigger ?? '');
+  const [windowKey, setWindowKey] = useState<WindowKey>(initial.windowKey ?? '24 h');
+  const [payoutInput, setPayoutInput] = useState(initial.payout ?? '100');
   const [offers, setOffers] = useState<Offer[]>();
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<{ answered: number; total: number } | null>(null);
   const [purchase, setPurchase] = useState<Purchase>({ state: 'idle' });
 
   const coverable = useMemo(
@@ -165,9 +166,9 @@ export function CoverTicket() {
   const sigma = READOUT_SIGMA[market];
   const windowSecs = WINDOWS[windowKey];
 
-  // Switch to the trader's position as soon as one is known.
+  // Switch to the trader's position as soon as one is known, unless a link chose the terms.
   useEffect(() => {
-    if (coverable.length > 0 && positionAddress === undefined) {
+    if (coverable.length > 0 && positionAddress === undefined && !linked.current) {
       setMode('position');
       setPositionAddress(coverable[0]?.address);
     }
@@ -176,9 +177,8 @@ export function CoverTicket() {
   // A position fixes the market, the direction and a trigger just before its liquidation price.
   useEffect(() => {
     if (mode !== 'position' || !position) return;
-    const side = position.side;
     const liquidation = Number(position.liquidation) / 1e6;
-    const { barrier, direction: d } = triggerFor(liquidation, side);
+    const { barrier, direction: d } = triggerFor(liquidation, position.side);
     setMarket(position.market);
     setDirection(d);
     setTriggerInput(roundTrigger(barrier, d));
@@ -219,9 +219,14 @@ export function CoverTicket() {
           ? `The largest payout is ${usdc(maxPayout)} USDC.`
           : undefined;
 
-  const chance =
+  const chanceAt = (secs: number) =>
     spot && triggerValid && !crossed
-      ? touchProbability(spot.price, trigger, sigma, windowSecs, direction)
+      ? touchProbability(spot.price, trigger, sigma, secs, direction)
+      : undefined;
+  const chance = chanceAt(windowSecs);
+  const indicativeFor = (p: number | undefined) =>
+    p !== undefined && payoutUnits && !payoutError
+      ? premiumFor(payoutUnits, askFor(p, DEFAULT_POLICY))
       : undefined;
 
   // Anything that changes the request retires the offers: the effect runs on exactly the inputs a
@@ -231,6 +236,7 @@ export function CoverTicket() {
   useEffect(() => {
     terms.current += 1;
     setOffers(undefined);
+    setAsking(null);
     setPurchase((p) => (p.state === 'done' ? p : { state: 'idle' }));
   }, [market, direction, triggerInput, windowKey, payoutInput, walletKey]);
 
@@ -273,7 +279,8 @@ export function CoverTicket() {
       return;
     }
     if (!canAsk || payoutUnits === undefined) return;
-    setAsking(true);
+    setAsking({ answered: 0, total: MAKER_URLS.length });
+    setOffers(undefined);
     setPurchase({ state: 'idle' });
     const asked = terms.current;
     const request: QuoteRequest = {
@@ -285,61 +292,78 @@ export function CoverTicket() {
       windowEnd: now + windowSecs,
       payout: payoutUnits.toString(),
     };
-    const results = await Promise.all(
-      MAKER_URLS.map(async (url): Promise<Offer> => {
-        const fallbackName = names.get(url) ?? new URL(url).host;
-        try {
-          const res = await fetch(`${url}/quote`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(request),
-            signal: AbortSignal.timeout(1_500),
-          });
-          const body = (await res.json()) as QuoteResponse & { error?: string; reason?: string };
-          if (res.status === 409) {
-            return {
-              url,
-              name: fallbackName,
-              result: 'refused',
-              detail: REFUSALS[body.reason ?? ''] ?? body.reason ?? 'no offer',
-            };
-          }
-          if (!res.ok) {
-            return {
-              url,
-              name: fallbackName,
-              result: 'unavailable',
-              detail: res.status === 503 ? 'its price is stale' : `HTTP ${res.status}`,
-            };
-          }
-          const verified = await verifyQuote(body, request, DEPLOYMENT, now);
-          const name = names.get(body.maker) ?? `Maker ${short(body.maker)}`;
-          if (!verified.ok)
-            return { url, name, result: 'invalid', detail: `rejected: ${verified.reason}` };
-          return { url, name, result: 'ok', detail: '', verified, sigma: body.model?.sigma };
-        } catch {
+    const quoteFrom = async (url: string): Promise<Offer> => {
+      const fallbackName = names.get(url) ?? new URL(url).host;
+      try {
+        const res = await fetch(`${url}/quote`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(request),
+          signal: AbortSignal.timeout(1_500),
+        });
+        const body = (await res.json()) as QuoteResponse & { error?: string; reason?: string };
+        if (res.status === 409) {
+          return {
+            url,
+            name: fallbackName,
+            result: 'refused',
+            detail: REFUSALS[body.reason ?? ''] ?? body.reason ?? 'no offer',
+            received: now,
+          };
+        }
+        if (!res.ok) {
           return {
             url,
             name: fallbackName,
             result: 'unavailable',
-            detail: 'did not answer in time',
+            detail: res.status === 503 ? 'its price is stale' : `HTTP ${res.status}`,
+            received: now,
           };
         }
+        const verified = await verifyQuote(body, request, DEPLOYMENT, now);
+        const name = names.get(body.maker) ?? `Maker ${short(body.maker)}`;
+        if (!verified.ok)
+          return {
+            url,
+            name,
+            result: 'invalid',
+            detail: `rejected: ${verified.reason}`,
+            received: now,
+          };
+        return {
+          url,
+          name,
+          result: 'ok',
+          detail: '',
+          verified,
+          sigma: body.model?.sigma,
+          received: now,
+        };
+      } catch {
+        return {
+          url,
+          name: fallbackName,
+          result: 'unavailable',
+          detail: 'did not answer in time',
+          received: now,
+        };
+      }
+    };
+    const results = await Promise.all(
+      MAKER_URLS.map(async (url) => {
+        const offer = await quoteFrom(url);
+        if (asked === terms.current) setAsking((a) => (a ? { ...a, answered: a.answered + 1 } : a));
+        return offer;
       }),
     );
-    setAsking(false);
     if (asked !== terms.current) return;
+    setAsking(null);
     results.sort((a, b) => {
       if (a.verified && b.verified)
         return a.verified.quote.premium < b.verified.quote.premium ? -1 : 1;
       return a.verified ? -1 : b.verified ? 1 : 0;
     });
     setOffers(results);
-    if (window.matchMedia('(max-width: 900px)').matches) {
-      document
-        .querySelector('[data-trigger]')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }
   }, [
     wallet.publicKey,
     canAsk,
@@ -360,14 +384,14 @@ export function CoverTicket() {
       try {
         setPurchase({ state: 'checking', maker: offer.name });
         const ata = associatedTokenAddress(wallet.publicKey, DEPLOYMENT.usdcMint);
-        const balance = await connection
+        const held = await connection
           .getTokenAccountBalance(ata, 'confirmed')
           .then((r) => BigInt(r.value.amount))
           .catch(() => 0n);
-        if (balance < quote.premium) {
+        if (held < quote.premium) {
           setPurchase({
             state: 'failed',
-            message: `This wallet holds ${usdc(balance)} USDC on ${COVER_CLUSTER_LABEL}; the premium is ${usdc(quote.premium)}.`,
+            message: `This wallet holds ${usdc(held)} USDC on ${COVER_CLUSTER_LABEL}; the premium is ${usdc(quote.premium)}.`,
           });
           return;
         }
@@ -411,23 +435,38 @@ export function CoverTicket() {
           payout: quote.payout,
         });
         setOffers(undefined);
+        balance.refresh();
       } catch (e) {
         setPurchase({ state: 'failed', message: explainFailure(e) });
       }
     },
-    [connection, wallet],
+    [connection, wallet, balance.refresh],
   );
 
-  const offersView = offers ? (
-    <Offers offers={offers} now={now} purchase={purchase} onBuy={buy} onAskAgain={ask} />
-  ) : null;
+  const pickMarket = (m: Market) => {
+    if (m === market && mode === 'manual') return;
+    setMode('manual');
+    setMarket(m);
+    setTriggerInput('');
+  };
 
   return (
-    <div className={styles.page}>
+    <div className={`frame page ${styles.page}`}>
       <ProgramNotice state={programState} error={config.error} />
-      <div className={styles.grid}>
-        <section className={styles.ticket} aria-labelledby="ticket-title">
-          <div className={styles.readout}>
+      <div className={styles.top}>
+        <MarketTabs
+          value={market}
+          prices={prices.data}
+          now={now}
+          locked={mode === 'position' && Boolean(position)}
+          onChange={pickMarket}
+        />
+        <LatestTouch />
+      </div>
+
+      <div className={styles.desk}>
+        <section className={`card ${styles.ticket}`} aria-labelledby="ticket-title">
+          <header className={styles.readout}>
             <h1 id="ticket-title" className={styles.sentence}>
               {chance !== undefined && spot ? (
                 <>
@@ -445,7 +484,7 @@ export function CoverTicket() {
             <p className="source">
               Model: σ {Math.round(sigma * 100)}%, no drift. A model, not a prediction.
             </p>
-          </div>
+          </header>
 
           <div className={styles.block}>
             <Segmented
@@ -454,12 +493,13 @@ export function CoverTicket() {
               showLegend
               value={mode}
               options={[
-                { value: 'position', label: 'My position' },
+                { value: 'position', label: 'My Jupiter position' },
                 { value: 'manual', label: 'A trigger I choose' },
               ]}
               onChange={(m) => {
                 setMode(m);
                 if (m === 'manual') setTriggerInput('');
+                else linked.current = false;
               }}
             />
             {mode === 'position' ? (
@@ -472,31 +512,19 @@ export function CoverTicket() {
                 onSelect={setPositionAddress}
               />
             ) : (
-              <div className={styles.manual}>
-                <Segmented
-                  name="market"
-                  legend="Market"
-                  value={market}
-                  options={MARKETS.map((m) => ({ value: m, label: `${m}/USD` }))}
-                  onChange={(m) => {
-                    setMarket(m);
-                    setTriggerInput('');
-                  }}
-                />
-                <Segmented
-                  name="side"
-                  legend="Side"
-                  value={direction}
-                  options={[
-                    { value: 'down', label: 'Long: cover a fall' },
-                    { value: 'up', label: 'Short: cover a rise' },
-                  ]}
-                  onChange={(d) => {
-                    setDirection(d);
-                    setTriggerInput('');
-                  }}
-                />
-              </div>
+              <Segmented
+                name="side"
+                legend="Side"
+                value={direction}
+                options={[
+                  { value: 'down', label: 'Long: cover a fall' },
+                  { value: 'up', label: 'Short: cover a rise' },
+                ]}
+                onChange={(d) => {
+                  setDirection(d);
+                  setTriggerInput('');
+                }}
+              />
             )}
           </div>
 
@@ -516,14 +544,19 @@ export function CoverTicket() {
                 aria-describedby="trigger-hint"
                 onChange={(e) => setTriggerInput(e.target.value.trim())}
               />
+              {spot && triggerValid ? (
+                <span className={styles.suffix} data-crossed={crossed || undefined}>
+                  {distance(spot.price, trigger)}
+                </span>
+              ) : null}
             </div>
             <p id="trigger-hint" className="hint">
               {!triggerValid && triggerInput
                 ? 'A price in dollars, up to two decimals.'
                 : crossed
                   ? `Already crossed: pick a rung ${direction === 'down' ? 'below' : 'above'} spot.`
-                  : spot && triggerValid
-                    ? `${distance(spot.price, trigger)} from spot. Pays if Pyth ${market}/USD prints ${direction === 'down' ? 'at or below' : 'at or above'} it.`
+                  : triggerValid
+                    ? `Pays if Pyth ${market}/USD prints ${direction === 'down' ? 'at or below' : 'at or above'} it inside the window.`
                     : 'Pick a rung on the ladder, or type a price.'}
               {mode === 'position' && position
                 ? ' Set 0.5% before your liquidation price, because Jupiter liquidates on its own oracle.'
@@ -531,24 +564,13 @@ export function CoverTicket() {
             </p>
           </div>
 
-          <div className={styles.block}>
-            <Segmented
-              name="window"
-              legend="Window"
-              showLegend
-              value={windowKey}
-              options={(Object.keys(WINDOWS) as WindowKey[]).map((w) => ({ value: w, label: w }))}
-              onChange={setWindowKey}
-            />
-            <p className="hint">
-              {startDelay === undefined
-                ? 'Starts a few seconds after your transaction lands.'
-                : startDelay === 0
-                  ? 'Starts when your transaction lands.'
-                  : `Starts ${startDelay} second${startDelay === 1 ? '' : 's'} after your transaction lands.`}{' '}
-              A touch before that never counts.
-            </p>
-          </div>
+          <WindowTiles
+            value={windowKey}
+            onChange={setWindowKey}
+            chanceAt={chanceAt}
+            indicativeFor={indicativeFor}
+            startDelay={startDelay}
+          />
 
           <div className={styles.block}>
             <label className="label" htmlFor="payout">
@@ -572,17 +594,18 @@ export function CoverTicket() {
                 // What a liquidation would take: Jupiter's collateral is USD at 6 decimals, USDC's scale.
                 <button
                   type="button"
-                  className="btn btn-quiet"
+                  className="btn btn-sm"
                   onClick={() => setPayoutInput(formatUsdc(BigInt(position.collateralUsd)))}
                 >
-                  my collateral, {usdc(BigInt(position.collateralUsd))}
+                  My collateral, {usdc(BigInt(position.collateralUsd))}
                 </button>
               ) : null}
               {PAYOUT_PRESETS.map((p) => (
                 <button
                   key={p}
                   type="button"
-                  className="btn btn-quiet"
+                  className="btn btn-sm"
+                  aria-pressed={payoutInput === p}
                   onClick={() => setPayoutInput(p)}
                 >
                   {p}
@@ -591,45 +614,36 @@ export function CoverTicket() {
             </div>
             <p id="payout-hint" className="hint">
               {payoutError ??
-                'Escrowed in full when you buy: premium from you, the rest from the maker.'}
+                'Escrowed in full when you buy: your premium, plus the rest from the maker.'}
             </p>
           </div>
 
-          <HorizonTable
-            spot={spot?.price}
-            trigger={triggerValid && !crossed ? trigger : undefined}
-            direction={direction}
-            sigma={sigma}
-            payout={payoutUnits && !payoutError ? payoutUnits : undefined}
-            active={windowKey}
-          />
-
-          <div className={styles.actions}>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => void ask()}
-              disabled={asking || (Boolean(walletKey) && !canAsk)}
-            >
-              {!walletKey
-                ? 'Connect a wallet to get offers'
-                : asking
-                  ? 'Asking makers…'
-                  : offers
-                    ? 'Ask again'
-                    : 'Get offers'}
-            </button>
-            <p className="hint">
-              {MAKER_URLS.length === 0
-                ? 'No makers are configured for this deployment.'
-                : `Asks ${MAKER_URLS.length} makers; each offer is a signed quote, checked here before you see it.`}
-            </p>
+          <div className={styles.action}>
+            <ActionZone
+              connected={Boolean(walletKey)}
+              canAsk={canAsk}
+              asking={asking}
+              offers={offers}
+              purchase={purchase}
+              now={now}
+              indicative={indicativeFor(chance)}
+              payout={payoutUnits && !payoutError ? payoutUnits : undefined}
+              onAsk={() => void ask()}
+              onBuy={(o) => void buy(o)}
+              onReset={() => setPurchase({ state: 'idle' })}
+            />
+            {walletKey ? (
+              <WalletStrip
+                wallet={walletKey}
+                balance={balance.data}
+                needed={indicativeFor(chance)}
+                onFunded={balance.refresh}
+              />
+            ) : null}
           </div>
-          <PurchaseStatus purchase={purchase} />
-          {CLUSTER !== 'mainnet' && walletKey ? <Faucet wallet={walletKey} /> : null}
         </section>
 
-        <section className={styles.ladderColumn} aria-labelledby="ladder-title">
+        <section className={`card ${styles.ladderCard}`} aria-labelledby="ladder-title">
           <h2 id="ladder-title" className="visually-hidden">
             Price ladder
           </h2>
@@ -653,23 +667,62 @@ export function CoverTicket() {
               setDirection(d);
               setTriggerInput(p.toFixed(2));
             }}
-            offers={offersView}
           />
-          {spot ? (
-            <p className="source">
-              Spot: Pyth {market}/USD, {spot.source === 'hermes' ? 'Hermes' : 'on-chain push feed'},{' '}
-              {Math.max(0, now - spot.publishTime)}s old, ± {confidence(spot.conf)}.
-            </p>
-          ) : null}
-          <LatestProof />
+          <p className={`source ${styles.ladderNote}`}>
+            Chances: model, σ {Math.round(sigma * 100)}%, no drift, from the live Pyth price. Pick a
+            rung, or use the arrow keys, to move the trigger.
+          </p>
         </section>
       </div>
     </div>
   );
 }
 
+/** The two markets as tickers: the live Pyth price on each, the selected one marked. */
+function MarketTabs(props: {
+  value: Market;
+  prices: Record<Market, Spot | undefined> | undefined;
+  now: number;
+  locked: boolean;
+  onChange: (m: Market) => void;
+}) {
+  return (
+    <fieldset className={styles.markets}>
+      <legend className="visually-hidden">Market</legend>
+      {MARKETS.map((m) => {
+        const s = props.prices?.[m];
+        return (
+          <label key={m} className={styles.market}>
+            <input
+              type="radio"
+              name="market"
+              value={m}
+              checked={props.value === m}
+              onChange={() => props.onChange(m)}
+            />
+            <span className={styles.marketName}>{m}/USD</span>
+            <span className={`mono ${styles.marketPrice}`}>
+              {s ? (
+                `$${price(s.price)}`
+              ) : (
+                <span className="skeleton" style={{ width: 96, height: 22 }} />
+              )}
+            </span>
+            <span className={styles.marketMeta}>
+              {s
+                ? `Pyth ${s.source === 'hermes' ? 'Hermes' : 'push feed'} · ${Math.max(0, props.now - s.publishTime)}s · ± ${confidence(s.conf)}`
+                : 'Pyth'}
+            </span>
+          </label>
+        );
+      })}
+      {props.locked ? <span className={styles.marketsNote}>Set by your position</span> : null}
+    </fieldset>
+  );
+}
+
 /** The newest cover a Pyth price tripped on this cluster: the product's claim, one click away. */
-function LatestProof() {
+function LatestTouch() {
   const { connection } = useConnection();
   const latest = usePoll(
     async () =>
@@ -682,11 +735,270 @@ function LatestProof() {
   if (!latest.data) return null;
   const { address, cover: c } = latest.data;
   return (
-    <p className="source">
-      Latest touch on {COVER_CLUSTER_LABEL}: Pyth {feedName(c.feedId)} at $
-      {price(coverPrice(c, c.tripPrice))}, published {utc(c.tripPublishTime, true)}; the buyer was
-      paid {usdc(c.payout)} USDC. <Link href={`/covers/${address.toBase58()}`}>See the proof</Link>
-    </p>
+    <Link href={`/covers/${address.toBase58()}`} className={styles.latest}>
+      <span className={styles.latestLabel}>Latest touch</span>
+      <span>
+        Pyth {feedName(c.feedId)} <span className="mono">${price(coverPrice(c, c.tripPrice))}</span>
+        , {utc(c.tripPublishTime)}, buyer paid{' '}
+        <span className={`mono ${styles.paid}`}>{usdc(c.payout)} USDC</span>
+      </span>
+      <ArrowIcon />
+    </Link>
+  );
+}
+
+/** The window, as four tiles that each carry the model's chance and premium for that window. */
+function WindowTiles(props: {
+  value: WindowKey;
+  onChange: (w: WindowKey) => void;
+  chanceAt: (secs: number) => number | undefined;
+  indicativeFor: (p: number | undefined) => bigint | undefined;
+  startDelay: number | undefined;
+}) {
+  return (
+    <fieldset className={styles.windows}>
+      <legend className="label">Window</legend>
+      <div className={styles.tiles}>
+        {(Object.keys(WINDOWS) as WindowKey[]).map((w) => {
+          const p = props.chanceAt(WINDOWS[w]);
+          const premium = props.indicativeFor(p);
+          return (
+            <label key={w} className={styles.tile}>
+              <input
+                type="radio"
+                name="window"
+                value={w}
+                checked={props.value === w}
+                onChange={() => props.onChange(w)}
+              />
+              <span className={styles.tileWindow}>{w}</span>
+              <span className={`mono ${styles.tileChance}`}>
+                {p === undefined ? '–' : percent(p)}
+              </span>
+              <span className={`mono ${styles.tilePremium}`}>
+                {premium === undefined ? '–' : `≈ ${usdc(premium)}`}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      <p className="hint">
+        Chance of a touch and the model premium for each window.{' '}
+        {props.startDelay === undefined
+          ? 'Starts a few seconds after your transaction lands.'
+          : props.startDelay === 0
+            ? 'Starts when your transaction lands.'
+            : `Starts ${props.startDelay} second${props.startDelay === 1 ? '' : 's'} after your transaction lands.`}{' '}
+        A touch before that never counts.
+      </p>
+    </fieldset>
+  );
+}
+
+/**
+ * Where the ticket acts: the summary and "Get quotes", then the quote race, the signed offers, the
+ * purchase and its result, in one place below the terms.
+ */
+function ActionZone(props: {
+  connected: boolean;
+  canAsk: boolean;
+  asking: { answered: number; total: number } | null;
+  offers: Offer[] | undefined;
+  purchase: Purchase;
+  now: number;
+  indicative: bigint | undefined;
+  payout: bigint | undefined;
+  onAsk: () => void;
+  onBuy: (o: Offer) => void;
+  onReset: () => void;
+}) {
+  const { purchase } = props;
+  if (
+    purchase.state === 'checking' ||
+    purchase.state === 'signing' ||
+    purchase.state === 'confirming'
+  ) {
+    const step = BUY_STEPS[purchase.state];
+    return (
+      <div className={styles.progress} role="status">
+        <KissLoader progress={step.progress} size={64} label={step.text} />
+        <div>
+          <p className={styles.progressTitle}>{step.text}…</p>
+          <p className="hint">Buying from {purchase.maker}. Nothing moves unless you approve.</p>
+        </div>
+      </div>
+    );
+  }
+  if (purchase.state === 'done') {
+    return (
+      <div className={styles.armed} role="status">
+        <KissLoader progress={1} size={64} label="Cover armed" />
+        <div className={styles.armedBody}>
+          <p className={styles.progressTitle}>Cover armed.</p>
+          <p>
+            <span className="mono">{usdc(purchase.payout)}</span> USDC is escrowed on-chain for you;
+            you paid <span className="mono">{usdc(purchase.premium)}</span> USDC.
+          </p>
+          <div className={styles.armedActions}>
+            <Link className="btn btn-primary" href={`/covers/${purchase.cover}`}>
+              Watch your cover
+              <ArrowIcon />
+            </Link>
+            <a
+              className="btn btn-quiet"
+              href={explorerUrl('tx', purchase.signature)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Transaction
+              <ExternalIcon />
+            </a>
+            <button type="button" className="btn btn-quiet" onClick={props.onReset}>
+              New cover
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (props.asking) {
+    const { answered, total } = props.asking;
+    return (
+      <div className={styles.progress} role="status">
+        <KissLoader progress={total ? answered / total : undefined} size={64} label="Asking" />
+        <div>
+          <p className={styles.progressTitle}>Asking {total} makers…</p>
+          <p className="hint">
+            {answered} of {total} answered. Each quote is signed, and checked here before you see
+            it.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const failed =
+    purchase.state === 'failed' ? (
+      <p className="notice" data-tone="warn" role="alert">
+        <strong>Not bought.</strong> {purchase.message}
+      </p>
+    ) : null;
+
+  if (props.offers) {
+    return (
+      <>
+        {failed}
+        <Offers
+          offers={props.offers}
+          now={props.now}
+          onBuy={props.onBuy}
+          onAskAgain={props.onAsk}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {failed}
+      <dl className={styles.summary}>
+        <div>
+          <dt>You pay, about</dt>
+          <dd className="mono">
+            {props.indicative === undefined ? '–' : `${usdc(props.indicative)}`}
+          </dd>
+        </div>
+        <div>
+          <dt>Paid to you if touched</dt>
+          <dd className="mono">{props.payout === undefined ? '–' : usdc(props.payout)}</dd>
+        </div>
+        <div>
+          <dt>Escrowed at purchase</dt>
+          <dd>In full</dd>
+        </div>
+      </dl>
+      <button
+        type="button"
+        className={`btn btn-primary btn-lg ${styles.cta}`}
+        onClick={props.onAsk}
+        disabled={props.connected && !props.canAsk}
+      >
+        {props.connected ? 'Get signed quotes' : 'Connect a wallet to get quotes'}
+      </button>
+      <p className="hint">
+        {MAKER_URLS.length === 0
+          ? 'No makers are configured for this deployment.'
+          : `Asks ${MAKER_URLS.length} makers at once. The premium above is the model's; makers' signed quotes are the real prices.`}
+      </p>
+    </>
+  );
+}
+
+function Offers(props: {
+  offers: Offer[];
+  now: number;
+  onBuy: (offer: Offer) => void;
+  onAskAgain: () => void;
+}) {
+  const firstLive = props.offers.findIndex(
+    (o) => o.verified && o.verified.quote.validUntil >= props.now,
+  );
+  return (
+    <div className={styles.offers} aria-live="polite">
+      <div className={styles.offersHead}>
+        <p className="label">Signed quotes</p>
+        <button type="button" className="btn btn-quiet btn-sm" onClick={props.onAskAgain}>
+          Ask again
+        </button>
+      </div>
+      <ul>
+        {props.offers.map((o, i) => {
+          if (!o.verified) {
+            return (
+              <li key={o.url} className={styles.offer} data-empty>
+                <span className={styles.offerName}>{o.name}</span>
+                <span className={styles.offerNote}>No offer: {o.detail}.</span>
+              </li>
+            );
+          }
+          const { quote } = o.verified;
+          const left = quote.validUntil - props.now;
+          const ttl = Math.max(1, quote.validUntil - o.received);
+          const expired = left < 0;
+          const best = i === firstLive;
+          return (
+            <li key={o.url} className={styles.offer} data-best={best || undefined}>
+              <span className={styles.offerName}>
+                {o.name}
+                {best ? <em>Best</em> : null}
+              </span>
+              <span className={styles.offerPremium}>
+                <b className="mono">{usdc(quote.premium)}</b> USDC
+              </span>
+              <span className={styles.offerNote}>
+                {o.sigma ? `σ ${Math.round(o.sigma * 100)}% · ` : ''}
+                {expired ? 'expired' : `valid ${left}s`}
+              </span>
+              <span className={styles.validity} aria-hidden="true">
+                <span style={{ width: `${Math.max(0, Math.min(1, left / ttl)) * 100}%` }} />
+              </span>
+              <button
+                type="button"
+                className={best ? 'btn btn-primary' : 'btn'}
+                disabled={expired}
+                onClick={() => props.onBuy(o)}
+              >
+                Buy for {usdc(quote.premium)}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="source">
+        Premiums are read from each maker’s signed quote; the signature is checked in your browser
+        and again on-chain.
+      </p>
+    </div>
   );
 }
 
@@ -737,29 +1049,30 @@ function PositionPicker(props: {
 }) {
   if (!props.connected) {
     return (
-      <p className={styles.empty}>
+      <div className={styles.empty}>
+        <p>
+          Kiss reads your Jupiter Perps positions from mainnet and sets the trigger just before
+          liquidation. Read-only; it never touches them.
+        </p>
         <button
           type="button"
-          className="btn"
+          className="btn btn-sm"
           onClick={() => window.dispatchEvent(new Event('kiss:connect'))}
         >
           Connect a wallet
         </button>
-        <span>
-          Kiss reads your Jupiter Perps positions from mainnet. Read-only; it never touches them.
-        </span>
-      </p>
+      </div>
     );
   }
   if (props.loading && !props.positions) {
     return (
       <div className={styles.positions} aria-busy="true">
-        <span className="skeleton" style={{ height: 52 }} />
+        <span className="skeleton" style={{ height: 58 }} />
       </div>
     );
   }
   if (props.error)
-    return <p className={styles.empty}>{props.error} Choose a trigger yourself meanwhile.</p>;
+    return <p className={styles.empty}>{props.error} Choose a trigger yourself in the meantime.</p>;
   if (!props.positions?.length) {
     return (
       <p className={styles.empty}>
@@ -790,7 +1103,7 @@ function PositionPicker(props: {
               {price(Number(p.liquidation) / 1e6)}
             </span>
             <span className="source">
-              {covered ? 'mainnet position, Jupiter Perps' : 'ETH isn’t covered yet'}
+              {covered ? 'Mainnet position, Jupiter Perps' : 'ETH isn’t covered yet'}
             </span>
           </label>
         );
@@ -799,206 +1112,70 @@ function PositionPicker(props: {
   );
 }
 
-function HorizonTable(props: {
-  spot: number | undefined;
-  trigger: number | undefined;
-  direction: 'down' | 'up';
-  sigma: number;
-  payout: bigint | undefined;
-  active: string;
-}) {
-  const { spot, trigger } = props;
-  return (
-    <div className={styles.block}>
-      <table className={styles.horizons}>
-        <caption className="label">
-          Chance of touching the trigger, and an indicative premium
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Window</th>
-            <th scope="col">Chance</th>
-            <th scope="col">Premium</th>
-          </tr>
-        </thead>
-        <tbody>
-          {READOUT_WINDOWS.map((w) => {
-            const p =
-              spot && trigger
-                ? touchProbability(spot, trigger, props.sigma, w.seconds, props.direction)
-                : undefined;
-            const premium =
-              p !== undefined && props.payout
-                ? premiumFor(props.payout, askFor(p, DEFAULT_POLICY))
-                : undefined;
-            return (
-              <tr key={w.label} aria-current={w.label === props.active ? 'true' : undefined}>
-                <th scope="row">{w.label}</th>
-                <td className="mono">{p === undefined ? '–' : percent(p)}</td>
-                <td className="mono">{premium === undefined ? '–' : `${usdc(premium)} USDC`}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <p className="source">
-        Model at the makers’ default markup (15% plus 0.2%). Makers’ signed offers are the real
-        prices.
-      </p>
-    </div>
-  );
-}
-
-function Offers(props: {
-  offers: Offer[];
-  now: number;
-  purchase: Purchase;
-  onBuy: (offer: Offer) => void;
-  onAskAgain: () => void;
-}) {
-  const busy =
-    props.purchase.state === 'checking' ||
-    props.purchase.state === 'signing' ||
-    props.purchase.state === 'confirming';
-  const firstLive = props.offers.findIndex(
-    (o) => o.verified && o.verified.quote.validUntil >= props.now,
-  );
-  return (
-    <div className={styles.offers} aria-live="polite">
-      <p className={styles.offersTitle}>Offers on this rung</p>
-      <ul>
-        {props.offers.map((o, i) => {
-          if (!o.verified) {
-            return (
-              <li key={o.url} className={styles.offer} data-empty>
-                <span className={styles.offerName}>{o.name}</span>
-                <span className={styles.offerNote}>No offer: {o.detail}.</span>
-              </li>
-            );
-          }
-          const { quote } = o.verified;
-          const left = quote.validUntil - props.now;
-          const expired = left < 0;
-          return (
-            <li key={o.url} className={styles.offer} data-best={i === firstLive || undefined}>
-              <span className={styles.offerName}>
-                {o.name}
-                {i === firstLive ? <em>best</em> : null}
-              </span>
-              <span className={styles.offerPremium}>
-                <b className="mono">{usdc(quote.premium)}</b> USDC for {usdc(quote.payout)}
-              </span>
-              <span className={styles.offerNote}>
-                {o.sigma ? `maker's σ ${Math.round(o.sigma * 100)}% · ` : ''}
-                {expired ? 'expired' : `valid ${left}s`}
-              </span>
-              <button
-                type="button"
-                className={i === firstLive ? 'btn btn-primary' : 'btn'}
-                disabled={expired || busy}
-                onClick={() => props.onBuy(o)}
-              >
-                Buy for {usdc(quote.premium)}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      {firstLive === -1 ? (
-        <button type="button" className="btn" onClick={props.onAskAgain}>
-          Ask again
-        </button>
-      ) : null}
-      <p className="source">
-        Premiums read from each maker’s signed quote; the signature is checked in your browser and
-        again on-chain.
-      </p>
-    </div>
-  );
-}
-
-function PurchaseStatus({ purchase }: { purchase: Purchase }) {
-  if (purchase.state === 'idle') return null;
-  if (purchase.state === 'failed') {
-    return (
-      <p className="notice" data-tone="warn" role="alert">
-        <strong>Not bought.</strong> {purchase.message}
-      </p>
-    );
-  }
-  if (purchase.state === 'done') {
-    return (
-      <div className="notice" role="status">
-        <p>
-          <strong>Cover armed.</strong> {usdc(purchase.payout)} USDC is escrowed on-chain; you paid{' '}
-          {usdc(purchase.premium)} USDC.{' '}
-          <Link href={`/covers/${purchase.cover}`}>Open the cover</Link> ·{' '}
-          <a href={explorerUrl('tx', purchase.signature)} target="_blank" rel="noreferrer">
-            transaction
-          </a>
-        </p>
-      </div>
-    );
-  }
-  const text =
-    purchase.state === 'checking'
-      ? 'Checking your USDC balance…'
-      : purchase.state === 'signing'
-        ? `Approve the transaction in your wallet (offer from ${purchase.maker})…`
-        : 'Confirming on-chain…';
-  return (
-    <p className="notice" role="status">
-      {text}
-    </p>
-  );
-}
-
 const FAUCET_REPLIES: Record<number, string> = {
-  409: ' This wallet already holds enough test USDC and SOL.',
-  429: ' The faucet is busy; try again in a minute.',
+  409: 'This wallet already holds enough test USDC and SOL.',
+  429: 'The faucet is busy; try again in a minute.',
 };
 
-/** Test USDC and a little SOL for the connected wallet, where the server runs a faucet. */
-function Faucet({ wallet }: { wallet: string }) {
-  const offer = usePoll(
-    () =>
-      fetch('/api/faucet', { cache: 'no-store' }).then((r) =>
-        r.ok ? (r.json() as Promise<{ usdc: string; sol: string }>) : null,
-      ),
+/** The connected wallet's USDC, and test USDC with a little SOL where the server runs a faucet. */
+function WalletStrip(props: {
+  wallet: string;
+  balance: bigint | undefined;
+  needed: bigint | undefined;
+  onFunded: () => void;
+}) {
+  const faucet = usePoll(
+    CLUSTER === 'mainnet'
+      ? null
+      : () =>
+          fetch('/api/faucet', { cache: 'no-store' }).then((r) =>
+            r.ok ? (r.json() as Promise<{ usdc: string; sol: string }>) : null,
+          ),
     3_600_000,
     'faucet',
   );
-  const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false });
-  const grant = offer.data;
-  if (!grant) return null;
-  const sol = Number(grant.sol);
+  const [state, setState] = useState<{ busy: boolean; note?: string; ok?: boolean }>({
+    busy: false,
+  });
+  const grant = faucet.data;
+  const low =
+    props.balance !== undefined && props.needed !== undefined && props.balance < props.needed;
+  const empty = props.balance === 0n;
   return (
-    <p className="hint">
-      Test cluster:{' '}
-      <button
-        type="button"
-        className="btn btn-quiet"
-        disabled={state.busy}
-        onClick={async () => {
-          setState({ busy: true });
-          const res = await fetch('/api/faucet', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ wallet }),
-          }).catch(() => null);
-          setState({
-            busy: false,
-            note: res?.ok
-              ? ' Sent to this wallet.'
-              : (FAUCET_REPLIES[res?.status ?? 0] ?? ' The faucet failed; try again later.'),
-          });
-        }}
-      >
-        {state.busy
-          ? 'Sending…'
-          : `get ${usdc(parseUsdc(grant.usdc))} test USDC${sol > 0 ? ` and ${sol} SOL` : ''}`}
-      </button>
-      {state.note}
-    </p>
+    <div className={styles.wallet} data-attention={grant && (empty || low) ? true : undefined}>
+      <p>
+        Wallet balance{' '}
+        <b className="mono">{props.balance === undefined ? '…' : usdc(props.balance)}</b> USDC
+        {CLUSTER === 'mainnet' ? '' : ` (test, ${COVER_CLUSTER_LABEL})`}
+        {state.note ? <span className={styles.walletNote}> {state.note}</span> : null}
+      </p>
+      {grant ? (
+        <button
+          type="button"
+          className={empty || low ? 'btn btn-sm btn-primary' : 'btn btn-sm'}
+          disabled={state.busy}
+          onClick={async () => {
+            setState({ busy: true });
+            const res = await fetch('/api/faucet', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ wallet: props.wallet }),
+            }).catch(() => null);
+            setState({
+              busy: false,
+              ok: Boolean(res?.ok),
+              note: res?.ok
+                ? 'Sent to this wallet.'
+                : (FAUCET_REPLIES[res?.status ?? 0] ?? 'The faucet failed; try again later.'),
+            });
+            if (res?.ok) props.onFunded();
+          }}
+        >
+          {state.busy
+            ? 'Sending…'
+            : `Get ${usdc(parseUsdc(grant.usdc))} test USDC${Number(grant.sol) > 0 ? ` + ${grant.sol} SOL` : ''}`}
+        </button>
+      ) : null}
+    </div>
   );
 }

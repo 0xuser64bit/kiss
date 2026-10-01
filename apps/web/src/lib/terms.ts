@@ -1,0 +1,33 @@
+// The cover ticket's terms as they arrive in a link (/cover?market=SOL&side=down&trigger=107.40&
+// window=24h&payout=100), so the landing page and shared links open the ticket filled in. Only
+// well-formed values pass; anything else falls back to the ticket's defaults.
+import type { Market } from './data';
+
+export const WINDOWS = { '1 h': 3_600, '24 h': 86_400, '3 d': 259_200, '7 d': 604_800 } as const;
+export type WindowKey = keyof typeof WINDOWS;
+
+export interface Terms {
+  market?: Market;
+  direction?: 'down' | 'up';
+  trigger?: string;
+  windowKey?: WindowKey;
+  payout?: string;
+}
+
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim();
+
+export function parseTerms(query: Record<string, string | string[] | undefined>): Terms {
+  const terms: Terms = {};
+  const market = one(query.market)?.toUpperCase();
+  if (market === 'SOL' || market === 'BTC') terms.market = market;
+  const side = one(query.side);
+  if (side === 'down' || side === 'up') terms.direction = side;
+  const trigger = one(query.trigger);
+  if (trigger && /^\d{1,9}(\.\d{1,2})?$/.test(trigger) && Number(trigger) > 0)
+    terms.trigger = trigger;
+  const windowKey = one(query.window)?.replace(/^(\d+)\s*([hd])$/, '$1 $2');
+  if (windowKey && windowKey in WINDOWS) terms.windowKey = windowKey as WindowKey;
+  const payout = one(query.payout);
+  if (payout && /^\d{1,9}(\.\d{1,6})?$/.test(payout)) terms.payout = payout;
+  return terms;
+}

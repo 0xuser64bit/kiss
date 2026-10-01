@@ -1,8 +1,9 @@
 'use client';
 
 import { touchProbability } from '@kiss/pricing';
-import { Fragment, type ReactNode, useMemo } from 'react';
+import { useMemo } from 'react';
 import { distance, percent, price } from '@/lib/format';
+import { KissMark } from './Brand';
 import styles from './Ladder.module.css';
 
 export interface LadderProps {
@@ -19,8 +20,6 @@ export interface LadderProps {
   windowSecs: number;
   windowLabel: string;
   onPick: (price: number, direction: 'down' | 'up') => void;
-  /** Rendered under the trigger rung: the makers' offers. */
-  offers?: ReactNode;
   rungCount?: number;
 }
 
@@ -55,6 +54,11 @@ function rungOf(value: number | undefined, rungs: number[], step: number): numbe
   return rungs.findIndex((r) => value >= r - step / 2 && value < r + step / 2);
 }
 
+/**
+ * The risk ladder: prices down the rungs, each with the modelled chance of the price touching it
+ * within the window. A fieldset of native radios, one per rung, so the browser supplies arrow keys
+ * and skips the rungs that can't be picked. Its rows share whatever height the card gives them.
+ */
 export function Ladder(props: LadderProps) {
   const { spot, trigger, direction, sigma, windowSecs } = props;
   const count = props.rungCount ?? 21;
@@ -71,14 +75,28 @@ export function Ladder(props: LadderProps) {
       ),
     [spot, trigger, props.liquidation, props.entry, count],
   );
+
+  const head = (
+    <div className={styles.header} aria-hidden="true">
+      <span>{props.symbol}</span>
+      <span>Level</span>
+      <span>Chance of touching in {props.windowLabel}</span>
+    </div>
+  );
+
   if (spot === undefined || rungs.length === 0) {
     return (
-      <div className={styles.ladder} aria-busy="true">
-        {Array.from({ length: 12 }, (_, i) => (
-          <div key={i} className={styles.rung}>
-            <span className="skeleton" style={{ width: 64, height: 12 }} />
-          </div>
-        ))}
+      <div className={styles.frame}>
+        {head}
+        <div className={styles.ladder} aria-busy="true">
+          {Array.from({ length: count }, (_, i) => (
+            <div key={i} className={styles.rung}>
+              <span className="skeleton" style={{ width: 56, height: 10, justifySelf: 'end' }} />
+              <span />
+              <span className="skeleton" style={{ width: `${20 + ((i * 37) % 60)}%`, height: 6 }} />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -96,13 +114,7 @@ export function Ladder(props: LadderProps) {
 
   return (
     <div className={styles.frame}>
-      <div className={styles.header} aria-hidden="true">
-        <span>{props.symbol}</span>
-        <span />
-        <span>Chance of touching in {props.windowLabel}</span>
-      </div>
-      {/* Native radios: the browser supplies arrow keys and skips the rungs that can't be picked.
-          The offers sit beside the trigger rung, not inside it, so their buttons never pick a rung. */}
+      {head}
       <fieldset className={styles.ladder}>
         <legend className="visually-hidden">
           Trigger price for {props.symbol}. Arrow keys move the trigger one rung.
@@ -118,71 +130,62 @@ export function Ladder(props: LadderProps) {
           const canPick = pickable(p, i);
           const dimmed = props.directionLocked && side !== null && side !== direction && !isSpot;
           return (
-            <Fragment key={p}>
-              <label
-                className={styles.rung}
-                data-trigger={isTrigger || undefined}
-                data-spot={isSpot || undefined}
-                data-dim={dimmed || undefined}
-              >
-                <input
-                  type="radio"
-                  name="trigger-rung"
-                  className="visually-hidden"
-                  checked={isTrigger}
-                  disabled={!canPick}
-                  onChange={() => props.onPick(p, side ?? direction)}
-                />
-                <span className={styles.price}>{price(p)}</span>
-                <span className={styles.marks}>
-                  {isSpot ? (
-                    <span className={styles.spot}>
-                      <svg viewBox="0 0 8 10" width="8" height="10" aria-hidden="true">
-                        <path d="M0 0l8 5-8 5z" fill="currentColor" />
-                      </svg>
-                      Spot {price(spot)}
-                    </span>
-                  ) : null}
-                  {isTrigger && trigger !== undefined ? (
-                    <span className={styles.triggerMark}>
-                      Trigger {price(trigger)} <em>{distance(spot, trigger)}</em>
-                    </span>
-                  ) : null}
-                  {i === liqRow && props.liquidation !== undefined ? (
-                    <span className={styles.mark}>
-                      Liquidation {price(props.liquidation)}{' '}
-                      <em>{distance(spot, props.liquidation)}</em>
-                    </span>
-                  ) : null}
-                  {i === entryRow && props.entry !== undefined ? (
-                    <span className={styles.mark}>Entry {price(props.entry)}</span>
-                  ) : null}
-                </span>
-                <span className={styles.touch}>
-                  {isSpot ? (
-                    <span className={styles.spotNote}>now</span>
-                  ) : (
-                    <>
-                      <span
-                        className={styles.bar}
-                        style={{ ['--p' as string]: String(Math.min(1, chance)) }}
-                      />
-                      <span className={styles.chance}>{percent(chance)}</span>
-                    </>
-                  )}
-                </span>
-              </label>
-              {isTrigger && props.offers ? (
-                <div className={styles.offers}>{props.offers}</div>
-              ) : null}
-            </Fragment>
+            <label
+              key={p}
+              className={styles.rung}
+              data-trigger={isTrigger || undefined}
+              data-spot={isSpot || undefined}
+              data-dim={dimmed || undefined}
+            >
+              <input
+                type="radio"
+                name="trigger-rung"
+                className="visually-hidden"
+                checked={isTrigger}
+                disabled={!canPick}
+                onChange={() => props.onPick(p, side ?? direction)}
+              />
+              <span className={styles.price}>{price(p)}</span>
+              <span className={styles.marks}>
+                {isSpot ? (
+                  <span className={styles.spot}>
+                    <span className="live-dot" aria-hidden="true" />
+                    Spot {price(spot)}
+                  </span>
+                ) : null}
+                {isTrigger && trigger !== undefined ? (
+                  <span className={styles.triggerMark}>
+                    <KissMark size={15} />
+                    Trigger {price(trigger)} <em>{distance(spot, trigger)}</em>
+                  </span>
+                ) : null}
+                {i === liqRow && props.liquidation !== undefined ? (
+                  <span className={styles.mark}>
+                    Liquidation {price(props.liquidation)}{' '}
+                    <em>{distance(spot, props.liquidation)}</em>
+                  </span>
+                ) : null}
+                {i === entryRow && props.entry !== undefined ? (
+                  <span className={styles.mark}>Entry {price(props.entry)}</span>
+                ) : null}
+              </span>
+              <span className={styles.touch}>
+                {isSpot ? (
+                  <span className={styles.spotNote}>now</span>
+                ) : (
+                  <>
+                    <span
+                      className={styles.bar}
+                      style={{ ['--p' as string]: String(Math.min(1, chance)) }}
+                    />
+                    <span className={styles.chance}>{percent(chance)}</span>
+                  </>
+                )}
+              </span>
+            </label>
           );
         })}
       </fieldset>
-      <p className="source">
-        Chances: model, σ {Math.round(sigma * 100)}%, no drift, from the live Pyth price. Pick a
-        rung, or use the arrow keys, to move the trigger.
-      </p>
     </div>
   );
 }

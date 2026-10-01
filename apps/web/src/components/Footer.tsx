@@ -38,9 +38,11 @@ export function Footer() {
           <p>Positions from Jupiter Perps, mainnet</p>
         </div>
       </div>
-      <div className={`frame ${styles.base}`}>
-        <p>Cover, not insurance: a fully collateralized binary contract.</p>
-        <p>Built for the Solana Perps and Prediction Markets hackathon.</p>
+      <div className="frame">
+        <div className={styles.base}>
+          <p>Cover, not insurance: a fully collateralized binary contract.</p>
+          <p>Built for the Solana Perps and Prediction Markets hackathon.</p>
+        </div>
       </div>
     </footer>
   );

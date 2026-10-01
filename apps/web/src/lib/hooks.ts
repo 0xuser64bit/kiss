@@ -1,8 +1,10 @@
 'use client';
 
-import { fetchChainTime } from '@kiss/sdk';
+import { associatedTokenAddress, decodeTokenAccount, fetchChainTime } from '@kiss/sdk';
 import { useConnection } from '@solana/wallet-adapter-react';
+import type { PublicKey } from '@solana/web3.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { DEPLOYMENT } from './config';
 
 export interface Polled<T> {
   data: T | undefined;
@@ -95,4 +97,20 @@ export function useChainNow(): number {
     return () => clearInterval(t);
   }, [offset]);
   return now;
+}
+
+/** The wallet's balance of the deployment's USDC, in base units; 0 when it has no token account. */
+export function useUsdcBalance(owner: PublicKey | null): Polled<bigint> {
+  const { connection } = useConnection();
+  return usePoll(
+    owner
+      ? async () => {
+          const ata = associatedTokenAddress(owner, DEPLOYMENT.usdcMint);
+          const info = await connection.getAccountInfo(ata, 'confirmed');
+          return info ? decodeTokenAccount(info.data).amount : 0n;
+        }
+      : null,
+    15_000,
+    `usdc:${owner?.toBase58()}`,
+  );
 }
