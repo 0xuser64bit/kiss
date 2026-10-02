@@ -1,10 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { INTRO_COOKIE } from '@/lib/config';
 import { LIPS, LIPS_CONTOUR, LIPS_TILT } from './Brand';
 import styles from './Intro.module.css';
-
-export const INTRO_COOKIE = 'kiss-intro';
 
 /**
  * The first page of a visit opens on the mark: its contour draws from 0 to 100%, the lips fill and

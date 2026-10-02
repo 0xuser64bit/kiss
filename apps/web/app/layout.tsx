@@ -4,8 +4,9 @@ import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { Footer } from '@/components/Footer';
 import { ClusterBanner, Header } from '@/components/Header';
-import { INTRO_COOKIE, Intro } from '@/components/Intro';
+import { Intro } from '@/components/Intro';
 import { Providers } from '@/components/Providers';
+import { INTRO_COOKIE } from '@/lib/config';
 import './globals.css';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' });
