@@ -55,10 +55,10 @@ export function KissMark({ size = 24, className }: { size?: number; className?: 
   );
 }
 
-/** The lockup: the mark, then "kiss" in the display face. */
+/** The lockup: the mark, then "kiss" in the display face. The intro lands on the header's. */
 export function Wordmark({ size = 'md' }: { size?: 'md' | 'lg' }) {
   return (
-    <span className={styles.wordmark} data-size={size}>
+    <span className={styles.wordmark} data-size={size} data-wordmark="">
       <KissMark size={size === 'lg' ? 45 : 30} className={styles.mark} />
       <span>kiss</span>
     </span>
@@ -66,7 +66,7 @@ export function Wordmark({ size = 'md' }: { size?: 'md' | 'lg' }) {
 }
 
 /** The loader's drawing: the lips unlit, the lipstick over them, and the liner on the contour. */
-export function LoaderArt({ size }: { size: number }) {
+function LoaderArt({ size }: { size: number }) {
   return (
     <svg
       viewBox="5.8 2.3 86.9 67.1"
@@ -126,6 +126,15 @@ export function KissLoader({
       aria-valuemax={100}
       aria-valuenow={Math.round(p * 100)}
     >
+      <LoaderArt size={size} />
+    </span>
+  );
+}
+
+/** The intro's mark (Intro.tsx): the loader's drawing played once, from the first frame. */
+export function IntroMark({ size }: { size: number }) {
+  return (
+    <span className={styles.loader} data-mode="intro">
       <LoaderArt size={size} />
     </span>
   );

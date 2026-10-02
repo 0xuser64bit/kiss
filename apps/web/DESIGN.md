@@ -451,8 +451,15 @@ Lipstick going on, in three beats, over the lips unlit in Rung Strong.
   little give: 1.2 s from done to rest.
 
 Under reduced motion the waiting liner is drawn whole and still, and the colour goes on without the
-swipe or the kiss. The first page of a visit opens on it: the contour draws in 0.76 s, the lips
-fill, then the page shows through (pure CSS, once per session, none under reduced motion).
+swipe or the kiss.
+
+**The intro.** The first page of a visit opens on the wordmark at 3.2 times the header's, on a
+curtain of Ground. The liner draws the lips out of the dark (0.64 s), "kiss" slides in, the colour
+swipes on and the lips kiss, all in CSS from the first paint. At 1.34 s the wordmark docks in the
+header: the lips and the word each scale onto their twin (0.64 s), which stays hidden until they
+land, while the curtain lifts from a third of the way. The word is set at the header's optical size
+(`opsz` 24) so it lands exactly. A click or a key skips to the docking; without JavaScript the
+curtain fades at 2 s. Once per session (a cookie the server reads), none under reduced motion.
 
 ### Proof card (signature)
 Panel with a red-tinted border and a faint red corner glow, 20 px corners: a plain-language lead

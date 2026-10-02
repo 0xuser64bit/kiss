@@ -1,42 +1,139 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { INTRO_COOKIE } from '@/lib/config';
-import { LIPS, LIPS_CONTOUR, LIPS_TILT } from './Brand';
+import { IntroMark } from './Brand';
 import styles from './Intro.module.css';
 
+// Measured from the intro's first frame: the kiss ends and the lips leave for the header; without
+// JavaScript the curtain fades instead (Intro.module.css).
+const HANDOFF_AT = 1340;
+const FADE_AT = 2000;
+const FLIGHT = { duration: 640, easing: 'cubic-bezier(0.6, 0, 0.2, 1)', fill: 'forwards' } as const;
+
 /**
- * The first page of a visit opens on the mark: its contour draws from 0 to 100%, the lips fill and
- * give a small kiss, and the page shows through. Pure CSS from the first paint, so it never waits
- * for JavaScript and never blocks the page; the layout renders it once per browser session.
+ * The first page of a visit opens on the wordmark: a liner draws the lips out of the dark, the
+ * colour swipes on and the lips kiss, all in CSS from the first paint, so it never waits for
+ * JavaScript. Once the page has hydrated, the wordmark docks in the header as the curtain lifts;
+ * without JavaScript the curtain simply fades. A click or a key skips to the docking. The layout
+ * renders it once per browser session.
  */
 export function Intro() {
   const [done, setDone] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const flying = useRef(false);
+
   useEffect(() => {
     // A session cookie, so the server can leave the intro out of every later page this visit.
     // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API isn't in every browser yet
     document.cookie = `${INTRO_COOKIE}=1; path=/; SameSite=Lax`;
+    const intro = ref.current;
+    // The fallback fade on the root started with the first frame: it is the intro's clock.
+    const clock = intro?.getAnimations()[0];
+    if (!intro || !clock) {
+      setDone(true); // reduced motion: the intro is display: none and has nothing to play
+      return;
+    }
+    const elapsed = Number(clock.currentTime ?? 0);
+    // Hydrated after the fade began: let it finish on its own.
+    if (elapsed >= FADE_AT) return;
+    let timer = 0;
+    const stop = () => {
+      clearTimeout(timer);
+      window.removeEventListener('pointerdown', skip);
+      window.removeEventListener('keydown', skip);
+    };
+    const fly = () => {
+      stop();
+      if (flying.current) return;
+      flying.current = true;
+      handOff(intro, clock).finally(() => setDone(true));
+    };
+    // A click or a key: finish the drawing at once and fly.
+    const skip = () => {
+      for (const a of intro.getAnimations({ subtree: true })) if (a !== clock) a.finish();
+      fly();
+    };
+    timer = window.setTimeout(fly, Math.max(0, HANDOFF_AT - elapsed));
+    window.addEventListener('pointerdown', skip);
+    window.addEventListener('keydown', skip);
+    return stop;
   }, []);
+
   if (done) return null;
   return (
     <div
+      ref={ref}
       className={styles.intro}
       aria-hidden="true"
       onAnimationEnd={(e) => {
         if (e.target === e.currentTarget) setDone(true);
       }}
     >
+      <div className={styles.curtain} />
       <div className={styles.stage}>
-        <svg viewBox="5.8 2.3 86.9 67.1" width="107" height="82.6" aria-hidden="true">
-          <g transform={LIPS_TILT}>
-            <g className={styles.lips}>
-              <path fillRule="evenodd" d={LIPS} />
-            </g>
-            <path className={styles.contour} d={LIPS_CONTOUR} pathLength={100} />
-          </g>
-        </svg>
+        <IntroMark size={96} />
         <span className={styles.word}>kiss</span>
       </div>
     </div>
   );
+}
+
+/**
+ * Docks the intro's wordmark in the header's: the lips and the word each scale and move onto their
+ * twin, which stays hidden until they land. The curtain holds for the first third, then lifts.
+ */
+async function handOff(intro: HTMLElement, clock: Animation): Promise<void> {
+  clock.cancel();
+  intro.style.pointerEvents = 'none';
+  const art = intro.querySelector('svg');
+  const word = intro.querySelector<HTMLElement>(`.${styles.word}`);
+  const curtain = intro.querySelector<HTMLElement>(`.${styles.curtain}`);
+  const target = document.querySelector('header [data-wordmark]');
+  const mark = target?.querySelector('svg');
+  const label = target?.querySelector<HTMLElement>(':scope > span');
+  const from = art?.getScreenCTM();
+  const to = mark?.getScreenCTM();
+  if (!art || !word || !curtain || !mark || !label || !from || !to) {
+    await intro.animate({ opacity: [1, 0] }, { duration: 300, fill: 'forwards' }).finished;
+    return;
+  }
+  // The same point of the lips in both drawings (the tilt's centre), and the scale between them.
+  const a = new DOMPoint(50, 36.6).matrixTransform(from);
+  const b = new DOMPoint(50, 36.6).matrixTransform(to);
+  const box = art.getBoundingClientRect();
+  art.style.transformOrigin = `${a.x - box.left}px ${a.y - box.top}px`;
+  const w0 = word.getBoundingClientRect();
+  const w1 = label.getBoundingClientRect();
+  word.style.transformOrigin = '0 0';
+  mark.style.visibility = 'hidden';
+  label.style.visibility = 'hidden';
+  try {
+    await Promise.all([
+      art.animate(
+        {
+          transform: ['none', `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${to.a / from.a})`],
+        },
+        FLIGHT,
+      ).finished,
+      word.animate(
+        {
+          transform: [
+            'none',
+            `translate(${w1.left - w0.left}px, ${w1.top - w0.top}px) scale(${w1.height / w0.height})`,
+          ],
+        },
+        FLIGHT,
+      ).finished,
+      curtain.animate(
+        { opacity: [1, 0] },
+        { delay: 200, duration: 440, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' },
+      ).finished,
+    ]);
+  } finally {
+    // One task, one frame: the twins appear as the intro goes.
+    intro.style.visibility = 'hidden';
+    mark.style.visibility = '';
+    label.style.visibility = '';
+  }
 }
