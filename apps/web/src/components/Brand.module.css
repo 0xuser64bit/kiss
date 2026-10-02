@@ -50,7 +50,8 @@ a:focus-visible > .wordmark .mark {
 }
 
 /* The loader, drawn the way lipstick goes on: a liner traces the contour, the colour swipes on
-   from the left tip, and the lips kiss. Every timing below hangs off the liner's 480 ms. */
+   from the left tip, and the lips kiss. Done takes 1.2 s: the liner closes in about half a second,
+   the colour follows from 0.44 s and the kiss from 0.7 s. */
 .loader {
   display: inline-grid;
   place-items: center;

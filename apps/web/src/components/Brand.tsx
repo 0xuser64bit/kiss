@@ -5,10 +5,10 @@
 import styles from './Brand.module.css';
 
 /** The tilt, about the lips' centre: the right corner up, the left corner down. */
-export const LIPS_TILT = 'rotate(-32 50 36.6)';
+const LIPS_TILT = 'rotate(-32 50 36.6)';
 
 /** The outer contour, from the cupid's bow clockwise, through both tips. */
-export const LIPS_CONTOUR =
+const LIPS_CONTOUR =
   'M50 18.2C53.1 13.6 57.4 10 63 10C73.72 10 87.3 29.58 97.24 34.64C97.78 34.91 97.59 35.41 97.17 35.84C86.39 46.85 74.38 63.2 50 63.2C25.63 63.2 13.61 46.85 2.83 35.84C2.41 35.41 2.22 34.91 2.76 34.64C12.7 29.58 26.28 10 37 10C42.6 10 46.9 13.6 50 18.2Z';
 
 // The parted line, a lens that closes before the tips; the small cut opens it wider and longer so
@@ -23,9 +23,9 @@ const UPPER =
   'M2.43 35.18C2.4 34.97 2.49 34.78 2.76 34.64C12.7 29.58 26.28 10 37 10C42.6 10 46.9 13.6 50 18.2C53.1 13.6 57.4 10 63 10C73.72 10 87.3 29.58 97.24 34.64C97.51 34.78 97.6 34.97 97.57 35.18';
 
 /** The lips with the parted line cut out: draw with `fill-rule="evenodd"`. */
-export const LIPS = LIPS_CONTOUR + SLIT;
+const LIPS = LIPS_CONTOUR + SLIT;
 /** The upper lip alone, laid over LIPS a shade deeper. */
-export const LIPS_SHADE = `${UPPER}L92 34.4C78 30.8 59 31.1 50 34.9C41 31.1 22 30.8 8 34.4Z`;
+const LIPS_SHADE = `${UPPER}L92 34.4C78 30.8 59 31.1 50 34.9C41 31.1 22 30.8 8 34.4Z`;
 const LIPS_SMALL = LIPS_CONTOUR + SLIT_SMALL;
 const LIPS_SMALL_SHADE = `${UPPER}L93.8 34.3C80 29.6 59 30.2 50 34C41 30.2 20 29.6 6.2 34.3Z`;
 
