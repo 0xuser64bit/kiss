@@ -92,15 +92,13 @@ async function handOff(intro: HTMLElement, clock: Animation): Promise<void> {
   const target = document.querySelector('header [data-wordmark]');
   const mark = target?.querySelector('svg');
   const label = target?.querySelector<HTMLElement>(':scope > span');
-  const from = art?.getScreenCTM();
-  const to = mark?.getScreenCTM();
-  if (!art || !word || !curtain || !mark || !label || !from || !to) {
+  if (!art || !word || !curtain || !mark || !label) {
     await intro.animate({ opacity: [1, 0] }, { duration: 300, fill: 'forwards' }).finished;
     return;
   }
   // The same point of the lips in both drawings (the tilt's centre), and the scale between them.
-  const a = new DOMPoint(50, 36.6).matrixTransform(from);
-  const b = new DOMPoint(50, 36.6).matrixTransform(to);
+  const a = locate(art, 50, 36.6);
+  const b = locate(mark, 50, 36.6);
   const box = art.getBoundingClientRect();
   art.style.transformOrigin = `${a.x - box.left}px ${a.y - box.top}px`;
   const w0 = word.getBoundingClientRect();
@@ -112,7 +110,7 @@ async function handOff(intro: HTMLElement, clock: Animation): Promise<void> {
     await Promise.all([
       art.animate(
         {
-          transform: ['none', `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${to.a / from.a})`],
+          transform: ['none', `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${b.k / a.k})`],
         },
         FLIGHT,
       ).finished,
@@ -136,4 +134,15 @@ async function handOff(intro: HTMLElement, clock: Animation): Promise<void> {
     mark.style.visibility = '';
     label.style.visibility = '';
   }
+}
+
+/**
+ * Where a point of an <svg>'s drawing is on screen, and its pixels per unit: from the element's box
+ * and viewBox, which every engine computes with CSS transforms included (getScreenCTM may not).
+ */
+function locate(svg: SVGSVGElement, x: number, y: number) {
+  const box = svg.getBoundingClientRect();
+  const view = svg.viewBox.baseVal;
+  const k = box.width / view.width;
+  return { x: box.left + (x - view.x) * k, y: box.top + (y - view.y) * k, k };
 }
