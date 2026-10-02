@@ -394,11 +394,14 @@ and notices, 12 px for tickers and offers, 14 px for menus, 16 px for cards, 20 
 instrument, the proof card and dialogs. Pills (999 px) for the network, badges and the latest-touch
 link. Marks stay nearly square: status squares 1 px, chance bars 1 px.
 
-**The mark.** Two filled paths (upper and lower lip, a cupid's bow at the centre, a narrow parted
-line), tilted 32° about their centre so the right corner rises and the left drops (`LIPS_TILT`).
-Its outer contour is a single path starting at the cupid's bow and running clockwise, used as the
-loader's progress stroke; it tilts with the lips. The favicon uses a wider mouth line so it reads
-at 16 px.
+**The mark.** One silhouette of lips: crisp tips where the lips meet, the cupid's bow cut as a V,
+the lower lip fuller than the upper, and the parted line cut out as a lens that closes before the
+tips (`fill-rule: evenodd`). The upper lip is laid over a shade deeper (black at 12%, so it works in
+any colour), as if lit from above. Tilted 32° about its centre so the right tip rises and the left
+drops (`LIPS_TILT`). Two optical cuts: below a `size` of 40 the parted line opens wider and longer so
+it still reads at 14 px (the header, the ladder, the favicon); from 40 up it is the slimmer line.
+In the wordmark the mark is 30 with a 9 px gap to "kiss". The outer contour is one path from the
+cupid's bow, clockwise through both tips: the loader's liner.
 
 ## Components
 

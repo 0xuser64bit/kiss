@@ -11,13 +11,18 @@
 }
 
 .wordmark[data-size="lg"] {
-  gap: 12px;
+  gap: 13px;
   font-size: 2.25rem;
 }
 
 .mark {
   color: var(--accent);
   transform: translateY(1px);
+}
+
+/* The upper lip, a shade deeper than the lower: black over whatever colour the mark takes. */
+.shade {
+  fill: rgb(0 0 0 / 0.12);
 }
 
 /* The loader. */
