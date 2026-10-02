@@ -20,6 +20,30 @@
   transform: translateY(1px);
 }
 
+/* Pointed at or focused, a linked wordmark's lips give the loader's kiss, along their own tilt. */
+a:hover > .wordmark .mark,
+a:focus-visible > .wordmark .mark {
+  animation: pucker 520ms;
+}
+
+@keyframes pucker {
+  0% {
+    transform: translateY(1px) rotate(-32deg) scale(1, 1) rotate(32deg);
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  30% {
+    transform: translateY(1px) rotate(-32deg) scale(0.86, 1.1) rotate(32deg);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  64% {
+    transform: translateY(1px) rotate(-32deg) scale(1.04, 0.97) rotate(32deg);
+    animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+  }
+  100% {
+    transform: translateY(1px) rotate(-32deg) scale(1, 1) rotate(32deg);
+  }
+}
+
 /* The upper lip, a shade deeper than the lower: black over whatever colour the mark takes. */
 .shade {
   fill: rgb(0 0 0 / 0.12);

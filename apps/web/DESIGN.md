@@ -423,7 +423,8 @@ distance from spot, Warn when crossed). Errors turn the border Warn and say why 
 
 ### Navigation
 The wordmark (the mark, then "kiss" in Bricolage 800), four links in Ink 2, the current one in Ink
-with a 2 px red rule sitting on the header's hairline. A network pill and the wallet on the right.
+with a 2 px red rule sitting on the header's hairline. Pointed at or focused, the wordmark's lips
+give the loader's kiss, along their own tilt (0.52 s). A network pill and the wallet on the right.
 On phones the links drop to their own scrolling row.
 
 ### The Ladder (signature)
