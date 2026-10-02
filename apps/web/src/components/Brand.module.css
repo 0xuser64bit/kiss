@@ -33,7 +33,8 @@
 .lips {
   fill: var(--accent);
   opacity: 0.16;
-  transform-origin: 50% 55%;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
   transition: opacity 420ms var(--ease);
 }
 

@@ -395,8 +395,10 @@ instrument, the proof card and dialogs. Pills (999 px) for the network, badges a
 link. Marks stay nearly square: status squares 1 px, chance bars 1 px.
 
 **The mark.** Two filled paths (upper and lower lip, a cupid's bow at the centre, a narrow parted
-line). Its outer contour is a single path starting at the cupid's bow and running clockwise, used as
-the loader's progress stroke. The favicon uses a wider mouth line so it reads at 16 px.
+line), tilted 32° about their centre so the right corner rises and the left drops (`LIPS_TILT`).
+Its outer contour is a single path starting at the cupid's bow and running clockwise, used as the
+loader's progress stroke; it tilts with the lips. The favicon uses a wider mouth line so it reads
+at 16 px.
 
 ## Components
 

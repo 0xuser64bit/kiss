@@ -22,7 +22,8 @@
 .lips {
   fill: var(--accent);
   opacity: 0.14;
-  transform-origin: 50% 55%;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
   animation:
     fill 260ms var(--ease) 820ms forwards,
     kiss 520ms var(--ease) 860ms;

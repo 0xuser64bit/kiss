@@ -1,6 +1,10 @@
-// The Kiss mark: a pair of geometric lips. Its outer contour is drawn as one path so the loader can
-// trace it as a progress stroke, starting at the cupid's bow and running clockwise.
+// The Kiss mark: a pair of geometric lips, tilted 32° so the right corner rises. Its outer contour
+// is drawn as one path so the loader can trace it as a progress stroke, starting at the cupid's
+// bow and running clockwise.
 import styles from './Brand.module.css';
+
+/** The tilt, about the lips' centre: the right corner up, the left corner down. */
+export const LIPS_TILT = 'rotate(-32 50 32.5)';
 
 export const LIPS_UPPER =
   'M2 31C10 21 17 7 30 7C40 7 45 13 50 17C55 13 60 7 70 7C83 7 90 21 98 31C85 31 67 26 50 30C33 26 15 31 2 31Z';
@@ -9,18 +13,21 @@ export const LIPS_LOWER =
 export const LIPS_CONTOUR =
   'M50 17C55 13 60 7 70 7C83 7 90 21 98 31L95 34.5C87 49 71 58 50 58C29 58 13 49 5 34.5L2 31C10 21 17 7 30 7C40 7 45 13 50 17Z';
 
+/** `size` is the width of the untilted lips' 100-unit box, so a size draws the same lips at any tilt. */
 export function KissMark({ size = 24, className }: { size?: number; className?: string }) {
   return (
     <svg
-      viewBox="0 4 100 56"
-      width={size}
-      height={(size * 56) / 100}
+      viewBox="7.5 -3.4 83.4 67.8"
+      width={(size * 83.4) / 100}
+      height={(size * 67.8) / 100}
       className={className}
       aria-hidden="true"
       focusable="false"
     >
-      <path d={LIPS_UPPER} fill="currentColor" />
-      <path d={LIPS_LOWER} fill="currentColor" />
+      <g transform={LIPS_TILT} fill="currentColor">
+        <path d={LIPS_UPPER} />
+        <path d={LIPS_LOWER} />
+      </g>
     </svg>
   );
 }
@@ -53,17 +60,24 @@ export function KissLoader({
   const p = determinate ? Math.min(1, Math.max(0, progress)) : 0;
   const done = determinate && p >= 1;
   const art = (
-    <svg viewBox="-4 2 108 60" width={size} height={(size * 60) / 108} aria-hidden="true">
-      <g className={styles.lips}>
-        <path d={LIPS_UPPER} />
-        <path d={LIPS_LOWER} />
+    <svg
+      viewBox="5.5 -5.4 87.4 71.8"
+      width={(size * 87.4) / 108}
+      height={(size * 71.8) / 108}
+      aria-hidden="true"
+    >
+      <g transform={LIPS_TILT}>
+        <g className={styles.lips}>
+          <path d={LIPS_UPPER} />
+          <path d={LIPS_LOWER} />
+        </g>
+        <path
+          className={styles.contour}
+          d={LIPS_CONTOUR}
+          pathLength={100}
+          style={determinate ? { strokeDashoffset: 100 - p * 100 } : undefined}
+        />
       </g>
-      <path
-        className={styles.contour}
-        d={LIPS_CONTOUR}
-        pathLength={100}
-        style={determinate ? { strokeDashoffset: 100 - p * 100 } : undefined}
-      />
     </svg>
   );
   return determinate ? (

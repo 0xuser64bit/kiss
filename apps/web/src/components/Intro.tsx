@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { LIPS_CONTOUR, LIPS_LOWER, LIPS_UPPER } from './Brand';
+import { LIPS_CONTOUR, LIPS_LOWER, LIPS_TILT, LIPS_UPPER } from './Brand';
 import styles from './Intro.module.css';
 
 export const INTRO_COOKIE = 'kiss-intro';
@@ -28,12 +28,14 @@ export function Intro() {
       }}
     >
       <div className={styles.stage}>
-        <svg viewBox="-4 2 108 60" width="132" height="73" aria-hidden="true">
-          <g className={styles.lips}>
-            <path d={LIPS_UPPER} />
-            <path d={LIPS_LOWER} />
+        <svg viewBox="5.5 -5.4 87.4 71.8" width="107" height="88" aria-hidden="true">
+          <g transform={LIPS_TILT}>
+            <g className={styles.lips}>
+              <path d={LIPS_UPPER} />
+              <path d={LIPS_LOWER} />
+            </g>
+            <path className={styles.contour} d={LIPS_CONTOUR} pathLength={100} />
           </g>
-          <path className={styles.contour} d={LIPS_CONTOUR} pathLength={100} />
         </svg>
         <span className={styles.word}>kiss</span>
       </div>
