@@ -439,10 +439,20 @@ confirmation); "Cover armed" (the lips fill and kiss). The wallet's USDC and, on
 faucet sit below.
 
 ### The loader (signature)
-The mark with its contour drawn as a stroke: determinate (0 to 1, real progress) or travelling
-(waiting). At 1 the lips fill and give a small kiss (scale 1 → 1.12 → 0.97 → 1). The first page of
-a visit opens on it: the contour draws in 0.76 s, the lips fill, then the page shows through (pure
-CSS, once per session, none under reduced motion).
+Lipstick going on, in three beats, over the lips unlit in Rung Strong.
+- **Line.** A red liner traces the contour from the cupid's bow, clockwise. Determinate, it stops at
+  the share done (makers answered, purchase steps), and at 0 it is a dot set down on the bow.
+  Waiting, it draws the whole outline and lets go behind itself, back into the bow (1.7 s,
+  ease-in-out).
+- **Colour.** At 1 the liner closes, from where it stood or, when the loader arrives done, from the
+  bow (`@starting-style`); then the colour swipes on from the left tip to the right, two-tone like
+  the mark.
+- **Kiss.** The liner melts into the edge and the lips purse (narrower, fuller), then let go with a
+  little give: 1.2 s from done to rest.
+
+Under reduced motion the waiting liner is drawn whole and still, and the colour goes on without the
+swipe or the kiss. The first page of a visit opens on it: the contour draws in 0.76 s, the lips
+fill, then the page shows through (pure CSS, once per session, none under reduced motion).
 
 ### Proof card (signature)
 Panel with a red-tinted border and a faint red corner glow, 20 px corners: a plain-language lead

@@ -65,10 +65,36 @@ export function Wordmark({ size = 'md' }: { size?: 'md' | 'lg' }) {
   );
 }
 
+/** The loader's drawing: the lips unlit, the lipstick over them, and the liner on the contour. */
+export function LoaderArt({ size }: { size: number }) {
+  return (
+    <svg
+      viewBox="5.8 2.3 86.9 67.1"
+      width={(size * 86.9) / 100}
+      height={(size * 67.1) / 100}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <g transform={LIPS_TILT}>
+        <g className={styles.lips}>
+          <path className={styles.unlit} fillRule="evenodd" d={LIPS} />
+          <g className={styles.lipstick}>
+            <path fillRule="evenodd" d={LIPS} />
+            <path className={styles.shade} d={LIPS_SHADE} />
+          </g>
+          <path className={styles.liner} d={LIPS_CONTOUR} pathLength={100} />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
 /**
- * The lips loader. With `progress` (0 to 1) the contour fills to that share, so it reads real
- * progress (makers answered, steps done); without it, a stroke travels around the lips. At 1 the
- * lips fill in and give a small kiss.
+ * The lips loader, drawn the way lipstick goes on. With `progress` (0 to 1) a liner traces that
+ * share of the contour from the cupid's bow, so it reads real progress (makers answered, steps
+ * done); without it, the liner draws the lips and lets go, again and again. At 1 the colour swipes
+ * on from the left tip and the lips give a small kiss. `size` is the lips' 100-unit box, as for
+ * KissMark.
  */
 export function KissLoader({
   progress,
@@ -79,46 +105,28 @@ export function KissLoader({
   size?: number;
   label: string;
 }) {
-  const determinate = progress !== undefined;
-  const p = determinate ? Math.min(1, Math.max(0, progress)) : 0;
-  const done = determinate && p >= 1;
-  const art = (
-    <svg
-      viewBox="5.8 2.3 86.9 67.1"
-      width={(size * 86.9) / 108}
-      height={(size * 67.1) / 108}
-      aria-hidden="true"
-    >
-      <g transform={LIPS_TILT}>
-        <g className={styles.lips}>
-          <path fillRule="evenodd" d={LIPS} />
-        </g>
-        <path
-          className={styles.contour}
-          d={LIPS_CONTOUR}
-          pathLength={100}
-          style={determinate ? { strokeDashoffset: 100 - p * 100 } : undefined}
-        />
-      </g>
-    </svg>
-  );
-  return determinate ? (
+  if (progress === undefined) {
+    return (
+      <span className={styles.loader} data-mode="travel" role="status">
+        <span className="visually-hidden">{label}</span>
+        <LoaderArt size={size} />
+      </span>
+    );
+  }
+  const p = Math.min(1, Math.max(0, progress));
+  return (
     <span
       className={styles.loader}
       data-mode="progress"
-      data-done={done || undefined}
+      data-done={p >= 1 || undefined}
+      style={{ ['--progress' as string]: p }}
       role="progressbar"
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(p * 100)}
     >
-      {art}
-    </span>
-  ) : (
-    <span className={styles.loader} data-mode="travel" role="status">
-      <span className="visually-hidden">{label}</span>
-      {art}
+      <LoaderArt size={size} />
     </span>
   );
 }
