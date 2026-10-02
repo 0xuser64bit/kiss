@@ -442,7 +442,9 @@ faucet sit below.
 ### The loader (signature)
 Lipstick going on, in three beats, over the lips unlit in Rung Strong.
 - **Line.** A red liner traces the contour from the cupid's bow, clockwise. Determinate, it stops at
-  the share done (makers answered, purchase steps), and at 0 it is a dot set down on the bow.
+  the share done (makers answered, purchase steps), and at 0 it is a dot set down on the bow; while
+  a step waits, its nib breathes at the line's head (1.6 s), so a long confirmation never reads as
+  stuck.
   Waiting, it draws the whole outline and lets go behind itself, back into the bow (1.7 s,
   ease-in-out).
 - **Colour.** At 1 the liner closes, from where it stood or, when the loader arrives done, from the

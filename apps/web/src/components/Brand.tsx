@@ -65,7 +65,10 @@ export function Wordmark({ size = 'md' }: { size?: 'md' | 'lg' }) {
   );
 }
 
-/** The loader's drawing: the lips unlit, the lipstick over them, and the liner on the contour. */
+/**
+ * The loader's drawing: the lips unlit, the lipstick over them, the liner on the contour, and the
+ * liner's nib (a dot at its head).
+ */
 function LoaderArt({ size }: { size: number }) {
   return (
     <svg
@@ -83,6 +86,7 @@ function LoaderArt({ size }: { size: number }) {
             <path className={styles.shade} d={LIPS_SHADE} />
           </g>
           <path className={styles.liner} d={LIPS_CONTOUR} pathLength={100} />
+          <path className={styles.nib} d={LIPS_CONTOUR} pathLength={100} />
         </g>
       </g>
     </svg>

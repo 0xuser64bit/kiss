@@ -89,6 +89,23 @@ a:focus-visible > .wordmark .mark {
   transition: stroke-dashoffset 480ms var(--ease);
 }
 
+/* While a step waits, the nib breathes at the liner's head, where the line will go on, so a long
+   confirmation never reads as stuck. */
+.nib {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 0 100;
+  stroke-dashoffset: calc(var(--progress, 0) * -100px);
+  opacity: 0;
+  transition: stroke-dashoffset 480ms var(--ease);
+}
+
+.loader[data-mode="progress"]:not([data-done]) .nib {
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
 /* Waiting: the liner draws the lips from the bow, then lets go behind itself, back to the bow. */
 .loader[data-mode="travel"] .liner {
   animation: trace 1.7s cubic-bezier(0.65, 0, 0.35, 1) infinite;
@@ -180,6 +197,18 @@ a:focus-visible > .wordmark .mark {
   to {
     stroke-width: 0;
     opacity: 0;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    stroke-width: 3;
+    opacity: 0;
+  }
+  50% {
+    stroke-width: 8;
+    opacity: 0.45;
   }
 }
 
