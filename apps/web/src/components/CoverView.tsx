@@ -19,7 +19,7 @@ import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CLUSTER, COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
-import { coverPrice, feedName, findProof, phase, proofGap } from '@/lib/covers';
+import { coverPrice, feedName, findProof, loadCoverHistory, phase, proofGap } from '@/lib/covers';
 import { loadPrices, type Market, marketOf } from '@/lib/data';
 import { confidence, distance, duration, percent, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
@@ -59,7 +59,14 @@ function Cover({ address }: { address: PublicKey }) {
     `cover:${address.toBase58()}`,
   );
   const prices = usePoll(loadPrices, 2_000, 'prices');
-  const c = cover.data;
+  // No account: its buyer may have closed it (ADR 0017); its transactions still tell it all.
+  const history = usePoll(
+    cover.data === null ? () => loadCoverHistory(readConnection, address) : null,
+    600_000,
+    `history:${address.toBase58()}:${cover.data === null}`,
+  );
+  const closed = cover.data === null && history.data ? history.data : undefined;
+  const c = cover.data ?? closed?.cover;
   // A cover that trips while it is on screen gets its moment: the buyer was just paid.
   const lastStatus = useRef<CoverAccount['status']>(undefined);
   const [justTripped, setJustTripped] = useState(false);
@@ -74,7 +81,7 @@ function Cover({ address }: { address: PublicKey }) {
     `proof:${address.toBase58()}:${c?.status}`,
   );
 
-  if (cover.loading && !c) {
+  if ((cover.loading || (cover.data === null && history.loading)) && !c) {
     return (
       <div className={`frame page ${styles.loading}`}>
         <h1 className="visually-hidden">Cover {short(address, 6)}</h1>
@@ -142,6 +149,29 @@ function Cover({ address }: { address: PublicKey }) {
         </p>
       </header>
 
+      {closed ? (
+        <p className="notice">
+          <strong>Closed by its buyer, who took the cover’s rent back.</strong> Nothing of it is
+          left on chain, so this page reads it from its transactions: the terms from the maker’s
+          signed quote in the{' '}
+          <a href={explorerUrl('tx', closed.fill)} target="_blank" rel="noreferrer">
+            fill
+          </a>
+          , the outcome from the program’s logs
+          {closed.close ? (
+            <>
+              {' '}
+              (
+              <a href={explorerUrl('tx', closed.close)} target="_blank" rel="noreferrer">
+                the close
+              </a>
+              )
+            </>
+          ) : null}
+          .
+        </p>
+      ) : null}
+
       {justTripped ? (
         <div className={styles.celebrate} role="status">
           <KissLoader progress={1} size={72} label="Touched" />
@@ -160,14 +190,23 @@ function Cover({ address }: { address: PublicKey }) {
       <div className={styles.grid}>
         <div className={styles.main}>
           {c.status === 'tripped' ? (
-            <ProofCard cover={c} address={address} proof={proof.data} loading={proof.loading} />
+            <ProofCard
+              cover={c}
+              address={address}
+              proof={proof.data}
+              loading={proof.loading}
+              closed={Boolean(closed)}
+            />
           ) : c.status === 'expired' ? (
             <section className={`card ${styles.outcome}`}>
               <h2>Expired, settled to the maker</h2>
               <p>
-                No signed price proved a touch before {utc(proofDeadline(c), true)}, so the{' '}
-                {usdc(c.payout)} USDC escrow was credited back to the maker. That is the cover’s
-                other outcome, and anyone can settle it.
+                No signed price proved a touch{' '}
+                {closed
+                  ? 'from inside its window before the grace period ended'
+                  : `before ${utc(proofDeadline(c), true)}`}
+                , so the {usdc(c.payout)} USDC escrow was credited back to the maker. That is the
+                cover’s other outcome, and anyone can settle it.
               </p>
             </section>
           ) : (
@@ -199,7 +238,7 @@ function Cover({ address }: { address: PublicKey }) {
           {stage === 'settleable' ? (
             <Settle cover={c} address={address} onDone={cover.refresh} />
           ) : null}
-          <Terms cover={c} address={address} />
+          <Terms cover={c} address={address} closed={Boolean(closed)} />
         </aside>
       </div>
     </div>
@@ -362,6 +401,8 @@ function ProofCard(props: {
   address: PublicKey;
   proof: Awaited<ReturnType<typeof findProof>> | undefined;
   loading: boolean;
+  /** Closed by its buyer: the confidence limit was the Config's at the fill, in no transaction. */
+  closed: boolean;
 }) {
   const c = props.cover;
   const tripped = coverPrice(c, c.tripPrice);
@@ -401,10 +442,12 @@ function ProofCard(props: {
           <dt>Verification</dt>
           <dd>Full, the Pyth signer quorum</dd>
         </div>
-        <div>
-          <dt>Confidence limit</dt>
-          <dd className="mono">{(c.maxConfBps / 100).toFixed(2)}% of price</dd>
-        </div>
+        {props.closed ? null : (
+          <div>
+            <dt>Confidence limit</dt>
+            <dd className="mono">{(c.maxConfBps / 100).toFixed(2)}% of price</dd>
+          </div>
+        )}
         <div>
           <dt>Proof transaction</dt>
           <dd className="mono">
@@ -564,7 +607,15 @@ function ProveYourself(props: {
   );
 }
 
-function Terms({ cover: c, address }: { cover: CoverAccount; address: PublicKey }) {
+function Terms({
+  cover: c,
+  address,
+  closed,
+}: {
+  cover: CoverAccount;
+  address: PublicKey;
+  closed: boolean;
+}) {
   const accounts: Array<[string, string]> = [
     ['Cover', address.toBase58()],
     ['Buyer', c.buyer.toBase58()],
@@ -577,10 +628,18 @@ function Terms({ cover: c, address }: { cover: CoverAccount; address: PublicKey 
     ],
     ['Window opens', utc(c.windowStart, true)],
     ['Window closes', utc(c.windowEnd, true)],
-    ['Proofs accepted until', utc(proofDeadline(c), true)],
+    // Grace and the confidence limit came from the Config at the fill: a closed cover's
+    // transactions don't carry them, so they aren't shown rather than guessed.
+    ...(closed
+      ? []
+      : ([['Proofs accepted until', utc(proofDeadline(c), true)]] as Array<[string, string]>)),
     ['Payout', `${usdc(c.payout, true)} USDC`],
     ['Premium paid', `${usdc(c.premium, true)} USDC`],
-    ['Confidence limit', `${(c.maxConfBps / 100).toFixed(2)}% of price`],
+    ...(closed
+      ? []
+      : ([['Confidence limit', `${(c.maxConfBps / 100).toFixed(2)}% of price`]] as Array<
+          [string, string]
+        >)),
     ['Nonce', c.nonce.toString()],
   ];
   return (
@@ -608,7 +667,9 @@ function Terms({ cover: c, address }: { cover: CoverAccount; address: PublicKey 
         ))}
       </dl>
       <p className="source">
-        Read from the Cover account on {COVER_CLUSTER_LABEL}. Terms never change after the fill.
+        {closed
+          ? `Read from the cover's transactions on ${COVER_CLUSTER_LABEL}: the maker's signed quote and the program's logs.`
+          : `Read from the Cover account on ${COVER_CLUSTER_LABEL}. Terms never change after the fill.`}
       </p>
     </section>
   );

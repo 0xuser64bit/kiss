@@ -183,7 +183,9 @@ export function Ledger() {
         )}
         <p className="source">
           Newest first. Open a cover for its terms as filled; a tripped one shows the signed Pyth
-          price that paid it, and anyone can check it.
+          price that paid it, and anyone can check it. A cover whose buyer has taken its rent back
+          is gone from the chain’s state and from these counts; its page still opens, read from its
+          transactions.
         </p>
       </section>
     </div>

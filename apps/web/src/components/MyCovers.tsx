@@ -1,18 +1,26 @@
 'use client';
 
-import { type CoverAccount, fetchCovers, proofDeadline } from '@kiss/sdk';
-import { useWallet } from '@solana/wallet-adapter-react';
-import type { PublicKey } from '@solana/web3.js';
+import {
+  ACCOUNT_SIZE,
+  type CoverAccount,
+  closeCoverIx,
+  confirmSignature,
+  fetchCovers,
+  findKissError,
+  proofDeadline,
+} from '@kiss/sdk';
+import { useConnection, useWallet } from '@solana/wallet-adapter-react';
+import { type PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
-import { COVER_CLUSTER_LABEL, DEPLOYMENT } from '@/lib/config';
+import { COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl } from '@/lib/config';
 import { coverPrice, feedName, phase } from '@/lib/covers';
 import { duration, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
 import { readConnection } from '@/lib/rpc';
 import { KissMark } from './Brand';
-import { ArrowIcon } from './Icons';
+import { ArrowIcon, ExternalIcon } from './Icons';
 import styles from './MyCovers.module.css';
 import { PageHead } from './PageHead';
 
@@ -118,9 +126,100 @@ export function MyCovers() {
               </dd>
             </div>
           </dl>
+          <ReclaimRent
+            covers={sorted.filter(
+              ({ cover }) => cover.status !== 'armed' && now > proofDeadline(cover),
+            )}
+            onDone={covers.refresh}
+          />
           <CoverTable covers={sorted} now={now} />
         </section>
       )}
+    </div>
+  );
+}
+
+/** Covers that close in one transaction: each close is two accounts, so 20 fit easily. */
+const CLOSES_PER_TX = 20;
+
+/**
+ * The buyer paid each cover's rent at the fill; once a cover has settled and its proof deadline
+ * has passed, closing it sends the rent back (ADR 0017). Its page still opens afterwards, read from
+ * its transactions.
+ */
+function ReclaimRent(props: {
+  covers: ReadonlyArray<{ address: PublicKey; cover: CoverAccount }>;
+  onDone: () => void;
+}) {
+  const { connection } = useConnection();
+  const wallet = useWallet();
+  const rent = usePoll(
+    () => connection.getMinimumBalanceForRentExemption(ACCOUNT_SIZE.Cover),
+    3_600_000,
+    'cover-rent',
+  );
+  const [state, setState] = useState<{ busy: boolean; note?: ReactNode }>({ busy: false });
+  const batch = props.covers.slice(0, CLOSES_PER_TX);
+  if (props.covers.length === 0 && !state.note) return null;
+  const sol = (n: number) => (rent.data ? ((rent.data * n) / 1e9).toFixed(4) : '…');
+
+  const reclaim = async () => {
+    if (!wallet.publicKey || !wallet.sendTransaction) return;
+    setState({ busy: true });
+    try {
+      const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash('confirmed');
+      const tx = new Transaction({ feePayer: wallet.publicKey, blockhash, lastValidBlockHeight });
+      for (const { address } of batch) {
+        tx.add(closeCoverIx(DEPLOYMENT.programId, address, wallet.publicKey));
+      }
+      const signature = await wallet.sendTransaction(tx, connection);
+      await confirmSignature(connection, signature, lastValidBlockHeight);
+      setState({
+        busy: false,
+        note: (
+          <>
+            Reclaimed {sol(batch.length)} SOL from {batch.length} cover
+            {batch.length === 1 ? '' : 's'}.{' '}
+            <a href={explorerUrl('tx', signature)} target="_blank" rel="noreferrer">
+              Transaction <ExternalIcon />
+            </a>
+          </>
+        ),
+      });
+      props.onDone();
+    } catch (e) {
+      const message = (e as Error).message ?? String(e);
+      const kiss = findKissError((e as { error?: unknown }).error ?? e, [message]);
+      setState({
+        busy: false,
+        note: /reject|declin|denied|cancel/i.test(message)
+          ? 'You declined in your wallet. Nothing was sent.'
+          : `Not reclaimed: ${kiss?.message ?? message}`,
+      });
+    }
+  };
+
+  return (
+    <div className={styles.reclaim}>
+      {props.covers.length > 0 ? (
+        <p>
+          <b className="mono">{props.covers.length}</b> settled cover
+          {props.covers.length === 1 ? ' holds' : 's hold'}{' '}
+          <b className="mono">{sol(props.covers.length)}</b> SOL of rent you paid. Closing them
+          sends it back; their pages still open, read from their transactions.
+        </p>
+      ) : null}
+      {state.note ? <p className={styles.reclaimNote}>{state.note}</p> : null}
+      {props.covers.length > 0 ? (
+        <button
+          type="button"
+          className="btn btn-sm"
+          disabled={state.busy || !rent.data}
+          onClick={() => void reclaim()}
+        >
+          {state.busy ? 'Reclaiming…' : `Reclaim ${sol(batch.length)} SOL`}
+        </button>
+      ) : null}
     </div>
   );
 }

@@ -2,6 +2,9 @@
 
 import {
   type CoverAccount,
+  type CoverHistory,
+  type CoverTransaction,
+  coverFromTransactions,
   DISCRIMINATORS,
   FEEDS,
   type FeedSymbol,
@@ -11,7 +14,7 @@ import {
   provesTouch,
   toHex,
 } from '@kiss/sdk';
-import type { Connection, PublicKey } from '@solana/web3.js';
+import { type Connection, Ed25519Program, type PublicKey } from '@solana/web3.js';
 
 export function feedName(feedId: string): FeedSymbol | 'unknown feed' {
   return (Object.keys(FEEDS) as FeedSymbol[]).find((s) => FEEDS[s] === feedId) ?? 'unknown feed';
@@ -81,4 +84,35 @@ export async function findProof(
     return { signature: s.signature, priceUpdate, slot: s.slot };
   }
   return null;
+}
+
+/**
+ * A cover whose buyer closed it (ADR 0017), rebuilt from its transactions: the fill's signed quote
+ * and the program's log lines. Null when its history holds no fill.
+ */
+export async function loadCoverHistory(
+  connection: Connection,
+  cover: PublicKey,
+): Promise<CoverHistory | null> {
+  const signatures = await connection.getSignaturesForAddress(cover, { limit: 25 }, 'confirmed');
+  const txs: CoverTransaction[] = [];
+  for (const s of signatures) {
+    if (s.err) continue;
+    const tx = await connection.getTransaction(s.signature, {
+      maxSupportedTransactionVersion: 0,
+      commitment: 'confirmed',
+    });
+    if (!tx?.meta?.logMessages) continue;
+    const keys = tx.transaction.message.getAccountKeys({
+      accountKeysFromLookups: tx.meta.loadedAddresses,
+    });
+    txs.push({
+      signature: s.signature,
+      logs: tx.meta.logMessages,
+      ed25519: tx.transaction.message.compiledInstructions
+        .filter((ix) => keys.get(ix.programIdIndex)?.equals(Ed25519Program.programId))
+        .map((ix) => ix.data),
+    });
+  }
+  return coverFromTransactions(cover, txs);
 }
