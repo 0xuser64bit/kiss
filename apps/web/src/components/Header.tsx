@@ -11,6 +11,7 @@ const NAV = [
   { href: '/cover', label: 'Get covered', match: (p: string) => p === '/cover' },
   { href: '/covers', label: 'My covers', match: (p: string) => p.startsWith('/covers') },
   { href: '/makers', label: 'Makers', match: (p: string) => p.startsWith('/makers') },
+  { href: '/ledger', label: 'Ledger', match: (p: string) => p.startsWith('/ledger') },
   { href: '/how', label: 'How it works', match: (p: string) => p.startsWith('/how') },
 ];
 
