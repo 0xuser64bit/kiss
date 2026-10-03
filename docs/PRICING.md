@@ -152,6 +152,32 @@ the fill plus the start delay, so the maker never under-prices by the quote's la
 
   Until 30 returns are collected, Maker B quotes with `σ_fixed`.
 
+  **Over the cover's horizon.** Volatility mean-reverts, so Maker B prices a cover of `T` seconds
+  with the average variance it expects over `T`: the EWMA now, decaying toward `σ_fixed` at the
+  EWMA's own memory, `τ = 60 / (1 − λ)` seconds (500 minutes at λ 0.998):
+
+  ```
+  x   = T / τ
+  σ_T = √( σ_fixed² + (σ² − σ_fixed²) · (1 − e^−x) / x )      σ_T = σ when T ≤ 0
+  ```
+
+  A 10-minute cover is priced on the minute-by-minute volatility of the last hours; a day mostly,
+  and a week almost entirely, on the long run. Without it, a quiet night put maker B's σ at its 20%
+  floor and priced 24 hours of SOL 5% under spot at 0.04 USDC per 10 of payout, against maker A's
+  1.57 and the model's 13.5% chance (3 Oct): the one-minute volatility of a quiet afternoon says
+  little about the next day.
+
+  Golden vectors, `σ_fixed` 0.55, λ 0.998, assert to 1e-9:
+
+  | σ now | T | σ_T |
+  |---|---|---|
+  | 0.20 | 600 s | 0.206416053521 |
+  | 0.20 | 86,400 s | 0.465264028702 |
+  | 0.20 | 604,800 s | 0.538032681804 |
+  | 1.20 | 3,600 s | 1.172348082675 |
+  | 1.20 | 86,400 s | 0.821762736793 |
+  | 0.55 | 86,400 s | 0.550000000000 |
+
   **Why λ = 0.998.** Its half-life is about 346 one-minute returns (5.8 hours), the scale of the
   covers it prices (an hour to a week). RiskMetrics' 0.94 is a decay for *daily* returns: on minutes
   its half-life is 11 minutes, so a quiet quarter-hour sets the price of a day. On 1 Oct a quiet
@@ -270,11 +296,17 @@ def ewma(prices, sigma0, lam=0.998, per_year=525600):
         r = math.log(b / a); var = lam * var + (1 - lam) * r * r
     return math.sqrt(var * per_year)
 
+def term_sigma(now, long, t_secs, lam=0.998):
+    x = t_secs / (60 / (1 - lam))
+    if x <= 0: return now
+    return math.sqrt(long * long + (now * now - long * long) * (1 - math.exp(-x)) / x)
+
 print(f"{touch(200, 182, 0.6, 86400, 'down'):.10f}")          # P1 0.0028020658
 print(premium(100_000_000, touch(200, 182, 0.6, 86400, 'down')))  # (0.0052223757…, 522238)
 print(f"{delta(200, 182, 0.6, 86400, 'down'):.10f}")          # -0.0014588734
 print(f"{ewma([200, 200.5, 199.8, 200.9, 200.1, 199.5], 0.65):.12f}")  # 0.703787774512
 print(f"{ewma([200, 200.5, 199.8, 200.9, 200.1, 199.5], 0.65, 0.94):.12f}")  # 1.542816029322
+print(f"{term_sigma(0.2, 0.55, 86400):.12f}")                   # 0.465264028702
 ```
 
 </details>

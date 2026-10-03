@@ -1,7 +1,7 @@
 // Runs one maker (PROTOCOL.md §8). Run twice, as A (fixed σ) and B (EWMA σ):
 //   pnpm dev:maker                       # A on :8787
 //   MAKER_NAME=B MAKER_PORT=8788 MAKER_VOL_MODE=ewma MAKER_KEYPAIR=.keys/maker-b.json pnpm dev:maker
-import { checkPolicy, ewmaTracker } from '@kiss/pricing';
+import { checkPolicy, ewmaTracker, termSigma } from '@kiss/pricing';
 import {
   CLOCK_SYSVAR,
   configPda,
@@ -133,7 +133,13 @@ const server = createMakerServer({
   policy,
   ttlSecs: envNumber('MAKER_QUOTE_TTL_SECS', 10, 2, 60),
   price: (id) => latest.get(id),
-  sigma: (id) => (volMode === 'ewma' ? ewma.get(id)?.sigma() : fixedSigma[id]),
+  // Maker B: the EWMA now, reverting to its fixed σ over the cover's horizon (PRICING.md §5).
+  sigma: (id, t) => {
+    const long = fixedSigma[id];
+    const now = ewma.get(id)?.sigma();
+    if (long === undefined) return undefined;
+    return volMode === 'ewma' && now !== undefined ? termSigma(now, long, t) : long;
+  },
   free: () => free,
   priceSource: useHermes ? 'hermes' : 'push-feed',
   feeds,

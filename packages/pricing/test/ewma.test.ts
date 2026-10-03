@@ -1,5 +1,13 @@
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { clampSigma, EWMA_LAMBDA, EWMA_MIN_RETURNS, ewmaSigma, ewmaTracker } from '../src/index.ts';
+import {
+  clampSigma,
+  EWMA_LAMBDA,
+  EWMA_MIN_RETURNS,
+  ewmaSigma,
+  ewmaTracker,
+  termSigma,
+} from '../src/index.ts';
 
 describe('EWMA σ (PRICING.md §5)', () => {
   const wiggle = [200, 200.5, 199.8, 200.9, 200.1, 199.5];
@@ -53,5 +61,44 @@ describe('EWMA σ (PRICING.md §5)', () => {
     expect(tracker.returns()).toBe(0);
     tracker.onPrice(202, 250); // minute 3 closes at 201: one return
     expect(tracker.returns()).toBe(1);
+  });
+
+  it('prices a horizon with the variance it expects there: the golden vectors to 1e-9', () => {
+    const vectors: Array<[number, number, number]> = [
+      [0.2, 600, 0.206416053521],
+      [0.2, 86_400, 0.465264028702],
+      [0.2, 604_800, 0.538032681804],
+      [1.2, 3_600, 1.172348082675],
+      [1.2, 86_400, 0.821762736793],
+      [0.55, 86_400, 0.55],
+    ];
+    for (const [now, t, want] of vectors) {
+      expect(Math.abs(termSigma(now, 0.55, t) - want), `${now} over ${t} s`).toBeLessThanOrEqual(
+        1e-9,
+      );
+    }
+    expect(termSigma(0.3, 0.55, 0)).toBe(0.3);
+    expect(termSigma(0.3, 0.55, -5)).toBe(0.3);
+  });
+
+  it('lies between now and the long run, nearer the long run the longer the horizon', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0.05, max: 3, noNaN: true }),
+        fc.double({ min: 0.05, max: 3, noNaN: true }),
+        fc.integer({ min: 1, max: 2_592_000 }),
+        fc.integer({ min: 1, max: 2_592_000 }),
+        (now, long, a, b) => {
+          const [short, far] = a < b ? [a, b] : [b, a];
+          const s = termSigma(now, long, short);
+          const f = termSigma(now, long, far);
+          const lo = Math.min(now, long) - 1e-12;
+          const hi = Math.max(now, long) + 1e-12;
+          expect(s).toBeGreaterThanOrEqual(lo);
+          expect(s).toBeLessThanOrEqual(hi);
+          expect(Math.abs(f - long)).toBeLessThanOrEqual(Math.abs(s - long) + 1e-12);
+        },
+      ),
+    );
   });
 });

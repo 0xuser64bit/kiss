@@ -28,6 +28,23 @@ export function ewmaSigma(
   return Math.sqrt(variance * MINUTES_PER_YEAR);
 }
 
+/**
+ * PRICING.md §5: the σ to price a cover of `tSeconds` with. Volatility mean-reverts, so this is the
+ * average variance expected over the horizon: `sigmaNow` (the EWMA), decaying toward `sigmaLong`
+ * at the EWMA's own memory, 1 / (1 − λ) minutes.
+ */
+export function termSigma(
+  sigmaNow: number,
+  sigmaLong: number,
+  tSeconds: number,
+  lambda: number = EWMA_LAMBDA,
+): number {
+  const x = tSeconds / (60 / (1 - lambda));
+  if (!(x > 0)) return sigmaNow;
+  const share = (1 - Math.exp(-x)) / x;
+  return Math.sqrt(sigmaLong ** 2 + (sigmaNow ** 2 - sigmaLong ** 2) * share);
+}
+
 export function clampSigma(sigma: number): number {
   return Math.min(SIGMA_CAP, Math.max(SIGMA_FLOOR, sigma));
 }

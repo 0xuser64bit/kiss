@@ -27,8 +27,8 @@ export interface MakerDeps {
   ttlSecs: number;
   /** Latest price per normalized feed id. */
   price: (feedId: string) => PriceTick | undefined;
-  /** σ per normalized feed id; undefined for a feed this maker doesn't quote. */
-  sigma: (feedId: string) => number | undefined;
+  /** σ for a cover of `tSeconds` on a feed; undefined for a feed this maker doesn't quote. */
+  sigma: (feedId: string, tSeconds: number) => number | undefined;
   /** The maker's last-read free balance, or undefined before the first read. */
   free: () => bigint | undefined;
   priceSource: string;
@@ -199,7 +199,7 @@ export function createMakerServer(deps: MakerDeps): Server {
       const result = priceCover(
         request.parsed,
         deps.price(request.feedId),
-        deps.sigma(request.feedId),
+        deps.sigma(request.feedId, request.parsed.windowEnd - t),
         deps.free() ?? 0n,
         deps.policy,
         { chain: t, machine: machineNow() },

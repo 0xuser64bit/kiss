@@ -9,6 +9,7 @@ export {
   MINUTES_PER_YEAR,
   SIGMA_CAP,
   SIGMA_FLOOR,
+  termSigma,
 } from './ewma.ts';
 export {
   DEFAULT_TRIGGER_BUFFER,

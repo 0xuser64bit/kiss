@@ -95,6 +95,20 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
     expect(body.model?.spot).toBe('200.00000000');
   });
 
+  it('asks for σ over the cover’s horizon on the cluster clock, and prices with it', async () => {
+    const asked: Array<[string, number]> = [];
+    const { quote } = await start({
+      chainNow: () => NOW + 7,
+      sigma: (id, t) => {
+        asked.push([id, t]);
+        return 0.9;
+      },
+    });
+    const body = (await (await quote(request)).json()) as QuoteResponse;
+    expect(asked).toEqual([[tick.feedId, request.windowEnd - (NOW + 7)]]);
+    expect(body.model?.sigma).toBe(0.9);
+  });
+
   it('uses a fresh nonce for every quote', async () => {
     const { quote } = await start();
     const a = (await (await quote(request)).json()) as QuoteResponse;
