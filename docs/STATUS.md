@@ -5,19 +5,23 @@ Updated every session (`/status`). Newest first within each section. The Session
 
 ## Now
 
-- **Milestone:** the redesign is live at https://setakiss.vercel.app (2 Oct, owner's brief): a landing
-  page that proves the product on its first screen, the lips mark and loader, one frame for every
-  page, the cover desk as two equal panels, a 10-minute window and "Watch one pay out". Browsers
-  read devnet through a server-side relay to the owner's Helius key (O-15). Covers bought through
-  the new UI tripped and paid on screen, locally and on the live site. Services unchanged on the
-  owner's VM. Session 6 redrew the mark, the loader and the intro, and deployed them. The intro
-  plays on every full page load again (3 Oct): the lipstick splash, then it docks in the header.
-- **Next (the owner):** push `main` (O-9). By hand: buy a cover with Phantom (M4). Confirm the Pyth
-  key lasts until 23 Oct. Optionally point the services' `SOLANA_RPC_URL` at Helius too (their next
-  VM deploy). The hackathon: registration, the videos, the submission.
-- **Waiting on the owner:** the push (O-9), O-5, O-10, O-11, O-13 (Playwright for a smoke test).
-- **Last session:** 2 Oct, session 6: the mark, loader and intro redrawn (DESIGN.md → The mark,
-  The loader); the intro no longer plays on every page load; deployed to Vercel; nothing pushed.
+- **Milestone:** past the M4 gate's scope, toward M5 (3 Oct, session 7, the owner's brief: "go all
+  out"). Live at https://setakiss.vercel.app with the services on the VM and the program upgraded on
+  devnet (`2fC4HXT9…`, `close_cover`). New today: ETH/USD (Jupiter's third market); the keeper's
+  sweep, so a touch it missed live is proven from Pyth's signed history (shown on devnet with the
+  keeper stopped through two touches); `close_cover` and "Reclaim rent"; a closed cover's page read
+  from its transactions; per-cover social cards; a cover as a Blink (Solana Action); the public
+  ledger with priced-versus-touched bands; maker B pricing each horizon with the volatility it
+  expects there; `pnpm smoke` (a real purchase on the live site, no dependency) and `pnpm ops arm`.
+  Audit 5: three findings fixed (the relay's scans, maker B's pricing, the keeper's /health key leak)
+  plus a retry storm and leaked rent in the keeper's live path.
+- **Next (the owner):** push `main` (O-9, 20 commits since `2be18d1`). By hand: buy a cover with
+  Phantom (M4 row 4). Confirm the Pyth key lasts until 23 Oct (the sweep and the stream need it).
+  Review the README's AI disclosure (O-10). Record the videos (O-11) with `pnpm ops arm` for a live
+  touch. The hackathon: registration, the submission.
+- **Waiting on the owner:** the push (O-9), O-5, O-10, O-11; O-8 if a mainnet canary is wanted.
+- **Last session:** 3 Oct, session 7: the work above, deployed (Vercel, the VM, the devnet program),
+  `pnpm check`, `e2e:local` and the live smoke green; pushed: nothing.
 
 ## Owner checklist
 
@@ -33,11 +37,11 @@ Things only Arth can do. An agent that needs one stops and asks with the exact s
 | O-6 | T-25 | Approve the design direction | Done: "The Depth Ladder", chosen in chat (27 Sep) |
 | O-7 | T-32 | Hosting: $0 (owner, 1 Oct): the owner's free Oracle VM for the services, Vercel's free tier for the web app | Done 1 Oct: services on the VM (ADR 0016); the web app at https://setakiss.vercel.app (Vercel project `kiss`, scope `init-0ne`) |
 | O-8 | T-33 | Mainnet canary go or no-go (about 2.5 SOL of rent plus about 20 USDC) | Open |
-| O-9 | T-22, T-34 | Create the GitHub repository (public at submission) and approve pushes | Repo exists (private; `main` at `b583e5d`). Pushes wait for a yes |
+| O-9 | T-22, T-34 | Create the GitHub repository (public at submission) and approve pushes | Repo exists (private; `main` at `b583e5d`). Pushes wait for a yes; the local `main` is 20 commits past `2be18d1` (3 Oct) |
 | O-10 | T-34 | Review the README's AI disclosure table | Open |
 | O-11 | T-35 | Record the videos, or approve the agent's narration | Open |
 | O-12 | After judging | Move the upgrade authority to a hardware wallet or Squads v4 with a timelock | Open |
-| O-13 | T-30 | Approve `@playwright/test` and `axe-core` as dev dependencies for the smoke and axe checks | axe done without a dependency (2 Oct: axe-core 4.10.2 from a CDN copy in headless Chrome, zero violations); Playwright still open |
+| O-13 | T-30 | Approve `@playwright/test` and `axe-core` as dev dependencies for the smoke and axe checks | Not needed: axe without a dependency (2 Oct), and the smoke test is `pnpm smoke`, headless Chrome over the DevTools protocol with node's WebSocket (3 Oct) |
 | O-15 | Judging | A devnet RPC endpoint for the browser: the public devnet RPC throttled one tester's browser completely (2 Oct) | Done 2 Oct: the owner's Helius devnet key, as `SOLANA_RPC_URL` (sensitive) on Vercel behind the `/api/rpc` relay; it never reaches a browser |
 | O-14 | Before any other cluster | Back up the program keypair outside the repository | Done 1 Oct with the owner's leave: `~/.config/solana/kiss-backup-20261001/` holds the program keypair and every `.keys/` key (addresses checked) |
 
@@ -82,7 +86,7 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 
 | Check | State | Result |
 |---|---|---|
-| Wallet connect → armed cover in under 60 s on devnet | Done (burner) | 1 Oct, on the live site https://setakiss.vercel.app in a fresh headless Chrome with real CORS: burner, faucet, two signed offers from the hosted makers, armed ~5 s after connecting, no console errors. Extension wallets untested (row 4) |
+| Wallet connect → armed cover in under 60 s on devnet | Done (burner) | 3 Oct, `pnpm smoke` on the live site from a fresh profile: ticket, burner, faucet, two signed offers, armed 10.1 s after page load (SOL, 1440 px) and 9.3 s (BTC, 390 px), read back from chain, no console errors or failed requests. 1 Oct: the same by hand. Extension wallets untested (row 4) |
 | A real touch shows its proof card | Done | A market touch on devnet (cover `6pEjfjdL…`, Pyth $118.75 at 18:58:55 UTC, 30 Sep) proven by the keeper shows its proof card: Full, the price-update account, the proof transaction |
 | Usable at 375 px; axe clean on key pages | Done | 2 Oct, after the redesign: axe-core 4.10.2 (WCAG 2.0/2.1 A and AA, best practices) reports zero violations on /, /cover, /covers, /makers, /how and a cover's page at 1440 and 390 px (`ead3e7c`); no horizontal overflow and the same content edges as the header on every page at 1440, 1100 and 390 px; every page clean under the production CSP; WCAG contrast computed for every text and surface pair of the new palette (Ink 3 4.61:1 at worst, white on the button red 4.74:1) |
 | Ed25519 → `fill_quote` adjacency survives Phantom, Solflare and Backpack | — | Not tested: no extension wallets in the agent's browser |
@@ -91,7 +95,7 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 
 | Check | State | Result |
 |---|---|---|
-| Audit #2 clean | — | |
+| Audit #2 clean | Done for the code as of 3 Oct | Audit 5 below: every finding fixed and deployed; nothing open above Low |
 | Live URL works in a fresh browser; services healthy | Done | 2 Oct, the redesign on https://setakiss.vercel.app in fresh browser profiles: the intro, the landing page's 5 RPC calls all 200 through the relay, a burner wallet, the faucet, two signed quotes, "Cover armed" ~4 s after Buy (cover `ChbFMvCU…`); an earlier live cover (`9u2ANxcu…`) tripped at $117.507 5m 47s into its window and was paid. 1 Oct: the same in a fresh profile; the hosted makers and keeper healthy, `pnpm ops status` green against them |
 | Videos cut and uploaded | — | |
 | Submitted | — | |
@@ -133,22 +137,29 @@ check. Agent: `program` = program-engineer, `offchain` = offchain-engineer, `web
 | T-27 | M4 | Cover ticket: position or manual → trigger (buffer) → window → payout → probability table → quote race (decode, compare, TTL) → buy | T-19, T-24, T-26 | web | A buy on devnet from the UI in under 60 s | done locally · `4170756`, `1cd7978` |
 | T-28 | M4 | My covers and cover detail: price-versus-trigger chart, window shading, proof card, live status | T-20, T-26 | web | A demo touch shows up with its proof card | done locally · `033cabb` |
 | T-29 | M4 | Makers page (balances, exposure, delta and hedge as display) and the how-it-works page | T-26 | web | Numbers match the SDK and pricing outputs | done · `7af6209`, `7314ffe` |
-| T-30 | M4 | Playwright smoke and axe (no wallet), 375 px; manual wallet adjacency check (ADR 0007) | T-27…T-29 | web | **M4 gate**; feature freeze | partial · 375 px, keyboard and contrast checked by hand; Playwright and axe wait on O-13; wallets untested |
-| T-31 | M5 | `/audit` #2 across everything; one commit per fix | T-30 | lead | Audits table clean | todo |
+| T-30 | M4 | Playwright smoke and axe (no wallet), 375 px; manual wallet adjacency check (ADR 0007) | T-27…T-29 | web | **M4 gate**; feature freeze | partial · axe clean (2 Oct); `pnpm smoke` buys through the live site (`e51964a`, `98bd1a7`); extension wallets untested |
+| T-31 | M5 | `/audit` #2 across everything; one commit per fix | T-30 | lead | Audits table clean | done · Audit 5 (3 Oct); re-run after any further program change |
 | T-32 | M5 | Hosting: web on Vercel; makers and keeper on the free VM (ADR 0016); secrets; health checks; alive until 23 Oct | O-7, T-30 | lead | The live URL and health endpoints green from outside | done · 1 Oct: https://setakiss.vercel.app (production build; Pyth and faucet keys as sensitive values) and the services at `https://92-4-67-109.sslip.io/{maker-a,maker-b,keeper}/health`, all green from outside; e2e run 10 green against them |
 | T-33 | M5 | Mainnet canary: deploy, `initialize` with `max_payout` 10 USDC, one real cover | O-8, T-31 | lead | Mainnet signatures recorded | todo |
-| T-34 | M5 | README final (why Solana, verify a proof yourself, ids, links, AI disclosure, disclosures); consolidate the docs | T-31, O-10 | lead | Owner read-through | todo |
+| T-34 | M5 | README final (why Solana, verify a proof yourself, ids, links, AI disclosure, disclosures); consolidate the docs | T-31, O-10 | lead | Owner read-through | partial · README current as of 3 Oct (`8e4f134`); the owner's read-through and the disclosure review (O-10) remain |
 | T-35 | M5 | Pitch (≤ 3:00) and technical (≤ 5:00) videos per DEMO.md | T-32, O-11 | lead | Uploaded; links work logged out | todo |
 | T-36 | M5 | Submit by 8 Oct 12:00 UTC; the keep-alive plan | T-34, T-35 | lead | **M5 gate** | todo |
 | T-37 | M5 | Throttle `/api/positions` before a public deploy (A1-4): per-client limit behind the host's trusted proxy header, plus a global cap on in-flight mainnet reads | T-32 | web | A spray of random wallets gets 429 while one wallet's polling still works | done · `d143a69`: 45 concurrent wallets → 8 upstream reads, 37 × 429; one wallet polling → 200 |
 | T-38 | M2 | Makers refuse to quote while the cluster clock lags this machine's by more than the start delay (A1-3); spec first (PRICING.md §4, PROTOCOL.md §8) | T-19 | offchain | A maker test with the cluster clock behind refuses with the new reason | done · `09cbfba`, `b041996` (the delay is read from the Config) |
 | T-39 | M5 | The keeper learns of a new cover only on its next poll (`KEEPER_POLL_MS`, 5 s). With push-feed proofs, a touch in a cover's first seconds that doesn't last until then is missed (Hermes and the CLI can still prove it later). Subscribe to program-account changes, or poll armed covers faster | T-20 | offchain | A cover filled and touched within one poll interval is proven | done · the keeper subscribes to new Cover accounts; with its poll slowed to 120 s, a cover touched 4 s after its fill was proven 0.5 s after the touch (the previous keeper: not within 20 s) |
 | T-41 | M4 | The redesign (owner's brief, 2 Oct): a landing page, the lips mark and loader, one frame and page head for every page, the cover desk with equal panels, window tiles, quotes and the purchase in the ticket, a 10-minute window and "Watch one pay out", the wallet dialog and menu, the social card; DESIGN.md rewritten | T-27…T-29 | lead | A cover bought through the new UI on devnet trips and shows its proof live | done · `21af482`…`d59039b`; cover `4D1XQaFK…` bought from the ticket (fill `4T6e8u8Q…`), touched at $117.89 9m 13s into its 10-minute window, proven by the keeper 3 s after Pyth published (`3f8ZKQ2c…`), its page turned to "Touched" while watched. Live site: cover `9u2ANxcu…` bought from the ticket, tripped at $117.507 5m 47s in; cover `ChbFMvCU…` armed ~4 s after Buy through the relay |
-| T-40 | S | Covers are never closed (ADR 0006), so the Makers page's all-covers read and the keeper's armed-cover scan grow with history. Fine at hackathon scale; revisit with S-5 (closing covers) or S-6 (an indexer) | — | offchain | — | todo |
+| T-40 | S | Covers are never closed (ADR 0006), so the Makers page's all-covers read and the keeper's armed-cover scan grow with history. Fine at hackathon scale; revisit with S-5 (closing covers) or S-6 (an indexer) | — | offchain | — | partial · buyers can close settled covers (T-46); the keeper's scan is of armed covers only |
+| T-42 | M4 | ETH/USD, the third market Jupiter Perps trades: SDK feeds, makers, keeper, web; ETH positions coverable | T-27 | lead | e2e:local with three feeds; an ETH quote from the hosted makers | done · `76e2020`; maker A quotes ETH on the VM; an ETH Blink POST built a fill |
+| T-43 | M5 | The keeper's sweep: per cover, the seconds not checked live, re-checked from Benchmarks and proven from there; `cli.ts prove --scan`; backoff and rent cleanup on failed proofs | T-20 | lead | A touch while the keeper is down is proven when it starts | done · `1617754`; on devnet `6fNh6aX3…` and `FFEMKDWN…` touched at 16:39 with the keeper stopped, proven from history at 16:52 (`2MrSbmFF…`, `54pBedsr…`) |
+| T-44 | S | A cover as a Blink (S-3): /actions.json, /api/actions/cover (GET, POST, icon) | T-27 | lead | The POST's transaction simulates clean on devnet | done · `1e25386`, `e94d2a7`; dial.to itself is paused (503), so not rendered there |
+| T-45 | M4 | The public ledger: every cover, totals, priced-versus-touched bands | T-29 | lead | Numbers match a chain read | done · `436afb6` |
+| T-46 | S | Close settled covers and refund the rent (S-5, ADR 0017); a closed cover's page from its transactions | T-12 | lead | LiteSVM and invariant tests; a close on devnet for exactly the rent | done · `0a01b68`, `15babeb`; upgrade `2fC4HXT9…`; close `5xTQgxXV…` |
+| T-47 | M4 | Per-cover social cards and titles | T-28 | lead | The card renders for tripped and armed covers | done · `6c60940`, `e680194` |
+| T-48 | M5 | `pnpm ops arm`: a demo pair to watch resolve | T-21 | lead | Arms on devnet | done · `0334e2f` |
 
 **Stretch, only after the M4 gate:** S-1 Phoenix positions (Hawkeye) · S-2 auto-rescue into Phoenix
-margin (Rise CPI) · S-3 a Blink for a cover · S-4 a two-tick or TWAP trip rule · S-5 closing covers
-after `valid_until` to refund rent · S-6 events and an indexer · S-7 a pooled maker vault.
+margin (Rise CPI) · ~~S-3 a Blink for a cover~~ (T-44) · S-4 a two-tick or TWAP trip rule · ~~S-5
+closing covers to refund rent~~ (T-46) · S-6 events and an indexer · S-7 a pooled maker vault.
 
 **Cut order when behind:** T-33 → T-22 → T-29's makers page (keep how-it-works) → maker B's EWMA
 (both makers run fixed σ at different values) → `Up` covers → T-23 (manual trigger entry only).
@@ -156,6 +167,32 @@ after `valid_until` to refund rent · S-6 events and an indexer · S-7 a pooled 
 the videos.
 
 ## Audits
+
+### Audit 5: 3 Oct, 2be18d1..HEAD and everything it touched
+
+Run by the lead session across the program, the SDK, the makers, the keeper, the web app's server
+routes and the live services, while building on them; every fix verified on devnet or the live
+site. The program's seven original instructions were re-read: no findings. The new `close_cover`
+was mutation-tested (removing either guard fails a test) and added to the invariant test (848
+closes over 128,000 steps, I1–I6 after each).
+
+| ID | Severity | Area | Finding | Fix commit | State |
+|---|---|---|---|---|---|
+| A5-1 | Medium | web | The `/api/rpc` relay passed `getProgramAccounts` with any params to the owner's keyed RPC: one request naming SPL Token makes the provider scan gigabytes on that key, and a script could exhaust its quota and blank every page | `76146bb`: scans of the Kiss program only; the global cap 80 → 40 a second | fixed |
+| A5-2 | Medium | maker | Maker B priced every horizon with one-minute EWMA volatility: after a quiet afternoon it sat at its 20% floor and sold 24 h of SOL 5% under spot for 0.04 per 10 of payout against the model's 1.57, contradicting the honest-pricing claim and underpricing tail risk 40× | `eaefc9b`: σ over the horizon, reverting to the long-run σ (PRICING.md §5) | fixed |
+| A5-3 | Medium | keeper | The public `/health` returned `lastError.message` unredacted; network errors can quote a keyed RPC URL (A3-2), so a DNS failure on a provider URL would publish its key | `a6224d4` | fixed |
+| A5-4 | Medium | keeper | A cover whose proof kept failing (a frozen USDC account, empty fees) was retried on every ~400 ms Hermes tick, and each failed Hermes attempt left the posted price-update and encoded-VAA accounts open with the keeper's rent: a slow drain of the fee wallet | `1617754`: backoff from 5 s to 10 minutes; the closes sent after a failure | fixed |
+| A5-5 | Low | keeper | A touch the keeper didn't see live (a restart, a dropped stream, a proof that failed then reverted, a cover heard of on the next poll) was lost unless someone proved it within grace | `1617754`: the sweep (PROTOCOL.md §9) | fixed |
+| A5-6 | Low | web | The ticket linked "Open as a Blink" to dial.to, which answers 503 DEPLOYMENT_PAUSED | `e94d2a7` | fixed |
+| A5-7 | Low | web | A re-exported `revalidate` passed the dev server and failed `next build` on Vercel | `e680194` | fixed |
+
+Checked and fine: the Blink POST builds the same fill as the ticket from verified signed bytes only,
+throttled per client and globally, and checks the premium and rent are affordable before returning
+a transaction; the closed-cover rebuild never shows the grace or confidence limit it can't know;
+`close_cover` pays only `cover.buyer`, needs its signature, and only past the deadline, after which
+the old quote can't fill (a LiteSVM test with `valid_until` 30 days past the window); gitleaks clean
+over the history; `pnpm audit --prod` clean against the assessed list; no server-only env name in
+the client bundle.
 
 ### Audit 4: 2 Oct, the redesign and the live site
 
@@ -265,6 +302,9 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Doc and section | Was | Now | Evidence |
 |---|---|---|---|---|
+| 3 Oct | PROTOCOL.md §3.4, §4.8, §5, §10; ADR 0006 → 0017 | Covers are never closed; the PDA is the replay protection forever | The buyer closes a settled cover past `window_end + grace` and takes the rent back (`close_cover`, error 6032 `CoverArmed`); the invariant test closes covers too | ADR 0017; the old quote can't fill after `window_end` (`WindowTooShort`), tested with `valid_until` 30 days past the window |
+| 3 Oct | PROTOCOL.md §9, SECURITY.md (liveness) | The keeper proves only from ticks it sees live | With a Pyth key it also re-checks, from Benchmarks, every second of a window it didn't check live; `/health` has `sweep.backlogSecs` and `lastProof.origin`; `cli.ts prove --scan` | Devnet, 3 Oct: two touches during a keeper outage proven from history |
+| 3 Oct | RESEARCH.md §2, Benchmarks | Base URL after the upgrade unconfirmed (verify) | `https://benchmarks.pyth.network` with the Hermes key; one postable update a second; ≥ 7 days of history | Live requests, 3 Oct |
 | 3 Oct | PRICING.md §5, maker B | Maker B priced every horizon with the clamped EWMA of one-minute returns | Maker B prices a cover of `T` seconds with σ_T, the EWMA reverting to its fixed σ at the EWMA's own memory (500 minutes): a 10-minute cover on recent volatility, a day mostly and a week almost entirely on the long run. Golden vectors from the appendix script | After a quiet afternoon (3 Oct) maker B sat at its 20% floor and quoted 24 h of SOL 5% under spot at 0.04 USDC per 10 of payout, against maker A's 1.57 and the model's 13.5% |
 | 3 Oct | apps/web/PRODUCT.md, PRICING.md §5, RESEARCH.md §2 | Feeds SOL/USD and BTC/USD; ETH/USD "likely, not in MVP"; ETH positions shown as "isn't covered yet" | SOL/USD, ETH/USD and BTC/USD, the three markets Jupiter Perps trades; maker A's ETH σ 0.60 (`MAKER_VOL_ETH`) | The ETH/USD push feeds read at `Full`, exponent −8, on devnet and mainnet (3 Oct); the program is feed-agnostic, so no program change |
 | 3 Oct | SECURITY.md S26 | Assessed advisories: toml 3, uuid 8, stream-json 1 | Also braces 3 (`GHSA-vfj7-8cjw-p6xm`), Metro's globber via the React Native CLI under the Solana mobile wallet adapter. No patch. Kiss never runs that CLI | CI run 37127757739 failed `pnpm audit --prod` on that one high; `pnpm why braces --prod` shows only the Metro path |
@@ -289,6 +329,7 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Session | What happened |
 |---|---|---|
+| 3 Oct | 7 | Owner's brief: "go all out": find everything left, add what should be there, audit deeply, commit by commit. Read the whole codebase first (program, SDK, makers, keeper, web), then built and deployed: ETH/USD everywhere; per-cover social cards (`next/og`, the design system's TTFs); a cover as a Solana Action (Blink) with a live-chance icon, its POST simulating clean on devnet; the public ledger (totals, priced-versus-touched bands, every cover); the keeper's sweep from Pyth Benchmarks (host verified live), proven on devnet by stopping the hosted keeper through two real touches and watching the new one prove both from history; maker B pricing each horizon with mean-reverting volatility; `close_cover` (ADR 0017, spec first, LiteSVM and mutation tests, the invariant test) upgraded on devnet and used for exactly the rent; "Reclaim rent" and closed covers read from their transactions; `pnpm ops arm` and `pnpm smoke` (a real purchase on the live site in ~10 s). Audit 5: seven findings, all fixed. Measured a full Jupiter Perps position scan (517k long accounts, 5,036 open, ~30 s and ~100 MB) and dropped a live liquidation radar as too heavy for a request. Found dial.to paused. Topped up the faucet (+4 SOL) and the keeper (+1 SOL) on devnet from the deployer. `pnpm check` (157 TypeScript, 101 Rust) and `e2e:local` green. Deployed to Vercel and the VM; not pushed. |
 | 2 Oct | 6 | Owner's brief: make the logo and the loader signature pieces of the identity, commit by commit. Studied the mark in a scratch specimen (12 to 420 px, 1x and 2x, the header, the ladder, on red and on light) and redrew it: one silhouette with crisp tips where the lips meet, a deeper cupid's bow, a fuller lower lip, the parted line cut out as a lens that closes before the tips, the upper lip a shade deeper (black at 12% over any colour), and a small cut below size 40 so the line reads at 14 px; the wordmark's mark 28 → 30. Favicon, Apple icon, social card and burner icon redrawn from the same paths. The loader puts lipstick on: a liner over the lips unlit in Rung Strong (a dot on the bow at 0, a nib that breathes while a step waits, draw-and-let-go while waiting), then the colour swipes on and the lips kiss, finishing from wherever the liner stood (`@starting-style` when it arrives done). The intro draws the wordmark at 3.2× and docks it in the header, each part scaled onto its twin, the word pinned to the header's optical size (it landed 6% narrow at its own); a click or key skips; without JavaScript it fades. The logo kisses on hover. Found and fixed: the intro played on every page load (a constant imported from a 'use client' module is a client reference on the server). Checked frame by frame in headless Chrome (paused animations; screencasts at 1440 and 390 px; reduced motion; no JavaScript) and in two real devnet buys with the burner (asking, 20/45/75%, armed; neither demo cover touched in its 10 minutes, so the "Touched" banner's kiss was checked only as a loader that arrives done); `pnpm check` and `build:web` green. Deployed to Vercel production and checked live: the intro once, the new icons, no console errors. Not pushed. |
 | 2 Oct | 5 | Owner's brief: co-founder mode, UI and UX first, a landing page, a lips logo and loader, equal columns on the cover page, the same margins on every page; commit by commit. Read the whole web app, captured every page in headless Chrome (a CDP driver in the scratchpad), then rebuilt the visual world: tokens and type (Bricolage Grotesque, a lipstick red with AA checked numerically), the mark, the loader (a progress contour, the intro, route loading), one frame, the landing page with a live risk instrument and the latest real proof, the cover desk (equal panels, window tiles, quotes and the purchase in the ticket, link terms), every other page on PageHead and cards, the wallet dialog and account menu, a social card. Fixed on the way: bars animating width, a near-zero delta shown as a hedge, the price route losing its price when Hermes refuses. Added a 10-minute window and "Watch one pay out"; a cover bought that way tripped and paid on screen. DESIGN.md rewritten. Then deployed to Vercel production (the owner's leave: "ignore the rules, do what's right"), verified from fresh profiles, found and fixed Audit 4 (the worst: a landed fill reported as failed), axe clean everywhere, a money-flow figure on How it works, and the owner's Helius key behind a server-side relay. Not pushed. |
 | 1 Oct | 4 | Owner's brief: own the product, commit by commit, don't push. Deployed to devnet with the owner's yes: the `KissHwgk…` keypair was gone with a re-clone, so a new vanity id `KissVNBh…`; tUSDC with an in-app faucet (O-3); makers and keeper run against it. Added the burner wallet, "prove it yourself" in the browser, the makers' settled result and latest covers, the collateral payout, `pnpm ops create-mint` and `mint`, `pnpm e2e:devnet` (green with a real keyless touch), RPC-frugal services, the image and Fly configs. Audit 3: a web3.js confirmation bug that could crash the keeper, keyed RPC URLs in logs. Browser checks in headless Chrome over the DevTools protocol. Then, with the owner's Pyth key: M0's live and historical posts at `Full`, ADR 0008 accepted, the keeper and makers on Hermes, e2e run 7 green with a Hermes proof, a touch proven from history with `cli.ts prove --at`, the production build checked on devnet (strict CSP, the faucet's inline key), keys backed up, one-command Fly and Vercel scripts. Then, $0 hosting (owner): the Fly configs removed; the makers and keeper deployed to the owner's Oracle VM with Docker Compose behind its existing Caddy (one appended site block, validated; the VM's other sites untouched), checked from outside and with a browser rehearsal of the Vercel setup. Then the web app on Vercel (project `kiss`, https://setakiss.vercel.app), checked in a fresh browser with real CORS and at 375 px; maker B's EWMA fixed after the live site showed it quoting 50× under maker A (λ 0.94 on minutes, an 11-minute memory); e2e run 10 green against the hosted services. Nothing pushed. |
