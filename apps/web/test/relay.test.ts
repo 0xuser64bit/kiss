@@ -117,3 +117,28 @@ describe('rpcRelay', () => {
     expect(logged).toHaveLength(1);
   });
 });
+
+// wallet-standard's getChainForEndpoint (@solana/wallet-standard-util 1.1.4), which extension
+// wallets use to choose the chain they send on: anything not naming devnet is mainnet.
+const chainFor = (endpoint: string) =>
+  endpoint.includes('https://api.mainnet-beta.solana.com')
+    ? 'solana:mainnet'
+    : /\bdevnet\b/i.test(endpoint)
+      ? 'solana:devnet'
+      : /\btestnet\b/i.test(endpoint)
+        ? 'solana:testnet'
+        : /\blocalhost\b/i.test(endpoint) || /\b127\.0\.0\.1\b/.test(endpoint)
+          ? 'solana:localnet'
+          : 'solana:mainnet';
+
+describe('the relay address', () => {
+  it('names the cluster, so an extension wallet sends on it', async () => {
+    const { relayEndpoint } = await import('../src/lib/config.ts');
+    expect(chainFor('https://setakiss.vercel.app/api/rpc')).toBe('solana:mainnet');
+    expect(chainFor(relayEndpoint('https://setakiss.vercel.app', 'devnet'))).toBe('solana:devnet');
+    expect(chainFor(relayEndpoint('https://setakiss.vercel.app', 'mainnet'))).toBe(
+      'solana:mainnet',
+    );
+    expect(chainFor(relayEndpoint('http://localhost:3000', 'localnet'))).toBe('solana:localnet');
+  });
+});

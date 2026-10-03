@@ -21,11 +21,19 @@ export const PUBLIC_RPC_URL =
   process.env.NEXT_PUBLIC_SOLANA_RPC_URL?.trim() || 'https://api.devnet.solana.com';
 const RELAY = process.env.NEXT_PUBLIC_RPC_RELAY?.trim() === 'true';
 /**
- * Where the browser sends JSON-RPC: this site's /api/rpc when it relays to a keyed provider (the
- * key stays on the server), else the public RPC. Server-side rendering never sends any.
+ * The relay's address names the cluster: extension wallets sign and send on the chain they read
+ * from the connection's URL (wallet-standard's getChainForEndpoint: "devnet" as a word, else
+ * mainnet), so a bare /api/rpc sent every Kiss transaction to mainnet.
+ */
+export const relayEndpoint = (origin: string, cluster: Cluster) => `${origin}/api/rpc/${cluster}`;
+/**
+ * Where the browser sends JSON-RPC: this site's relay when it relays to a keyed provider (the key
+ * stays on the server), else the public RPC. Server-side rendering never sends any.
  */
 export const RPC_URL =
-  RELAY && typeof window !== 'undefined' ? `${window.location.origin}/api/rpc` : PUBLIC_RPC_URL;
+  RELAY && typeof window !== 'undefined'
+    ? relayEndpoint(window.location.origin, CLUSTER)
+    : PUBLIC_RPC_URL;
 /** Subscriptions go to the public RPC's WebSocket (the relay is HTTP only), as web3.js derives it. */
 export const WS_URL = (() => {
   const u = new URL(PUBLIC_RPC_URL);
