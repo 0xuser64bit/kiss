@@ -9,12 +9,12 @@ mocked. If something isn't built, it isn't shown.
 | Time | Shot | On screen | Say |
 |---|---|---|---|
 | 0:00–0:15 | Hook | "10 Oct 2025: $3.21B liquidated in 60 seconds." Then a Solana perp position with its liquidation price | "Every perp app shows you your liquidation price. Not one will sell you protection against it." |
-| 0:15–0:40 | Real position | Connect a wallet holding a **small real mainnet Jupiter 10x SOL long** (O-4). Kiss decodes its `Position` account; the liquidation price matches Jupiter's own UI side by side. The hero number: "Chance SOL touches $182.91 in the next 24 h: 0.47%" | "That's your real position, read straight from chain, and the actual chance you get liquidated today." |
+| 0:15–0:40 | Real position | Connect a wallet holding a **small real mainnet Jupiter 10x SOL long** (O-4). Kiss decodes its `Position` account; the liquidation price matches Jupiter's own UI side by side. The hero number: "Chance SOL touches $182.91 in the next 24 h: 0.47%". Without a position: the landing page's instrument (SOL, ETH or BTC, 3–20x) gives the same number for a new position | "That's your real position, read straight from chain, and the actual chance you get liquidated today." |
 | 0:40–1:05 | Quote race | "Cover 24 h, $50 payout": two signed quotes arrive (Maker A, Maker B) with different premiums. Buy the cheaper one in one transaction. The escrow card: "Payout fully funded". Explorer link | "Two makers compete for your cover. One transaction, and the whole payout is locked on-chain. No pool. Nobody can default." |
 | 1:05–1:50 | **A real touch** | Switch to a pre-armed 10-minute demo cover (§3) with a trigger 0.15% from spot. The live Pyth line crosses the trigger; the keeper posts the signed update; the cover flips to **TRIPPED** and USDC lands in the buyer's wallet | "The price just touched. Our keeper posted Pyth's signed price, the program checked it, and paid, in one transaction. No committee. No Binance candle." |
 | 1:50–2:15 | Proof | The proof card shows feed, price, confidence, publish time, verification level `Full` and the transaction. Replay an update from outside the window: `OutsideWindow`. "Anyone can post this proof; here's the command." | "You don't have to trust us. That's the proof, and the program rejects anything outside the window." |
-| 2:15–2:40 | Makers | The makers page: exposure by trigger, the premium earned, the delta and suggested hedge. A terminal shows the invariant test passing: vault = free + escrowed payouts | "Makers are fully collateralized and priced honestly: a day at 10x is cheap, a week at 20x isn't. The books balance to the unit, by construction." |
-| 2:40–3:00 | Why Solana, what's next | Pyth pull proofs · Ed25519 RFQ · one market per trader. Next: the payout deposited straight into your Phoenix margin to *save* the position. Repo, program id, live URL | "Kiss makes Solana leverage survivable. Set a kiss at your liquidation price." |
+| 2:15–2:40 | Makers and the ledger | The makers page: the vault equation live, each maker's exposure and result. Then the ledger: every cover, what it paid out, and "Priced, then what happened" (covers priced around 64% touched about half the time). A terminal shows the invariant test passing | "Makers are fully collateralized and priced honestly, and you can check it: every cover, its price, and how often covers like it touched. The books balance to the unit, by construction." |
+| 2:40–3:00 | Why Solana, what's next | Pyth pull proofs · Ed25519 RFQ · one market per trader · a cover as a Blink. Next: the payout deposited straight into your Phoenix margin to *save* the position. Repo, program id, live URL | "Kiss makes Solana leverage survivable. Set a kiss at your liquidation price." |
 
 Disclose on screen and aloud: **positions are read from mainnet, covers run on devnet**, unless the
 mainnet canary is approved and live (T-33), in which case reshoot 0:40–1:50 on mainnet with covers
@@ -22,11 +22,17 @@ capped at 10 USDC.
 
 ## 2. Technical video (≤ 5:00)
 
-1. **Architecture** (ARCHITECTURE.md §1). The chain is the database; services are stateless.
+1. **Architecture** (ARCHITECTURE.md §1). The chain is the database; services are stateless, and
+   `pnpm smoke` buys a cover through the live site in about ten seconds.
 2. **`fill_quote`.** The 229-byte quote, Ed25519 introspection, the `0xFFFF` rule and why it exists,
    the bindings (domain, program, mint, buyer, nonce), the window starting after the fill.
 3. **`prove_touch`.** `Full`, feed, exponent, window, confidence, barrier; why not
-   `get_price_no_older_than`; the time partition with settlement.
+   `get_price_no_older_than`; the time partition with settlement. Then liveness: the keeper's sweep
+   proved two touches from Pyth's history after an outage (cover `6fNh6aX3…`, `origin: history` on
+   `/keeper/health`), and `cli.ts prove --scan` lets anyone do the same.
+3b. **`close_cover`.** The rent comes back once nothing can change a cover; why the old quote can
+   never fill again (`WindowTooShort` after `window_end`); a closed cover's page rebuilt from its
+   transactions.
 4. **The invariant test** running: seeds, steps, I1–I6.
 5. **Pricing.** The first-passage formula, golden vectors, the honest pricing table.
 6. **Threat model highlights.** S2, S6, S16, S23.
