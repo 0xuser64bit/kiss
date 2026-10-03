@@ -13,8 +13,9 @@ Updated every session (`/status`). Newest first within each section. The Session
   from its transactions; per-cover social cards; a cover as a Blink (Solana Action); the public
   ledger with priced-versus-touched bands; maker B pricing each horizon with the volatility it
   expects there; `pnpm smoke` (a real purchase on the live site, no dependency) and `pnpm ops arm`.
-  Audit 5: three findings fixed (the relay's scans, maker B's pricing, the keeper's /health key leak)
-  plus a retry storm and leaked rent in the keeper's live path.
+  Audit 5: eight findings fixed, the worst that extension wallets sent every transaction to mainnet
+  since the relay (A5-8); also the relay's scans, maker B's pricing, the keeper's /health key leak,
+  and a retry storm and leaked rent in the keeper's live path.
 - **Next (the owner):** push `main` (O-9, 20 commits since `2be18d1`). By hand: buy a cover with
   Phantom (M4 row 4). Confirm the Pyth key lasts until 23 Oct (the sweep and the stream need it).
   Review the README's AI disclosure (O-10). Record the videos (O-11) with `pnpm ops arm` for a live
@@ -89,7 +90,7 @@ A gate is a stop point. Fill in the table, then stop for the owner's go or no-go
 | Wallet connect → armed cover in under 60 s on devnet | Done (burner) | 3 Oct, `pnpm smoke` on the live site from a fresh profile: ticket, burner, faucet, two signed offers, armed 10.1 s after page load (SOL, 1440 px) and 9.3 s (BTC, 390 px), read back from chain, no console errors or failed requests. 1 Oct: the same by hand. Extension wallets untested (row 4) |
 | A real touch shows its proof card | Done | A market touch on devnet (cover `6pEjfjdL…`, Pyth $118.75 at 18:58:55 UTC, 30 Sep) proven by the keeper shows its proof card: Full, the price-update account, the proof transaction |
 | Usable at 375 px; axe clean on key pages | Done | 2 Oct, after the redesign: axe-core 4.10.2 (WCAG 2.0/2.1 A and AA, best practices) reports zero violations on /, /cover, /covers, /makers, /how and a cover's page at 1440 and 390 px (`ead3e7c`); no horizontal overflow and the same content edges as the header on every page at 1440, 1100 and 390 px; every page clean under the production CSP; WCAG contrast computed for every text and surface pair of the new palette (Ink 3 4.61:1 at worst, white on the button red 4.74:1) |
-| Ed25519 → `fill_quote` adjacency survives Phantom, Solflare and Backpack | — | Not tested: no extension wallets in the agent's browser |
+| Ed25519 → `fill_quote` adjacency survives Phantom, Solflare and Backpack | — | Not tested: no extension wallets in the agent's browser. Until A5-8 (3 Oct) they would have sent on mainnet; they now send on devnet |
 
 ### M5 gate: ship (8 Oct, 12:00 UTC)
 
@@ -178,6 +179,7 @@ closes over 128,000 steps, I1–I6 after each).
 
 | ID | Severity | Area | Finding | Fix commit | State |
 |---|---|---|---|---|---|
+| A5-8 | High | web | Extension wallets (Phantom, Solflare, Backpack) sign and send on the chain wallet-adapter derives from the connection's URL, mainnet unless it names devnet. Since the relay (2 Oct) the URL was `…/api/rpc`, so every buy, proof, settlement or reclaim from an extension wallet went to mainnet and failed; only the burner, which sends through our connection, was tested | `468cb4d`: the relay at `/api/rpc/<cluster>`, the app on `/api/rpc/devnet`; a test reproduces wallet-standard's mapping | fixed; still to try by hand with Phantom (M4 row 4) |
 | A5-1 | Medium | web | The `/api/rpc` relay passed `getProgramAccounts` with any params to the owner's keyed RPC: one request naming SPL Token makes the provider scan gigabytes on that key, and a script could exhaust its quota and blank every page | `76146bb`: scans of the Kiss program only; the global cap 80 → 40 a second | fixed |
 | A5-2 | Medium | maker | Maker B priced every horizon with one-minute EWMA volatility: after a quiet afternoon it sat at its 20% floor and sold 24 h of SOL 5% under spot for 0.04 per 10 of payout against the model's 1.57, contradicting the honest-pricing claim and underpricing tail risk 40× | `eaefc9b`: σ over the horizon, reverting to the long-run σ (PRICING.md §5) | fixed |
 | A5-3 | Medium | keeper | The public `/health` returned `lastError.message` unredacted; network errors can quote a keyed RPC URL (A3-2), so a DNS failure on a provider URL would publish its key | `a6224d4` | fixed |
