@@ -1125,26 +1125,20 @@ function PositionPicker(props: {
 }
 
 /**
- * The terms as a link: it opens this ticket filled in, and a Blink client reads it through
- * /actions.json as an Action that buys the cover. dial.to renders that Action for anyone.
+ * The terms as a link: it opens this ticket filled in, and a Blink-aware wallet reads it through
+ * /actions.json as a Solana Action that buys the cover (app/api/actions/cover).
  */
 function ShareTerms({ query }: { query: string }) {
-  const [origin, setOrigin] = useState<string>();
   const [copied, setCopied] = useState(false);
-  useEffect(() => setOrigin(window.location.origin), []);
-  if (!origin) return null;
-  const link = `${origin}/cover?${query}`;
-  const action = `solana-action:${origin}/api/actions/cover?${query}`;
-  const blink = `https://dial.to/?action=${encodeURIComponent(action)}${CLUSTER === 'mainnet' ? '' : `&cluster=${CLUSTER}`}`;
   return (
     <p className={styles.share}>
-      <span>Share these terms</span>
+      <span>Share these terms: the link opens this ticket, and unfurls as a Blink.</span>
       <button
         type="button"
         className="btn btn-quiet btn-sm"
         onClick={async () => {
           try {
-            await navigator.clipboard.writeText(link);
+            await navigator.clipboard.writeText(`${window.location.origin}/cover?${query}`);
             setCopied(true);
             setTimeout(() => setCopied(false), 1_600);
           } catch {
@@ -1155,13 +1149,6 @@ function ShareTerms({ query }: { query: string }) {
         {copied ? <CheckIcon /> : <CopyIcon />}
         {copied ? 'Link copied' : 'Copy link'}
       </button>
-      {/* dial.to can't reach a validator on this machine. */}
-      {CLUSTER === 'localnet' ? null : (
-        <a className="btn btn-quiet btn-sm" href={blink} target="_blank" rel="noreferrer">
-          Open as a Blink
-          <ExternalIcon />
-        </a>
-      )}
     </p>
   );
 }
