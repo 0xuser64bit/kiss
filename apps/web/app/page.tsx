@@ -46,7 +46,7 @@ const FAQ = [
   ],
   [
     'What if nobody proves the touch?',
-    'Kiss’s keeper proves from every Pyth price, and anyone else can too, from the cover’s page or a terminal. A touch that nobody proves before the grace period ends expires to the maker.',
+    'Kiss’s keeper proves from every Pyth price, and if it missed a moment (a restart, a dropped connection) it checks every second of the window again in Pyth’s signed history. Anyone else can prove too, from the cover’s page or a terminal. A touch that nobody proves before the grace period ends expires to the maker.',
   ],
   [
     'Does Kiss touch my perp position?',
