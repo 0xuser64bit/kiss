@@ -174,7 +174,10 @@ deviation" holds only for some of them:
 | devnet | both | same addresses | ~320 s (3 min sample, BTC/USD too) |
 
 BTC/USD: `APgzQGGdv2qCgBkX6aHVkrGePtBVDDg68GiqaM7rmtf5` (pro-compatible),
-`4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo` (legacy).
+`4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo` (legacy). ETH/USD:
+`7odryi4WfoMFHtv2eubdMgP1pqQMmdiXSK1N2tqZ2nRH` (pro-compatible),
+`42amVS4KgzR9rA28tkVYqVXjq9Qa8dcZQMbH5EYFX6XC` (legacy); both read at `Full` with exponent −8 on
+devnet and mainnet (3 Oct 2026).
 
 What that means for Kiss:
 - **Makers and the web app read spot keylessly** from the mainnet pro-compatible push feeds (same
@@ -192,7 +195,7 @@ What that means for Kiss:
 |---|---|---|
 | Crypto.SOL/USD | `0xef0d8b6fda2ceba41da15d4095d1da392a0d2f8ed0c6c7bc0f4cfac8c280b56d` | CONFIRMED ([Pyth insights](https://pyth.network/price-feeds/crypto-sol-usd), integrations) |
 | Crypto.BTC/USD | `0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43` | CONFIRMED (Pyth docs examples) |
-| Crypto.ETH/USD | `0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace` | LIKELY (widely used), not in MVP |
+| Crypto.ETH/USD | `0xff61491a931112ddf1bd8147cd1b641375f79f5825126d665480874634fd0ace` | CONFIRMED: the push feeds above carry this id at `Full`, exponent −8 (3 Oct 2026) |
 
 Pyth Core feed IDs differ from Pyth Pro feed IDs. The exponent (expected −8 for both) must be read
 from live updates **(verify)**.

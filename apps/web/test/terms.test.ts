@@ -19,12 +19,13 @@ describe('parseTerms', () => {
       market: 'BTC',
       windowKey: '7 d',
     });
+    expect(parseTerms({ market: 'eth' })).toEqual({ market: 'ETH' });
   });
 
   it('drops anything malformed', () => {
     expect(
       parseTerms({
-        market: 'ETH',
+        market: 'DOGE',
         side: 'sideways',
         trigger: '1e3',
         window: '2h',

@@ -3,8 +3,8 @@
 import { makerDelta, touchDelta } from '@kiss/pricing';
 import { PublicKey } from '@solana/web3.js';
 import { COVER_CLUSTER_LABEL, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
-import { coverPrice, feedName } from '@/lib/covers';
-import { loadMakerHealth, loadPrices } from '@/lib/data';
+import { coverPrice } from '@/lib/covers';
+import { loadMakerHealth, loadPrices, type Market, marketOf } from '@/lib/data';
 import { price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
 import { loadBook } from '@/lib/rpc';
@@ -128,8 +128,7 @@ export function Makers() {
                       paid.reduce((s, c) => s + c.cover.payout - c.cover.premium, 0n);
                     const deltas = new Map<string, number>();
                     for (const { cover } of live) {
-                      const feed = feedName(cover.feedId);
-                      const market = feed === 'BTC/USD' ? 'BTC' : 'SOL';
+                      const market = marketOf(cover.feedId);
                       const spot = prices.data?.[market]?.price;
                       const t = cover.windowEnd - Math.max(now, cover.windowStart);
                       if (!spot || t <= 0) continue;
@@ -193,10 +192,7 @@ export function Makers() {
                                 <span className={styles.sub}>
                                   hedge: {d >= 0 ? 'short' : 'long'} {Math.abs(d).toFixed(3)} {m}
                                   -PERP (~$
-                                  {price(
-                                    Math.abs(d) * (prices.data?.[m as 'SOL' | 'BTC']?.price ?? 0),
-                                  )}
-                                  )
+                                  {price(Math.abs(d) * (prices.data?.[m as Market]?.price ?? 0))})
                                 </span>
                               </span>
                             ))
@@ -213,9 +209,9 @@ export function Makers() {
         <p className="source">
           Free balances and covers: {COVER_CLUSTER_LABEL} reads. Settled result: premiums kept on
           expired covers less payout − premium on tripped ones. Delta and hedge: model (σ 65% SOL,
-          45% BTC, no drift), for information only; Kiss never trades a hedge. Near the trigger and
-          near expiry a digital cover’s delta swings hard, which is why makers price with a markup
-          instead.
+          60% ETH, 45% BTC, no drift), for information only; Kiss never trades a hedge. Near the
+          trigger and near expiry a digital cover’s delta swings hard, which is why makers price
+          with a markup instead.
         </p>
       </section>
 

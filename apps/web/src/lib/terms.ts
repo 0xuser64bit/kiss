@@ -25,7 +25,7 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?
 export function parseTerms(query: Record<string, string | string[] | undefined>): Terms {
   const terms: Terms = {};
   const market = one(query.market)?.toUpperCase();
-  if (market === 'SOL' || market === 'BTC') terms.market = market;
+  if (market === 'SOL' || market === 'ETH' || market === 'BTC') terms.market = market;
   const side = one(query.side);
   if (side === 'down' || side === 'up') terms.direction = side;
   const trigger = one(query.trigger);

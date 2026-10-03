@@ -28,6 +28,13 @@ describe('Pyth', () => {
     expect(pushFeedAddress(FEEDS['BTC/USD'], 'legacy').toBase58()).toBe(
       '4cSM2e6rvbGQUFiJbqytoVMi5GgghSMr8LwVrT9VPSPo',
     );
+    // Read at Full on devnet and mainnet, 3 Oct 2026.
+    expect(pushFeedAddress(FEEDS['ETH/USD']).toBase58()).toBe(
+      '7odryi4WfoMFHtv2eubdMgP1pqQMmdiXSK1N2tqZ2nRH',
+    );
+    expect(pushFeedAddress(FEEDS['ETH/USD'], 'legacy').toBase58()).toBe(
+      '42amVS4KgzR9rA28tkVYqVXjq9Qa8dcZQMbH5EYFX6XC',
+    );
   });
 
   it('decodes a real mainnet PriceUpdateV2', () => {

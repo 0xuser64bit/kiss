@@ -1,11 +1,18 @@
 'use client';
 
 // Client data sources: the server's price and position routes, the makers, and chain reads.
-import { fixedToNumber } from '@kiss/sdk';
+import { feedSymbol, fixedToNumber } from '@kiss/sdk';
 import type { PositionBody, PriceBody } from './api-types';
 
-export type Market = 'SOL' | 'BTC';
-export const MARKETS: readonly Market[] = ['SOL', 'BTC'];
+/** The markets Jupiter Perps trades, each a Pyth feed Kiss covers. */
+export type Market = 'SOL' | 'ETH' | 'BTC';
+export const MARKETS: readonly Market[] = ['SOL', 'ETH', 'BTC'];
+
+/** The market of a cover's feed. */
+export function marketOf(feedId: string): Market {
+  const symbol = feedSymbol(feedId);
+  return symbol ? (symbol.slice(0, 3) as Market) : 'SOL';
+}
 
 export interface Spot {
   price: number;
@@ -29,7 +36,7 @@ export async function loadPrices(): Promise<Record<Market, Spot | undefined>> {
         }
       : undefined;
   };
-  return { SOL: read('SOL/USD'), BTC: read('BTC/USD') };
+  return { SOL: read('SOL/USD'), ETH: read('ETH/USD'), BTC: read('BTC/USD') };
 }
 
 export type Position = PositionBody['positions'][number];

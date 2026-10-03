@@ -65,7 +65,7 @@ Makers normally refuse triggers this close (`too_close`). The demo makers run wi
 ## 5. If nothing touches
 
 - Re-arm and take another recording (each pair costs a few USDC of devnet premium).
-- Use whichever of SOL and BTC is moving; BTC has a lower σ, so arm it at ±0.10%.
+- Use whichever of SOL, ETH and BTC is moving; BTC has a lower σ, so arm it at ±0.10%.
 - Never fake a touch. As a last resort, show a touch from an earlier recording, clearly labelled
   with its date and transaction.
 

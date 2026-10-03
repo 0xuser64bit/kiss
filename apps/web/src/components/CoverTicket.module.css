@@ -391,11 +391,6 @@
   outline-offset: 2px;
 }
 
-.position[data-disabled] {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
 .positionName {
   font-weight: 600;
   text-transform: capitalize;

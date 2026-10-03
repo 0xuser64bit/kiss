@@ -1,7 +1,7 @@
 // pnpm dev:local: a whole Kiss deployment on this machine, for the web app and for rehearsals.
 //
 // Surfpool with the program deployed and initialized (grace 60 s), makers A and B, the keeper, and
-// the Pyth SOL/USD and BTC/USD prices written into the local push feeds every 2 seconds:
+// the Pyth SOL/USD, ETH/USD and BTC/USD prices written into the local push feeds every 2 seconds:
 // - KISS_LOCAL_PRICE=mirror (default): the real prices, read keylessly from the mainnet push feeds;
 // - KISS_LOCAL_PRICE=walk: a synthetic random walk (σ from KISS_LOCAL_SIGMA, default 0.6) from the
 //   last real price, for touching demo triggers quickly. Synthetic: never present it as market data.
@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FEEDS, readPushFeeds } from '@kiss/sdk';
 import { Connection } from '@solana/web3.js';
-import { ROOT, startStack, toExpo8 } from './local-stack.ts';
+import { DEFAULT_PRICES, type Prices, ROOT, startStack, toExpo8 } from './local-stack.ts';
 
 const MODE = process.env.KISS_LOCAL_PRICE === 'walk' ? 'walk' : 'mirror';
 const SIGMA = Number(process.env.KISS_LOCAL_SIGMA ?? 0.6);
@@ -35,20 +35,21 @@ const stack = await startStack(
 );
 
 const mainnet = new Connection(MAINNET, 'confirmed');
-let prices = { sol: 20_000_000_000n, btc: 8_500_000_000_000n };
+let prices: Prices = { ...DEFAULT_PRICES };
 let live = false;
 const readMainnet = async () => {
   const ticks = await readPushFeeds(mainnet, Object.values(FEEDS));
   const sol = ticks.get(FEEDS['SOL/USD']);
+  const eth = ticks.get(FEEDS['ETH/USD']);
   const btc = ticks.get(FEEDS['BTC/USD']);
-  if (sol && btc) {
-    prices = { sol: toExpo8(sol), btc: toExpo8(btc) };
+  if (sol && eth && btc) {
+    prices = { sol: toExpo8(sol), eth: toExpo8(eth), btc: toExpo8(btc) };
     live = true;
   }
 };
 await readMainnet().catch((e) =>
   console.warn(
-    `mainnet prices unavailable (${(e as Error).message}); starting from $200 / $85,000`,
+    `mainnet prices unavailable (${(e as Error).message}); starting from $200 / $2,600 / $85,000`,
   ),
 );
 
@@ -61,7 +62,12 @@ const walk = (p: bigint) => {
 setInterval(async () => {
   try {
     if (MODE === 'mirror') await readMainnet();
-    else prices = { sol: walk(prices.sol), btc: walk(prices.btc) };
+    else
+      prices = {
+        sol: walk(prices.sol),
+        eth: walk(prices.eth ?? DEFAULT_PRICES.eth),
+        btc: walk(prices.btc),
+      };
     await stack.setPrices(prices);
   } catch (e) {
     console.warn(`price update failed: ${(e as Error).message}`);

@@ -1,4 +1,4 @@
-// GET /api/price: the latest Pyth SOL/USD and BTC/USD, from Hermes when the server holds an API key,
+// GET /api/price: the latest Pyth SOL/USD, ETH/USD and BTC/USD, from Hermes when the server holds an API key,
 // otherwise (or when Hermes refuses) from the keyless mainnet push feeds. Cached for a second so
 // many viewers cost one read.
 import { FEEDS, hermesLatest, type PriceTick, readPushFeeds } from '@kiss/sdk';

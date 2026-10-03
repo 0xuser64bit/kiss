@@ -6,8 +6,9 @@
 // the unit from chain reads.
 //
 // The one synthetic input is the price: a local validator has no Pyth publishers, so the run
-// writes the SOL/USD and BTC/USD push-feed accounts itself (`surfnet_setAccount`), in exactly the
-// layout the Pyth receiver writes. Makers price from them and the keeper proves with them.
+// writes the SOL/USD, ETH/USD and BTC/USD push-feed accounts itself (`surfnet_setAccount`), in
+// exactly the layout the Pyth receiver writes. Makers price from them and the keeper proves with
+// them.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -117,7 +118,7 @@ async function main() {
     100n * USDC,
   );
 
-  // The price pump: every second, both feeds at the current price, published "now".
+  // The price pump: every second, every feed at its current price, published "now".
   let sol = 20_000_000_000n; // $200.00, expo −8
   const pump = () => s.setPrices({ sol, btc: 8_500_000_000_000n });
   const pumping = setInterval(() => void pump().catch(() => {}), 1_000);

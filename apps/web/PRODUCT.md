@@ -52,7 +52,7 @@ cover that no maker can default on and anyone can resolve.
 
 - **Terms** (docs/PROTOCOL.md §1): cover, trigger price (the barrier), window, grace, payout, premium,
   maker, buyer, proof; statuses Armed, Tripped, Expired. The UI says "cover", never "insurance".
-- Feeds in the MVP: SOL/USD and BTC/USD. Directions: Down covers a long, Up covers a short.
+- Feeds: SOL/USD, ETH/USD and BTC/USD, the three markets Jupiter Perps trades. Directions: Down covers a long, Up covers a short.
 - A trigger defaults to the liquidation price with a 0.5% buffer, so the cover trips a little before
   the venue liquidates. Jupiter's own oracle is not Pyth, so a Pyth trigger can miss or precede a
   venue liquidation; the UI says so beside the number.

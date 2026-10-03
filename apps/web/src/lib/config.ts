@@ -53,4 +53,8 @@ export function explorerUrl(kind: 'tx' | 'address', value: string): string {
 }
 
 /** The σ the risk readout uses (maker A's default), always shown beside the numbers. */
-export const READOUT_SIGMA: Record<'SOL' | 'BTC', number> = { SOL: 0.65, BTC: 0.45 };
+export const READOUT_SIGMA: Record<'SOL' | 'ETH' | 'BTC', number> = {
+  SOL: 0.65,
+  ETH: 0.6,
+  BTC: 0.45,
+};

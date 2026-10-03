@@ -22,6 +22,18 @@ import { deposit, initialize } from './ops.ts';
 export const ROOT = new URL('..', import.meta.url).pathname;
 export const USDC = 1_000_000n;
 
+/** Push-feed prices at exponent −8. ETH, which no local test moves, defaults to $2,600. */
+export interface Prices {
+  sol: bigint;
+  eth?: bigint;
+  btc: bigint;
+}
+export const DEFAULT_PRICES = {
+  sol: 20_000_000_000n,
+  eth: 260_000_000_000n,
+  btc: 8_500_000_000_000n,
+} as const satisfies Prices;
+
 export interface StackOptions {
   /** Where logs and throwaway keys go. */
   dir: string;
@@ -46,7 +58,7 @@ export interface Stack {
   keeper: Keypair;
   children: ChildProcess[];
   /** Writes both push feeds with these prices, published at the chain's now. */
-  setPrices(prices: { sol: bigint; btc: bigint }, confBps?: number): Promise<void>;
+  setPrices(prices: Prices, confBps?: number): Promise<void>;
   /** Calls a Surfpool cheatcode. */
   cheat(method: string, params: unknown[]): Promise<unknown>;
   log(name: string, lines?: number): string;
@@ -174,10 +186,11 @@ export async function startStack(
     });
     for (const m of [makerA, makerB]) await deposit(connection, deployment, m, 500n * USDC);
 
-    const setPrices = async (prices: { sol: bigint; btc: bigint }, confBps = 0.2) => {
+    const setPrices = async (prices: Prices, confBps = 0.2) => {
       const now = await fetchChainTime(connection);
       for (const [feed, price] of [
         [FEEDS['SOL/USD'], prices.sol],
+        [FEEDS['ETH/USD'], prices.eth ?? DEFAULT_PRICES.eth],
         [FEEDS['BTC/USD'], prices.btc],
       ] as const) {
         const conf = (price * BigInt(Math.round(confBps * 100))) / 1_000_000n;
@@ -204,7 +217,7 @@ export async function startStack(
         ]);
       }
     };
-    await setPrices({ sol: 20_000_000_000n, btc: 8_500_000_000_000n });
+    await setPrices(DEFAULT_PRICES);
 
     onStep('Start maker A (fixed σ 0.65), maker B (EWMA from σ 0.55) and the keeper');
     const common = {

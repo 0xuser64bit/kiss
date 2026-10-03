@@ -138,7 +138,8 @@ the fill plus the start delay, so the maker never under-prices by the quote's la
 
 ## 5. Volatility
 
-- **Maker A: fixed.** `MAKER_VOL_SOL` = 0.65, `MAKER_VOL_BTC` = 0.45, from env.
+- **Maker A: fixed.** `MAKER_VOL_SOL` = 0.65, `MAKER_VOL_ETH` = 0.60, `MAKER_VOL_BTC` = 0.45, from
+  env.
 - **Maker B: EWMA of one-minute log returns from Pyth ticks.** At each minute boundary take the latest
   price `p_i`, then:
 

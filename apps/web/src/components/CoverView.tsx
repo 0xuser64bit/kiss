@@ -20,7 +20,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CLUSTER, COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
 import { coverPrice, feedName, findProof, phase, proofGap } from '@/lib/covers';
-import { loadPrices } from '@/lib/data';
+import { loadPrices, type Market, marketOf } from '@/lib/data';
 import { confidence, distance, duration, percent, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
 import { readConnection } from '@/lib/rpc';
@@ -107,7 +107,7 @@ function Cover({ address }: { address: PublicKey }) {
   }
 
   const feed = feedName(c.feedId);
-  const market = feed === 'BTC/USD' ? 'BTC' : 'SOL';
+  const market = marketOf(c.feedId);
   const spot = prices.data?.[market];
   const trigger = coverPrice(c, c.barrier);
   const stage = phase(c, now);
@@ -308,7 +308,7 @@ function LiveReadout(props: {
   cover: CoverAccount;
   spot: number | undefined;
   now: number;
-  market: 'SOL' | 'BTC';
+  market: Market;
 }) {
   const c = props.cover;
   const trigger = coverPrice(c, c.barrier);

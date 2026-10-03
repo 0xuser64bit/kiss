@@ -38,6 +38,7 @@ if (volMode !== 'fixed' && volMode !== 'ewma')
   throw new Error('MAKER_VOL_MODE must be fixed or ewma');
 const fixedSigma: Record<string, number> = {
   [FEEDS['SOL/USD']]: envNumber('MAKER_VOL_SOL', 0.65, 0.05, 5),
+  [FEEDS['ETH/USD']]: envNumber('MAKER_VOL_ETH', 0.6, 0.05, 5),
   [FEEDS['BTC/USD']]: envNumber('MAKER_VOL_BTC', 0.45, 0.05, 5),
 };
 const feeds = Object.keys(fixedSigma);

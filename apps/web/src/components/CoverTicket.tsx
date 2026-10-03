@@ -163,23 +163,19 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const [asking, setAsking] = useState<{ answered: number; total: number } | null>(null);
   const [purchase, setPurchase] = useState<Purchase>({ state: 'idle' });
 
-  const coverable = useMemo(
-    () =>
-      (positions.data ?? []).filter((p): p is Position & { market: Market } => p.market !== 'ETH'),
-    [positions.data],
-  );
-  const position = coverable.find((p) => p.address === positionAddress);
+  const position = positions.data?.find((p) => p.address === positionAddress);
   const spot = prices.data?.[market];
   const sigma = READOUT_SIGMA[market];
   const windowSecs = WINDOWS[windowKey];
 
   // Switch to the trader's position as soon as one is known, unless a link chose the terms.
   useEffect(() => {
-    if (coverable.length > 0 && positionAddress === undefined && !linked.current) {
+    const first = positions.data?.[0];
+    if (first && positionAddress === undefined && !linked.current) {
       setMode('position');
-      setPositionAddress(coverable[0]?.address);
+      setPositionAddress(first.address);
     }
-  }, [coverable, positionAddress]);
+  }, [positions.data, positionAddress]);
 
   // A position fixes the market, the direction and a trigger just before its liquidation price.
   useEffect(() => {
@@ -713,7 +709,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   );
 }
 
-/** The two markets as tickers: the live Pyth price on each, the selected one marked. */
+/** The markets as tickers: the live Pyth price on each, the selected one marked. */
 function MarketTabs(props: {
   value: Market;
   prices: Record<Market, Spot | undefined> | undefined;
@@ -1094,31 +1090,25 @@ function PositionPicker(props: {
   return (
     <fieldset className={styles.positions}>
       <legend className="visually-hidden">Your positions</legend>
-      {props.positions.map((p) => {
-        const covered = p.market !== 'ETH';
-        return (
-          <label key={p.address} className={styles.position} data-disabled={!covered || undefined}>
-            <input
-              type="radio"
-              name="position"
-              value={p.address}
-              checked={props.selected === p.address}
-              disabled={!covered}
-              onChange={() => props.onSelect(p.address)}
-            />
-            <span className={styles.positionName}>
-              {p.market} {p.side} · {p.leverage.toFixed(1)}x
-            </span>
-            <span className="mono">
-              entry ${price(Number(p.entry) / 1e6)} · liquidation $
-              {price(Number(p.liquidation) / 1e6)}
-            </span>
-            <span className="source">
-              {covered ? 'Mainnet position, Jupiter Perps' : 'ETH isn’t covered yet'}
-            </span>
-          </label>
-        );
-      })}
+      {props.positions.map((p) => (
+        <label key={p.address} className={styles.position}>
+          <input
+            type="radio"
+            name="position"
+            value={p.address}
+            checked={props.selected === p.address}
+            onChange={() => props.onSelect(p.address)}
+          />
+          <span className={styles.positionName}>
+            {p.market} {p.side} · {p.leverage.toFixed(1)}x
+          </span>
+          <span className="mono">
+            entry ${price(Number(p.entry) / 1e6)} · liquidation $
+            {price(Number(p.liquidation) / 1e6)}
+          </span>
+          <span className="source">Mainnet position, Jupiter Perps</span>
+        </label>
+      ))}
     </fieldset>
   );
 }
