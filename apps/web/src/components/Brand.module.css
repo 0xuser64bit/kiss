@@ -44,11 +44,6 @@ a:focus-visible > .wordmark .mark {
   }
 }
 
-/* The upper lip, a shade deeper than the lower: black over whatever colour the mark takes. */
-.shade {
-  fill: rgb(0 0 0 / 0.12);
-}
-
 /* The loader, drawn the way lipstick goes on: a liner traces the contour, the colour swipes on
    from the left tip, and the lips kiss. Done takes 1.2 s: the liner closes in about half a second,
    the colour follows from 0.44 s and the kiss from 0.7 s. */

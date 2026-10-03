@@ -29,6 +29,12 @@ const LIPS_SHADE = `${UPPER}L92 34.4C78 30.8 59 31.1 50 34.9C41 31.1 22 30.8 8 3
 const LIPS_SMALL = LIPS_CONTOUR + SLIT_SMALL;
 const LIPS_SMALL_SHADE = `${UPPER}L93.8 34.3C80 29.6 59 30.2 50 34C41 30.2 20 29.6 6.2 34.3Z`;
 
+/**
+ * The upper lip, a shade deeper than the lower: black over whatever colour the mark takes. An
+ * attribute, not a class, so the mark draws the same where no stylesheet applies (social cards).
+ */
+const SHADE = { fill: '#000', fillOpacity: 0.12 } as const;
+
 /** Below this size the mark draws its small cut. */
 const SMALL = 40;
 
@@ -49,7 +55,7 @@ export function KissMark({ size = 24, className }: { size?: number; className?: 
     >
       <g transform={LIPS_TILT} fill="currentColor">
         <path fillRule="evenodd" d={small ? LIPS_SMALL : LIPS} />
-        <path className={styles.shade} d={small ? LIPS_SMALL_SHADE : LIPS_SHADE} />
+        <path {...SHADE} d={small ? LIPS_SMALL_SHADE : LIPS_SHADE} />
       </g>
     </svg>
   );
@@ -83,7 +89,7 @@ function LoaderArt({ size }: { size: number }) {
           <path className={styles.unlit} fillRule="evenodd" d={LIPS} />
           <g className={styles.lipstick}>
             <path fillRule="evenodd" d={LIPS} />
-            <path className={styles.shade} d={LIPS_SHADE} />
+            <path {...SHADE} d={LIPS_SHADE} />
           </g>
           <path className={styles.liner} d={LIPS_CONTOUR} pathLength={100} />
           <path className={styles.nib} d={LIPS_CONTOUR} pathLength={100} />
