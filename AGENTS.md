@@ -39,8 +39,10 @@ pnpm dev:maker        # apps/maker as A on :8787 (MAKER_NAME=B MAKER_PORT=8788 f
 pnpm dev:keeper       # apps/keeper on :8790, against $SOLANA_RPC_URL
 pnpm e2e:local        # the whole system on an offline Surfpool: race, fill, proof, expiry, I1 each step
 pnpm dev:local        # a long-running local stack for the web app; writes apps/web/.env.local
-pnpm ops status       # a deployment's Config and I1; also init, deposit, withdraw, pause, resume
+pnpm ops status       # a deployment's Config and I1; also init, deposit, withdraw, pause, resume,
+                      # create-mint, mint, and arm (a demo pair to watch resolve)
                       # (sends to a non-local cluster only with --yes, and only with the owner's yes)
+pnpm smoke [url]      # a real purchase through the live web app in headless Chrome (--market ETH)
 pnpm dev:web          # apps/web on :3000
 pnpm build:web        # next build
 pnpm audit --prod     # fails on any advisory not assessed in pnpm-workspace.yaml (SECURITY.md S26)
