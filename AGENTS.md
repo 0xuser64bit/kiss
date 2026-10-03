@@ -50,8 +50,8 @@ gitleaks git . --redact              # secret scan over the history (before ever
 gitleaks git . --redact --pre-commit # secret scan over uncommitted changes
 ```
 
-`pnpm e2e:devnet` (the M2 gate) doesn't exist yet: T-21 writes it after the devnet deploy, and a
-real touch on devnet needs Hermes (O-1), since devnet's push feeds move every ~5 minutes.
+`pnpm e2e:devnet` is the M2 gate against the running services on devnet (DEMO.md §3): it needs
+their Pyth key for a real touch, since devnet's push feeds move every ~5 minutes.
 
 Scripts run with `node --env-file-if-exists=.env <file>.ts`. Node 24 runs TypeScript directly.
 
