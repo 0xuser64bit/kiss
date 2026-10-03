@@ -45,7 +45,7 @@ import { readConnection } from '@/lib/rpc';
 import { type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
 import { KissLoader, KissMark } from './Brand';
 import styles from './CoverTicket.module.css';
-import { ArrowIcon, ExternalIcon } from './Icons';
+import { ArrowIcon, CheckIcon, CopyIcon, ExternalIcon } from './Icons';
 import { Ladder } from './Ladder';
 import { LatestTouch } from './LatestTouch';
 import { Segmented } from './Segmented';
@@ -671,6 +671,17 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                 onFunded={balance.refresh}
               />
             ) : null}
+            {triggerValid && !crossed && !payoutError ? (
+              <ShareTerms
+                query={new URLSearchParams({
+                  market,
+                  side: direction,
+                  trigger: triggerInput,
+                  window: windowKey.replace(' ', ''),
+                  payout: payoutInput,
+                }).toString()}
+              />
+            ) : null}
           </div>
         </section>
 
@@ -1110,6 +1121,48 @@ function PositionPicker(props: {
         </label>
       ))}
     </fieldset>
+  );
+}
+
+/**
+ * The terms as a link: it opens this ticket filled in, and a Blink client reads it through
+ * /actions.json as an Action that buys the cover. dial.to renders that Action for anyone.
+ */
+function ShareTerms({ query }: { query: string }) {
+  const [origin, setOrigin] = useState<string>();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => setOrigin(window.location.origin), []);
+  if (!origin) return null;
+  const link = `${origin}/cover?${query}`;
+  const action = `solana-action:${origin}/api/actions/cover?${query}`;
+  const blink = `https://dial.to/?action=${encodeURIComponent(action)}${CLUSTER === 'mainnet' ? '' : `&cluster=${CLUSTER}`}`;
+  return (
+    <p className={styles.share}>
+      <span>Share these terms</span>
+      <button
+        type="button"
+        className="btn btn-quiet btn-sm"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(link);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1_600);
+          } catch {
+            // Clipboard access can be refused; the address bar has the ticket's own link.
+          }
+        }}
+      >
+        {copied ? <CheckIcon /> : <CopyIcon />}
+        {copied ? 'Link copied' : 'Copy link'}
+      </button>
+      {/* dial.to can't reach a validator on this machine. */}
+      {CLUSTER === 'localnet' ? null : (
+        <a className="btn btn-quiet btn-sm" href={blink} target="_blank" rel="noreferrer">
+          Open as a Blink
+          <ExternalIcon />
+        </a>
+      )}
+    </p>
   );
 }
 
