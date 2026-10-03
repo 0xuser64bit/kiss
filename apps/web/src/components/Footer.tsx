@@ -29,6 +29,7 @@ export function Footer() {
             Program <span className="mono">{short(program)}</span>
           </a>
           <Link href="/makers">Solvency, live from chain</Link>
+          <Link href="/ledger">Every cover, priced and settled</Link>
           <Link href="/how#check">Prove a touch yourself</Link>
         </div>
         <div className={styles.col}>

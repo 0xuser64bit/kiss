@@ -25,6 +25,7 @@ const SECTIONS = [
   ['collateral', 'Why no maker can default'],
   ['proof', 'How a touch is proven'],
   ['numbers', 'Honest numbers'],
+  ['after', 'After it ends'],
   ['limits', 'What Kiss can’t promise'],
   ['check', 'Check it yourself'],
 ] as const;
@@ -55,9 +56,9 @@ export default function HowPage() {
             <h2>From trigger to payout</h2>
             <ol className={styles.steps}>
               <li>
-                <b>Pick a trigger.</b> Kiss reads your Jupiter Perps position from mainnet and puts
-                the trigger 0.5% before its liquidation price, or you choose one. The ladder shows
-                the chance of touching every level.
+                <b>Pick a trigger.</b> Kiss reads your Jupiter Perps position (SOL, ETH or BTC) from
+                mainnet and puts the trigger 0.5% before its liquidation price, or you choose one.
+                The ladder shows the chance of touching every level.
               </li>
               <li>
                 <b>Get signed quotes.</b> Each maker answers with a 229-byte quote signed with its
@@ -162,9 +163,12 @@ export default function HowPage() {
               ))}
             </ul>
             <p>
-              Kiss’s keeper proves a touch the moment one prints. You don’t have to trust it: the
-              same proof can be posted by you or anyone, from any signed update in the window, and
-              every open cover’s page has a button for it.
+              Kiss’s keeper proves a touch the moment one prints. Every second of a window gets
+              checked: any stretch it didn’t watch live (a restart, a dropped connection, a proof
+              that failed to land) it goes back over in Pyth’s signed history, a minute at a time,
+              and proves from there. You don’t have to trust it either: the same proof can be posted
+              by you or anyone, from any signed update in the window, and every open cover’s page
+              has a button for it.
             </p>
           </section>
 
@@ -208,6 +212,19 @@ export default function HowPage() {
             </p>
           </section>
 
+          <section id="after">
+            <h2>After it ends</h2>
+            <p>
+              You paid the cover account’s rent when you bought it, about 0.0016 SOL. Once the cover
+              has settled and its grace period is over, nothing can change it, and{' '}
+              <Link href="/covers">My covers</Link> closes it and sends the rent back to you, many
+              covers in one transaction. Only you can close yours. Its page still opens afterwards:
+              the terms are read from the maker’s signed quote in the purchase, the outcome from the
+              program’s logs. The <Link href="/ledger">ledger</Link> shows every cover not yet
+              closed on chain, what it cost and how it ended.
+            </p>
+          </section>
+
           <section id="limits">
             <h2>What Kiss can’t promise</h2>
             <dl className={styles.limits}>
@@ -219,12 +236,13 @@ export default function HowPage() {
               </dd>
               <dt>Liveness</dt>
               <dd>
-                A touch nobody proves before the grace period ends expires to the maker. The keeper
-                proves from every Pyth price posted on {COVER_CLUSTER_LABEL}, and anyone can from
-                the cover’s page. Without a Pyth API key that is Pyth’s sponsored feed, which moves
-                every few seconds on mainnet but about every five minutes on devnet, so a briefer
-                touch can pass unproven there; with a key, every Pyth price counts and anyone can
-                prove from history.
+                A touch nobody proves before the grace period ends expires to the maker. Kiss’s
+                keeper reads every Pyth price and re-checks from Pyth’s signed history any second it
+                missed, so only a keeper down for the whole grace period, or Pyth’s history being
+                unavailable, could let a touch pass; anyone can prove one too, from the cover’s page
+                or a terminal. Without a Pyth API key a prover sees only Pyth’s sponsored feed on{' '}
+                {COVER_CLUSTER_LABEL}, which moves every few seconds on mainnet but about every five
+                minutes on devnet.
               </dd>
               <dt>Ticks</dt>
               <dd>
@@ -255,8 +273,17 @@ export default function HowPage() {
             </p>
             {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling code block must be reachable by keyboard (WCAG 2.1.1) */}
             <pre className={styles.code} tabIndex={0}>
-              <code>node apps/keeper/src/cli.ts show --cover &lt;address&gt;</code>
+              <code>
+                node apps/keeper/src/cli.ts show --cover &lt;address&gt;
+                {'\n'}node apps/keeper/src/cli.ts prove --cover &lt;address&gt; --scan
+              </code>
             </pre>
+            <p>
+              The second, with a Pyth API key, searches the cover’s window in Pyth’s signed history
+              and proves the first price that touches it. Any cover’s terms can also be shared as a
+              link that is a Solana Action: a Blink-aware wallet shows it as a button that buys the
+              cover.
+            </p>
             <p>
               <Link className="btn btn-primary" href="/cover">
                 Get covered
