@@ -29,3 +29,7 @@ auditConfig:
     # stream-json 1.9.1 via web3.js's JSON-RPC client: parses responses from our own configured
     # RPC only; the worst case is a slow parse of a hostile RPC's reply.
     - GHSA-528h-pc64-c93x
+    # braces 3.0.3 via Metro's file map (wallet-adapter-react → Solana mobile adapter →
+    # react-native's CLI plugin). Nothing here runs the React Native CLI or expands a glob
+    # through braces. No patched release exists.
+    - GHSA-vfj7-8cjw-p6xm
