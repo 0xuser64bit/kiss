@@ -391,6 +391,34 @@
   outline-offset: 2px;
 }
 
+.lookup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.lookup :global(.input) {
+  flex: 1 1 16rem;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.lookup p {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.lookupNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin: var(--space-2) 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
 .positionName {
   font-weight: 600;
   text-transform: capitalize;

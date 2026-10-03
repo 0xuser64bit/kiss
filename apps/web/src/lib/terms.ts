@@ -18,6 +18,8 @@ export interface Terms {
   trigger?: string;
   windowKey?: WindowKey;
   payout?: string;
+  /** A wallet whose Jupiter positions to read instead of the connected one's. */
+  wallet?: string;
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim();
@@ -35,5 +37,7 @@ export function parseTerms(query: Record<string, string | string[] | undefined>)
   if (windowKey && windowKey in WINDOWS) terms.windowKey = windowKey as WindowKey;
   const payout = one(query.payout);
   if (payout && /^\d{1,9}(\.\d{1,6})?$/.test(payout)) terms.payout = payout;
+  const wallet = one(query.wallet);
+  if (wallet && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(wallet)) terms.wallet = wallet;
   return terms;
 }

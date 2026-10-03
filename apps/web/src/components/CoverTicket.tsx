@@ -19,7 +19,7 @@ import {
   verifyQuote,
 } from '@kiss/sdk';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
-import { Transaction } from '@solana/web3.js';
+import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -137,10 +137,13 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const now = useChainNow();
 
   const prices = usePoll(loadPrices, 2_000, 'prices');
+  // Positions are public: read the connected wallet's, or any wallet a visitor names.
+  const [lookup, setLookup] = useState<string | undefined>(initial.wallet);
+  const positionsOf = lookup ?? walletKey;
   const positions = usePoll(
-    walletKey ? () => loadPositions(walletKey) : null,
+    positionsOf ? () => loadPositions(positionsOf) : null,
     30_000,
-    `positions:${walletKey}`,
+    `positions:${positionsOf}`,
   );
   const config = usePoll<ConfigAccount | null>(
     () => fetchConfig(readConnection, DEPLOYMENT.programId),
@@ -534,11 +537,17 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             {mode === 'position' ? (
               <PositionPicker
                 connected={Boolean(walletKey)}
+                viewing={lookup}
                 loading={positions.loading}
                 error={positions.error}
                 positions={positions.data}
                 selected={positionAddress}
                 onSelect={setPositionAddress}
+                onLookup={(wallet) => {
+                  setLookup(wallet);
+                  setPositionAddress(undefined);
+                  linked.current = false;
+                }}
               />
             ) : (
               <Segmented
@@ -588,7 +597,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                     ? `Pays if Pyth ${market}/USD prints ${direction === 'down' ? 'at or below' : 'at or above'} it inside the window.`
                     : 'Pick a rung on the ladder, or type a price.'}
               {mode === 'position' && position
-                ? ' Set 0.5% before your liquidation price, because Jupiter liquidates on its own oracle.'
+                ? ` Set 0.5% before ${lookup ? 'this position’s' : 'your'} liquidation price, because Jupiter liquidates on its own oracle.`
                 : ''}
             </p>
           </div>
@@ -626,7 +635,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                   className="btn btn-sm"
                   onClick={() => setPayoutInput(formatUsdc(BigInt(position.collateralUsd)))}
                 >
-                  My collateral, {usdc(BigInt(position.collateralUsd))}
+                  {lookup ? 'Its' : 'My'} collateral, {usdc(BigInt(position.collateralUsd))}
                 </button>
               ) : null}
               {PAYOUT_PRESETS.map((p) => (
@@ -758,7 +767,7 @@ function MarketTabs(props: {
           </label>
         );
       })}
-      {props.locked ? <span className={styles.marketsNote}>Set by your position</span> : null}
+      {props.locked ? <span className={styles.marketsNote}>Set by the position</span> : null}
     </fieldset>
   );
 }
@@ -1059,13 +1068,98 @@ function ProgramNotice({ state, error }: { state: string; error: string | undefi
 
 function PositionPicker(props: {
   connected: boolean;
+  /** Another wallet whose positions are shown, read-only. */
+  viewing: string | undefined;
+  loading: boolean;
+  error: string | undefined;
+  positions: Position[] | undefined;
+  selected: string | undefined;
+  onSelect: (address: string) => void;
+  onLookup: (wallet: string | undefined) => void;
+}) {
+  return (
+    <>
+      <PositionList {...props} />
+      <WalletLookup viewing={props.viewing} onLookup={props.onLookup} />
+    </>
+  );
+}
+
+/**
+ * Any wallet's Jupiter positions, read-only: the cover is still bought, and paid, to the connected
+ * wallet. It lets a trader cover a position held elsewhere, and anyone see how a real one reads.
+ */
+function WalletLookup(props: {
+  viewing: string | undefined;
+  onLookup: (wallet: string | undefined) => void;
+}) {
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string>();
+  if (props.viewing) {
+    return (
+      <p className={styles.lookupNote}>
+        <span>
+          Positions of <span className="mono">{short(props.viewing, 4)}</span>, read from mainnet.
+          The cover is bought by, and pays, your connected wallet.
+        </span>
+        <button
+          type="button"
+          className="btn btn-quiet btn-sm"
+          onClick={() => props.onLookup(undefined)}
+        >
+          Back to my wallet
+        </button>
+      </p>
+    );
+  }
+  return (
+    <form
+      className={styles.lookup}
+      onSubmit={(e) => {
+        e.preventDefault();
+        try {
+          props.onLookup(new PublicKey(value.trim()).toBase58());
+          setValue('');
+          setError(undefined);
+        } catch {
+          setError('That isn’t a Solana address.');
+        }
+      }}
+    >
+      <label className="visually-hidden" htmlFor="lookup-wallet">
+        Any wallet’s address
+      </label>
+      <input
+        id="lookup-wallet"
+        className="input"
+        placeholder="Or read any wallet’s positions"
+        autoComplete="off"
+        spellCheck={false}
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
+      <button type="submit" className="btn btn-sm" disabled={!value.trim()}>
+        Read
+      </button>
+      {error ? (
+        <p className="hint" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+function PositionList(props: {
+  connected: boolean;
+  viewing: string | undefined;
   loading: boolean;
   error: string | undefined;
   positions: Position[] | undefined;
   selected: string | undefined;
   onSelect: (address: string) => void;
 }) {
-  if (!props.connected) {
+  if (!props.connected && !props.viewing) {
     return (
       <div className={styles.empty}>
         <p>
@@ -1094,7 +1188,8 @@ function PositionPicker(props: {
   if (!props.positions?.length) {
     return (
       <p className={styles.empty}>
-        No open Jupiter Perps positions for this wallet on mainnet. Choose a trigger yourself.
+        No open Jupiter Perps positions for {props.viewing ? 'that' : 'this'} wallet on mainnet.
+        Choose a trigger yourself.
       </p>
     );
   }

@@ -205,8 +205,10 @@ function ReclaimRent(props: {
         <p>
           <b className="mono">{props.covers.length}</b> settled cover
           {props.covers.length === 1 ? ' holds' : 's hold'}{' '}
-          <b className="mono">{sol(props.covers.length)}</b> SOL of rent you paid. Closing them
-          sends it back; their pages still open, read from their transactions.
+          <b className="mono">{sol(props.covers.length)}</b> SOL of rent you paid.{' '}
+          {props.covers.length === 1
+            ? 'Closing it sends the rent back; its page still opens, read from its transactions.'
+            : 'Closing them sends it back; their pages still open, read from their transactions.'}
         </p>
       ) : null}
       {state.note ? <p className={styles.reclaimNote}>{state.note}</p> : null}
