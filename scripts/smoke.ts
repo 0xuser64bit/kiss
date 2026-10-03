@@ -129,10 +129,17 @@ try {
   // The intro covers the page on a full load; any key skips it.
   await run(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))`);
   await click('the demo terms', /Watch one pay out/);
-  await click('connect', /Connect a wallet to get quotes/);
-  await click('the burner wallet', /Burner wallet/);
-  await until('a connected wallet', `document.body.innerText.includes('Wallet balance')`);
-  step('the burner wallet connected');
+  // The kept profile reconnects its burner on its own; a fresh one connects it here.
+  const connected = await until<string>(
+    'the wallet state',
+    `(document.body.innerText.includes('Wallet balance') && 'connected') || ([...document.querySelectorAll('button')].some((b) => /Connect a wallet to get quotes/.test(b.textContent)) && 'not connected')`,
+  );
+  if (connected === 'not connected') {
+    await click('connect', /Connect a wallet to get quotes/);
+    await click('the burner wallet', /Burner wallet/);
+    await until('a connected wallet', `document.body.innerText.includes('Wallet balance')`);
+    step('the burner wallet connected');
+  } else step('the burner wallet reconnected from the kept profile');
 
   const balance = () =>
     run<number>(
@@ -193,7 +200,8 @@ try {
       `\nFAILED: ${problems.length} problem(s) on the way:\n  ${problems.join('\n  ')}`,
     );
     process.exitCode = 1;
-  } else console.log(`\nSmoke green: ${site}, a ${values.market} cover bought and read back.`);
+  } else
+    console.log(`\nSmoke green: ${site}, a cover on ${values.market}/USD bought and read back.`);
 } catch (e) {
   console.error(`\nFAILED: ${(e as Error).message}`);
   if (problems.length) console.error(`  ${problems.join('\n  ')}`);
