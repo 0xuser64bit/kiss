@@ -128,14 +128,22 @@ Solana". Source: [Pyth Solana pull integration](https://docs.pyth.network/price-
 
 - **Benchmarks** (CONFIRMED). It exposes `/v1/updates/price/{timestamp}` and
   `/v1/updates/price/{timestamp}/{interval}` (interval ≤ 60 s), and is documented for "contract
-  settlement for derivatives". The Benchmarks base URL after the upgrade is unconfirmed
-  **(verify)**.
+  settlement for derivatives". **Base URL after the upgrade, verified 3 Oct 2026:**
+  `https://benchmarks.pyth.network`, with the same `Authorization: Bearer` key as Hermes (401
+  without it; `pyth.dourolabs.app/benchmarks` answers 404). The interval endpoint returns a JSON
+  list with about one entry per second (65 for a 60 s interval), each `{binary, parsed}` like a
+  Hermes update: the binary is a PNAU accumulator update (`504e4155`) that posts through the
+  receiver and reads at `Full`, one entry carrying every requested feed. History went back at least
+  7 days. The TradingView shim (`/v1/shims/tradingview/history`) answers 404 on that host. The
+  keeper's sweep and `cli.ts prove --scan` use the interval endpoint; a touch proven this way on
+  devnet: `2MrSbmFF…` (STATUS, 3 Oct).
 - **Hermes** (LIKELY). `/v2/updates/price/{publish_time}` returns "the first update whose
   publish_time is >= the provided value".
 - **How far back** signed updates are served: **UNKNOWN**.
 - **Proving a touch**. To find the tick that crossed, scan Benchmarks one minute at a time. At the
   rate limit, a one-day window is 1,440 requests, about 24 minutes. Streaming live and posting on the
-  first crossing is far better, and it's the keeper's primary path.
+  first crossing is far better, and it's the keeper's primary path; the keeper scans only the
+  seconds it didn't check live (PROTOCOL.md §9, sweep).
 
 ### Access and cost (CONFIRMED)
 
