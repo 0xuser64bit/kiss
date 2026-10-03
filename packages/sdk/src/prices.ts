@@ -126,6 +126,41 @@ export const hermesLatest = (h: Hermes, feedIds: readonly string[]) =>
 export const hermesAt = (h: Hermes, feedIds: readonly string[], unixSeconds: number) =>
   hermesGet(h, `/v2/updates/price/${Math.floor(unixSeconds)}`, feedIds);
 
+/** Pyth Benchmarks: the same API key as Hermes, another host (RESEARCH.md §2). */
+export const BENCHMARKS_URL = 'https://benchmarks.pyth.network';
+
+/**
+ * Every signed update Pyth published for `feedIds` from `from` for `seconds` (at most 60), about
+ * one per second, oldest first: Benchmarks' `/v1/updates/price/{from}/{seconds}`. Each one posts
+ * like a Hermes update, so a touch nobody saw live can still be proven (PROTOCOL.md §9, sweep).
+ */
+export async function benchmarksRange(
+  b: Hermes,
+  feedIds: readonly string[],
+  from: number,
+  seconds: number,
+): Promise<HermesUpdate[]> {
+  if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60) {
+    throw new RangeError(`seconds must be 1 to 60: ${seconds}`);
+  }
+  const url = new URL(
+    `${b.baseUrl.replace(/\/$/, '')}/v1/updates/price/${Math.floor(from)}/${seconds}`,
+  );
+  for (const id of feedIds) url.searchParams.append('ids', normalizeFeedId(id));
+  url.searchParams.set('parsed', 'true');
+  url.searchParams.set('encoding', 'base64');
+  const res = await (b.fetch ?? fetch)(url.toString(), {
+    headers: { authorization: `Bearer ${b.apiKey}`, accept: 'application/json' },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`Benchmarks: HTTP ${res.status}`);
+  const body: unknown = await res.json();
+  if (!Array.isArray(body)) throw new Error('Benchmarks: expected a list of updates');
+  const updates = body.map(parseHermes);
+  const at = (u: HermesUpdate) => u.ticks[0]?.publishTime ?? 0;
+  return updates.sort((x, y) => at(x) - at(y));
+}
+
 /**
  * Streams Hermes updates (server-sent events) until `signal` aborts, reconnecting with backoff.
  * Every update reaches `onUpdate`; connection problems reach `onError`.

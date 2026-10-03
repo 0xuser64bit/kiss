@@ -2,6 +2,9 @@
 //   node apps/keeper/src/cli.ts prove --cover <address> --at <unix> [--dry-run]
 //     fetches the first signed Hermes update at or after --at (needs PYTH_API_KEY), checks it
 //     against the cover with prove_touch's rules, then posts and proves it.
+//   node apps/keeper/src/cli.ts prove --cover <address> --scan [--dry-run]
+//     searches the window so far, a minute per Benchmarks request (needs PYTH_API_KEY), and
+//     proves with the first signed update that trips the cover: no need to know when it touched.
 //   node apps/keeper/src/cli.ts prove --cover <address> --push-feed [--dry-run]
 //     tries the cluster's current push-feed account instead (keyless).
 //   node apps/keeper/src/cli.ts show --cover <address>
@@ -10,9 +13,12 @@
 //     verification level, publish time), then closes it; prints cost and latency (M0's check).
 import { parseArgs } from 'node:util';
 import {
+  BENCHMARKS_URL,
+  benchmarksRange,
   decodePriceUpdate,
   FEEDS,
   type FeedSymbol,
+  fetchChainTime,
   fetchCover,
   formatFixedPoint,
   hermesAt,
@@ -37,6 +43,7 @@ const { positionals, values } = parseArgs({
     latest: { type: 'boolean', default: false },
     feed: { type: 'string', default: 'SOL/USD' },
     'push-feed': { type: 'boolean', default: false },
+    scan: { type: 'boolean', default: false },
     'dry-run': { type: 'boolean', default: false },
   },
 });
@@ -45,7 +52,7 @@ const covered = (command === 'prove' || command === 'show') && values.cover;
 const posting = command === 'post' && (values.latest || values.at);
 if (!covered && !posting) {
   console.error(
-    'usage: cli.ts prove --cover <address> (--at <unix> | --push-feed) [--dry-run]\n' +
+    'usage: cli.ts prove --cover <address> (--at <unix> | --scan | --push-feed) [--dry-run]\n' +
       '       cli.ts show --cover <address>\n' +
       '       cli.ts post (--at <unix> | --latest) [--feed SOL/USD]',
   );
@@ -187,7 +194,53 @@ if (values['push-feed']) {
   process.exit(0);
 }
 
-if (!values.at) throw new Error('--at <unix seconds> or --push-feed is required');
+if (values.scan) {
+  const benchmarks = {
+    baseUrl: env('PYTH_BENCHMARKS_URL', BENCHMARKS_URL),
+    apiKey: env('PYTH_API_KEY'),
+  };
+  // Seconds under 5 s old may not be in Benchmarks yet; the keeper's stream has those.
+  const end = Math.min(cover.windowEnd, (await fetchChainTime(connection)) - 5);
+  for (let from = cover.windowStart; from <= end; from += 60) {
+    const seconds = Math.min(60, end - from + 1);
+    const updates = await benchmarksRange(benchmarks, [cover.feedId], from, seconds);
+    const hit = updates.find((u) =>
+      u.ticks.some(
+        (t) =>
+          t.feedId === cover.feedId &&
+          provesTouch({ ...t, verification: { level: 'full' } }, cover),
+      ),
+    );
+    const tick = hit?.ticks.find((t) => t.feedId === cover.feedId);
+    process.stderr.write(
+      `\rchecked ${new Date((from + seconds - 1) * 1000).toISOString()} (${from + seconds - cover.windowStart} s of the window)`,
+    );
+    if (hit && tick) {
+      console.log(
+        `\nBenchmarks: ${price(tick.price)} ± ${price(tick.conf)} at ${new Date(tick.publishTime * 1000).toISOString()} proves the cover`,
+      );
+      if (values['dry-run']) process.exit(0);
+      const signatures = await postAndProve(
+        receiverFor(connection, keypair),
+        connection,
+        deployment,
+        keypair,
+        hit.data,
+        cover.feedId,
+        watched,
+        priority,
+      );
+      console.log(`posted and proved: ${signatures.join(' ')}`);
+      process.exit(0);
+    }
+    // Pyth allows 10 requests per 10 s per IP.
+    await new Promise((r) => setTimeout(r, 1_100));
+  }
+  console.log('\nno signed Pyth update in the window so far proves this cover');
+  process.exit(1);
+}
+
+if (!values.at) throw new Error('--at <unix seconds>, --scan or --push-feed is required');
 const apiKey = env('PYTH_API_KEY');
 const update = await hermesAt(
   { baseUrl: env('PYTH_HERMES_URL', 'https://pyth.dourolabs.app/hermes'), apiKey },

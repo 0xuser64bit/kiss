@@ -680,15 +680,29 @@ The normative behaviour of `apps/keeper`.
   someone else already proved must not cost the others in its batch their proof. A failure because
   a cover is no longer Armed is normal: drop it. Other failures are retried on the next update until
   `window_end + grace`. Settlements batch the same way.
+- **Sweep** (with an API key). Every second of a cover's window is checked against Pyth's signed
+  prices, live or afterwards. The keeper keeps, per armed cover, the publish-time ranges it hasn't
+  checked tick by tick: the part of the window its feed streamed past before the keeper watched the
+  cover (a restart, a cover heard of on the next poll), any gap between consecutive Hermes ticks of
+  more than one second (a dropped stream), and the seconds after a proof attempt that failed for
+  any reason but `NotArmed`. A background loop takes the unchecked range of the cover with the
+  nearest proof deadline, fetches every signed update in its first 60 seconds from Benchmarks
+  (`GET /v1/updates/price/{from}/{seconds}`, one request, at most one every 1.2 s, inside Pyth's 10
+  requests per 10 s), and proves with the first update that trips each cover of that feed, posting
+  it like a live one. Seconds less than 5 s old are left to the stream. Only a proof that landed, or
+  `NotArmed`, retires a cover's ranges.
 - **Settle.** For covers with now > `window_end + grace` + 5 s, send `settle_expired` in batches.
 - **CLI**, "prove it yourself": `node apps/keeper/src/cli.ts prove --cover <address> --at <unix> [--dry-run]`.
   It fetches the first signed Hermes update at or after `--at`, checks it with `prove_touch`'s
-  rules, and posts and proves it. `--push-feed` tries the cluster's current push-feed account
-  instead (keyless). `--dry-run` prints the verdict and stops; `show --cover` prints a cover.
+  rules, and posts and proves it. `--scan` instead searches the cover's whole window so far, a
+  minute per Benchmarks request, and proves with the first update that trips it: nobody needs to
+  know when the touch happened. `--push-feed` tries the cluster's current push-feed account instead
+  (keyless). `--dry-run` prints the verdict and stops; `show --cover` prints a cover.
 - **Logs and health.** JSON lines; never the API key or a keypair. `GET /health` reports the watched
   count, the age of the last successful price read (`lastTickAgeMs`; a read counts even if the feed
   hasn't moved, since devnet's moves every ~5 minutes), the age of the last successful chain cycle
-  (`lastCycleAgeMs`), the last proof, the last settlement, the last error, the solvency check
+  (`lastCycleAgeMs`), the sweep's backlog (`sweep.backlogSecs`, unchecked seconds across armed
+  covers; null without a key), the last proof (with `origin` live or history), the last settlement, the last error, the solvency check
   (`vault ≥ Σ free + Σ armed payouts`) and the keeper's own SOL (`feeBalanceSol`), which pays every
   proof's and settlement's fee. It warns in the logs below 0.05 SOL, and answers 503 if solvency
   fails, if either age passes a minute, or below 0.01 SOL. The vault and the accounts are read in separate calls, so a proof landing between them

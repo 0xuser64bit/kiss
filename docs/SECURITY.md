@@ -80,8 +80,11 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
   price touched. Our keeper proves from every Pyth price it sees and anyone can prove too (the CLI,
   or the cover's page); the grace period is 10 minutes by default. Keyless, it sees only the
   cluster's sponsored push feed: every ~5 s on mainnet but ~5 minutes on devnet, where a briefer
-  touch can go unproven. With a Pyth API key it sees every Hermes tick, and anyone can prove from a
-  historical update.
+  touch can go unproven. With a Pyth API key it sees every Hermes tick, and its sweep re-checks
+  from Pyth's signed history every second it didn't check live (a restart, a dropped stream, a
+  proof that failed to land), so only a keeper down for the whole grace period, or Pyth's history
+  being unavailable, can still lose a touch. Anyone can find and prove a touch from history with
+  `cli.ts prove --scan`.
 - **Tick granularity.** Only published Pyth aggregate ticks count. An exchange wick between ticks
   doesn't.
 - **One tick is enough.** A single signed tick can trip a cover. Pyth's aggregation and our

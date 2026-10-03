@@ -1,6 +1,6 @@
 // Runs the keeper (PROTOCOL.md §9): pnpm dev:keeper
 import { createServer } from 'node:http';
-import { FEEDS } from '@kiss/sdk';
+import { BENCHMARKS_URL, FEEDS } from '@kiss/sdk';
 import { env, envNumber, logger, readKeypair } from '@kiss/sdk/node';
 import { Connection, PublicKey } from '@solana/web3.js';
 import { startKeeper } from './keeper.ts';
@@ -34,6 +34,7 @@ const keeper = startKeeper({
   hermes: apiKey
     ? { baseUrl: env('PYTH_HERMES_URL', 'https://pyth.dourolabs.app/hermes'), apiKey }
     : undefined,
+  benchmarks: apiKey ? { baseUrl: env('PYTH_BENCHMARKS_URL', BENCHMARKS_URL), apiKey } : undefined,
   log,
 });
 

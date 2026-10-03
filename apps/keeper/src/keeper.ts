@@ -1,6 +1,7 @@
 // The keeper loop (PROTOCOL.md §9): watch armed covers, prove touches from each new price update,
 // settle expiries, and check solvency. Stateless (ADR 0010): everything rebuilds from chain.
 import {
+  benchmarksRange,
   CLOCK_SYSVAR,
   type CoverAccount,
   coverFilters,
@@ -31,10 +32,15 @@ import {
   type Watched,
 } from './plan.ts';
 import { postAndProve, receiverFor } from './pyth-post.ts';
+import { createSweeper } from './sweep.ts';
 
 /** Below this the keeper warns every cycle; below NO_FEES_SOL it can't prove, and /health says so. */
 const LOW_FEES_SOL = 0.05;
 const NO_FEES_SOL = 0.01;
+/** After a failed proof a cover rests this long, doubling to the cap, so a payout that can't land
+ * (a frozen USDC account, an empty fee wallet) doesn't cost a post on every Hermes tick. */
+const BACKOFF_MS = 5_000;
+const BACKOFF_CAP_MS = 600_000;
 
 export interface KeeperConfig {
   connection: Connection;
@@ -46,6 +52,8 @@ export interface KeeperConfig {
   batch: number;
   priorityMicroLamports: number;
   hermes?: Hermes;
+  /** Benchmarks, with the same key: turns on the sweep (PROTOCOL.md §9). */
+  benchmarks?: Hermes;
   log: Logger;
 }
 
@@ -57,13 +65,20 @@ export interface KeeperHealth {
   lastTickAgeMs: number;
   /** Since the last successful chain cycle (covers, clock and solvency read). */
   lastCycleAgeMs: number;
-  lastProof: { signature: string; covers: string[]; at: string } | null;
+  lastProof: {
+    signature: string;
+    covers: string[];
+    at: string;
+    origin: 'live' | 'history';
+  } | null;
   lastSettle: { signature: string; covers: string[]; at: string } | null;
   lastError: { message: string; at: string } | null;
   solvent: boolean | null;
   /** The keeper pays every proof's and settlement's fee; null before the first read. */
   feeBalanceSol: number | null;
   priceSource: 'hermes' | 'push-feed';
+  /** Unchecked seconds across armed covers; null without a Pyth key (no sweep). */
+  sweep: { backlogSecs: number } | null;
 }
 
 export function startKeeper(c: KeeperConfig) {
@@ -79,7 +94,7 @@ export function startKeeper(c: KeeperConfig) {
   let lastTickAt = Date.now();
   let lastCycleAt = Date.now();
   let shortfall = false;
-  const health: Omit<KeeperHealth, 'ok' | 'lastTickAgeMs' | 'lastCycleAgeMs'> = {
+  const health: Omit<KeeperHealth, 'ok' | 'lastTickAgeMs' | 'lastCycleAgeMs' | 'sweep'> = {
     keeper: c.keypair.publicKey.toBase58(),
     watched: 0,
     lastProof: null,
@@ -104,6 +119,8 @@ export function startKeeper(c: KeeperConfig) {
       if (Date.now() - at > 60_000) announced.delete(key);
       else if (!armed.has(key)) armed.set(key, w);
     }
+    for (const w of armed.values()) sweeper?.watch(w);
+    sweeper?.retain(new Set(armed.keys()));
     health.watched = armed.size;
     // One read for the clock, the vault and the keeper's own balance; the makers beside it.
     // SECURITY.md, operational checks: vault ≥ Σ free + Σ armed payouts (≥: anyone can send USDC in).
@@ -137,9 +154,23 @@ export function startKeeper(c: KeeperConfig) {
       armed.delete(w.address.toBase58());
       announced.delete(w.address.toBase58());
       inFlight.delete(w.address.toBase58());
+      resting.delete(w.address.toBase58());
     }
+    sweeper?.retain(new Set(armed.keys()));
     health.watched = armed.size;
   }
+
+  // Covers resting after a failed proof, until the time in `until`.
+  const resting = new Map<string, { until: number; wait: number }>();
+  const busy = (w: Watched) => {
+    const key = w.address.toBase58();
+    return inFlight.has(key) || (resting.get(key)?.until ?? 0) > Date.now();
+  };
+  const rest = (w: Watched) => {
+    const key = w.address.toBase58();
+    const wait = Math.min((resting.get(key)?.wait ?? BACKOFF_MS / 2) * 2, BACKOFF_CAP_MS);
+    resting.set(key, { until: Date.now() + wait, wait });
+  };
 
   async function settleDue() {
     const due = coversToSettle(armed.values(), now()).filter(
@@ -172,14 +203,21 @@ export function startKeeper(c: KeeperConfig) {
     }
   }
 
-  /** Proves every cover `tick` trips, with the account at `priceUpdate` or by posting `data`. */
-  async function onTick(tick: PriceTick, source: { account: PublicKey } | { data: string[] }) {
-    const tripped = coversTrippedBy(tick, armed.values(), now()).filter(
-      (w) => !inFlight.has(w.address.toBase58()),
-    );
-    for (const w of tripped) inFlight.add(w.address.toBase58());
-    const prove = async (group: Watched[]) => {
-      const covers = group.map((w) => w.address.toBase58());
+  /**
+   * Proves `covers` with `tick`, read from the account at `priceUpdate` or posted from `data`, in
+   * batches. Resolves to the covers whose proof failed for a reason other than someone else's
+   * proof: they rest a while, and the sweep re-checks the second.
+   */
+  async function prove(
+    tick: PriceTick,
+    source: { account: PublicKey } | { data: string[] },
+    covers: Watched[],
+    origin: 'live' | 'history',
+  ): Promise<Watched[]> {
+    const failed: Watched[] = [];
+    for (const w of covers) inFlight.add(w.address.toBase58());
+    const send1 = async (group: Watched[]) => {
+      const keys = group.map((w) => w.address.toBase58());
       let signatures: string[];
       if ('account' in source) {
         const ixs = await proofInstructions(
@@ -203,26 +241,66 @@ export function startKeeper(c: KeeperConfig) {
         );
       }
       const signature = signatures.at(-1) ?? '';
-      health.lastProof = { signature, covers, at: new Date().toISOString() };
-      c.log.info('proved', { signature, covers, price: tick.price, publishTime: tick.publishTime });
+      health.lastProof = { signature, covers: keys, at: new Date().toISOString(), origin };
+      c.log.info('proved', {
+        signature,
+        covers: keys,
+        price: tick.price,
+        publishTime: tick.publishTime,
+        origin,
+      });
       forget(group);
     };
     try {
-      await sendInBatches(tripped, c.batch, prove, (group, e) => {
+      await sendInBatches(covers, c.batch, send1, (group, e) => {
         const logs = (e as { logs?: string[] }).logs;
-        // Someone else proved it, or a push feed moved on before the transaction landed: normal.
-        if (isNotArmed(logs, e)) forget(group);
-        else
-          c.log.warn('prove_failed', {
-            covers: group.map((w) => w.address.toBase58()),
-            message: (e as Error).message,
-            logs: logs?.slice(-4),
-          });
+        // Someone else proved it: normal.
+        if (isNotArmed(logs, e)) {
+          forget(group);
+          return;
+        }
+        failed.push(...group);
+        // A push feed that moved on before the transaction landed is a race, not a fault.
+        const raced = /NotCrossed|OutsideWindow|"Custom":60(26|29)/.test(
+          `${JSON.stringify(e ?? '')} ${(logs ?? []).join('\n')}`,
+        );
+        if (!raced) for (const w of group) rest(w);
+        c.log.warn('prove_failed', {
+          covers: group.map((w) => w.address.toBase58()),
+          origin,
+          message: (e as Error).message,
+          logs: logs?.slice(-4),
+        });
       });
     } finally {
-      for (const w of tripped) inFlight.delete(w.address.toBase58());
+      for (const w of covers) inFlight.delete(w.address.toBase58());
     }
+    return failed;
   }
+
+  /** Proves every cover `tick` trips, with the account at `priceUpdate` or by posting `data`. */
+  async function onTick(tick: PriceTick, source: { account: PublicKey } | { data: string[] }) {
+    const tripped = coversTrippedBy(tick, armed.values(), now()).filter((w) => !busy(w));
+    if (tripped.length === 0) return;
+    const failed = await prove(tick, source, tripped, 'live');
+    sweeper?.onFailedProof(failed, tick.publishTime);
+  }
+
+  // The sweep (PROTOCOL.md §9): with a Pyth key, every second of every armed window is checked,
+  // live or afterwards from Benchmarks, so a restart or a dropped stream can't cost a payout.
+  const benchmarks = c.benchmarks;
+  const sweeper = benchmarks
+    ? createSweeper({
+        fetchRange: (feedId, from, seconds) => benchmarksRange(benchmarks, [feedId], from, seconds),
+        prove: async (update, tick, covers) => {
+          const ready = covers.filter((w) => !busy(w));
+          const failed = await prove(tick, { data: update.data }, ready, 'history');
+          return [...failed, ...covers.filter((w) => !ready.includes(w))];
+        },
+        armed: () => [...armed.values()].filter((w) => !busy(w)),
+        now,
+      })
+    : undefined;
 
   // New covers also arrive over a websocket as they're filled, so a touch in a cover's first seconds
   // isn't lost waiting for the next poll. The poll stays the source of truth; if the RPC has no
@@ -236,6 +314,7 @@ export function startKeeper(c: KeeperConfig) {
         const w = { address: accountId, cover };
         armed.set(accountId.toBase58(), w);
         announced.set(accountId.toBase58(), { w, at: Date.now() });
+        sweeper?.watch(w);
         health.watched = armed.size;
       } catch (e) {
         c.log.warn('cover_notification', { message: (e as Error).message });
@@ -286,12 +365,32 @@ export function startKeeper(c: KeeperConfig) {
       c.feeds,
       (update: HermesUpdate) => {
         lastTickAt = Date.now();
-        for (const tick of update.ticks) void onTick(tick, { data: update.data });
+        for (const tick of update.ticks) {
+          // Covers mid-proof or resting skip this tick: it stays unchecked for them.
+          const skipped = [...armed.values()].filter(
+            (w) => w.cover.feedId === tick.feedId && busy(w),
+          );
+          void onTick(tick, { data: update.data });
+          sweeper?.onLiveTick(tick.feedId, tick.publishTime, armed.values(), skipped);
+        }
       },
       (e) => c.log.warn('hermes', { message: e.message }),
       abort.signal,
     );
   }
+
+  // One Benchmarks request at most every 1.2 s: within Pyth's 10 per 10 s per IP.
+  let sweepTimer: NodeJS.Timeout | undefined;
+  const sweep = async () => {
+    let worked = false;
+    try {
+      worked = (await sweeper?.step()) ?? false;
+    } catch (e) {
+      c.log.warn('sweep', { message: (e as Error).message });
+    }
+    if (!abort.signal.aborted) sweepTimer = setTimeout(sweep, worked ? 1_200 : 5_000);
+  };
+  if (sweeper) sweepTimer = setTimeout(sweep, 5_000);
 
   return {
     /** Unhealthy when insolvent, or when prices or chain reads have failed for a minute. */
@@ -303,7 +402,13 @@ export function startKeeper(c: KeeperConfig) {
         lastTickAgeMs < 60_000 &&
         lastCycleAgeMs < 60_000 &&
         (health.feeBalanceSol ?? 1) >= NO_FEES_SOL;
-      return { ...health, ok, lastTickAgeMs, lastCycleAgeMs };
+      return {
+        ...health,
+        ok,
+        lastTickAgeMs,
+        lastCycleAgeMs,
+        sweep: sweeper ? { backlogSecs: sweeper.backlog() } : null,
+      };
     },
     watched(): CoverAccount[] {
       return [...armed.values()].map((w) => w.cover);
@@ -313,6 +418,7 @@ export function startKeeper(c: KeeperConfig) {
       unwatch();
       void c.connection.removeProgramAccountChangeListener(subscription);
       for (const t of timers) clearInterval(t);
+      clearTimeout(sweepTimer);
     },
   };
 }

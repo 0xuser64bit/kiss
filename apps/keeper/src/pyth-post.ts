@@ -2,7 +2,7 @@
 // receiver in the flavour the program checks, then prove against the posted account in the same
 // flow, and close the update account to reclaim its rent.
 //
-// Needs PYTH_API_KEY. Unverified on a live cluster until the owner provides the key (STATUS O-1);
+// Needs PYTH_API_KEY. Proven on devnet with the owner's key (STATUS, M2 gate: e2e runs 7 and 8);
 // the receiver SDK's own API and program ids were checked against its source (RESEARCH.md §2).
 
 import { createRequire } from 'node:module';
@@ -16,7 +16,7 @@ import type {
   Transaction,
   VersionedTransaction,
 } from '@solana/web3.js';
-import { proofInstructions } from './chain.ts';
+import { proofInstructions, send } from './chain.ts';
 import type { Watched } from './plan.ts';
 
 // The package's ESM build deep-imports jito-ts without file extensions, which Node's ESM loader
@@ -79,7 +79,19 @@ export async function postAndProve(
   const txs = await builder.buildVersionedTransactions({
     computeUnitPriceMicroLamports: priorityMicroLamports,
   });
-  return sendInOrder(connection, keypair, txs);
+  try {
+    return await sendInOrder(connection, keypair, txs);
+  } catch (e) {
+    // The closes ride in the last transaction, after the proof: when an earlier one fails, the
+    // encoded VAA and the price-update account stay open with the keeper's rent in them, every
+    // failed attempt. Close what was posted, one account at a time (some may not exist).
+    for (const { instruction } of builder.closeInstructions) {
+      await send(connection, keypair, [instruction], priorityMicroLamports, 50_000).catch(
+        () => undefined,
+      );
+    }
+    throw e;
+  }
 }
 
 /**
