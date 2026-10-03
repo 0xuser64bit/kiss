@@ -21,9 +21,9 @@ function introAlreadyPlayed(): boolean {
 }
 
 /**
- * Every full page load opens on the wordmark: a liner draws the lips out of the dark, the
+ * Every full page load opens on the mark: a liner draws the lips out of the dark, the
  * colour swipes on and the lips kiss, all in CSS from the first paint, so it never waits for
- * JavaScript. Once the page has hydrated, the wordmark docks in the header as the curtain lifts;
+ * JavaScript. Once the page has hydrated, the mark docks in the header as the curtain lifts;
  * without JavaScript the curtain simply fades. A click or a key skips to the docking.
  */
 export function Intro() {
@@ -84,26 +84,23 @@ export function Intro() {
       <div className={styles.curtain} />
       <div className={styles.stage}>
         <IntroMark size={96} />
-        <span className={styles.word}>kiss</span>
       </div>
     </div>
   );
 }
 
 /**
- * Docks the intro's wordmark in the header's: the lips and the word each scale and move onto their
- * twin, which stays hidden until they land. The curtain holds for the first third, then lifts.
+ * Docks the intro's mark in the header's: the lips scale and move onto their twin, which stays
+ * hidden until they land. The curtain holds for the first third, then lifts.
  */
 async function handOff(intro: HTMLElement, clock: Animation): Promise<void> {
   clock.cancel();
   intro.style.pointerEvents = 'none';
   const art = intro.querySelector('svg');
-  const word = intro.querySelector<HTMLElement>(`.${styles.word}`);
   const curtain = intro.querySelector<HTMLElement>(`.${styles.curtain}`);
   const target = document.querySelector('header [data-wordmark]');
   const mark = target?.querySelector('svg');
-  const label = target?.querySelector<HTMLElement>(':scope > span');
-  if (!art || !word || !curtain || !mark || !label) {
+  if (!art || !curtain || !mark) {
     await intro.animate({ opacity: [1, 0] }, { duration: 300, fill: 'forwards' }).finished;
     return;
   }
@@ -112,25 +109,12 @@ async function handOff(intro: HTMLElement, clock: Animation): Promise<void> {
   const b = locate(mark, 50, 36.6);
   const box = art.getBoundingClientRect();
   art.style.transformOrigin = `${a.x - box.left}px ${a.y - box.top}px`;
-  const w0 = word.getBoundingClientRect();
-  const w1 = label.getBoundingClientRect();
-  word.style.transformOrigin = '0 0';
   mark.style.visibility = 'hidden';
-  label.style.visibility = 'hidden';
   try {
     await Promise.all([
       art.animate(
         {
           transform: ['none', `translate(${b.x - a.x}px, ${b.y - a.y}px) scale(${b.k / a.k})`],
-        },
-        FLIGHT,
-      ).finished,
-      word.animate(
-        {
-          transform: [
-            'none',
-            `translate(${w1.left - w0.left}px, ${w1.top - w0.top}px) scale(${w1.height / w0.height})`,
-          ],
         },
         FLIGHT,
       ).finished,
@@ -140,10 +124,9 @@ async function handOff(intro: HTMLElement, clock: Animation): Promise<void> {
       ).finished,
     ]);
   } finally {
-    // One task, one frame: the twins appear as the intro goes.
+    // One task, one frame: the twin appears as the intro goes.
     intro.style.visibility = 'hidden';
     mark.style.visibility = '';
-    label.style.visibility = '';
   }
 }
 

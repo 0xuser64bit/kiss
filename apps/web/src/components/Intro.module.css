@@ -1,4 +1,4 @@
-/* The intro: the wordmark at 3.2 times the header's, drawn out of the dark on a curtain of Ground,
+/* The intro: the mark at 3.2 times the header's, drawn out of the dark on a curtain of Ground,
    then docked in the header (Intro.tsx). Without JavaScript the curtain fades at 2 s, after the
    kiss. */
 .intro {
@@ -18,33 +18,12 @@
 
 .stage {
   position: relative;
-  display: flex;
-  align-items: center;
-  /* The header's 9 px, less the loader drawing's wider margin (2 units at 96). */
-  gap: 27px;
+  display: grid;
+  place-items: center;
 }
 
 .stage > :first-child {
   transform: translateY(3px);
-}
-
-.word {
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: 4.8rem;
-  /* The header's optical size, so this is its word scaled up and lands on it exactly. */
-  font-variation-settings: "opsz" 24;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.055em;
-  animation: word 420ms var(--ease) 560ms both;
-}
-
-@keyframes word {
-  from {
-    opacity: 0;
-    transform: translateX(-12px);
-  }
 }
 
 @keyframes leave {
