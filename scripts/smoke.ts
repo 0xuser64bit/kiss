@@ -199,8 +199,11 @@ try {
   if (problems.length) console.error(`  ${problems.join('\n  ')}`);
   process.exitCode = 1;
 } finally {
-  ws?.close();
+  // Close the browser cleanly, so the profile keeps the burner's key; a killed Chrome can lose
+  // localStorage it hasn't flushed.
   const exited = new Promise((r) => chrome.once('exit', r));
-  chrome.kill();
+  ws?.send(JSON.stringify({ id: 1e9, method: 'Browser.close' }));
   await Promise.race([exited, sleep(5_000)]);
+  ws?.close();
+  chrome.kill();
 }
