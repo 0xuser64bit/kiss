@@ -21,7 +21,8 @@
     "dev:web": "pnpm --filter @kiss/web dev",
     "build:web": "pnpm --filter @kiss/web build",
     "dev:local": "node scripts/dev-local.ts",
-    "ops": "node --env-file-if-exists=.env scripts/ops.ts"
+    "ops": "node --env-file-if-exists=.env scripts/ops.ts",
+    "smoke": "node scripts/smoke.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",
