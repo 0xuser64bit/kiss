@@ -120,9 +120,11 @@ armed cover's payout.
 | 180 | `trip_publish_time` | i64 | prove |
 | 188 | `bump` | u8 | fill |
 
-- **Rent.** The buyer pays it: (189 + 128) × 5,080 ≈ 0.00161 SOL at current rates.
-- **Lifetime.** Covers are never closed in the MVP. The PDA's existence is the replay protection for
-  its nonce (ADR 0006).
+- **Rent.** The buyer pays it: 0.00161036 SOL (devnet, 3 Oct 2026), and gets it back with
+  `close_cover` (§4.8).
+- **Lifetime.** A cover lives until its buyer closes it, which is possible only once it is Tripped or
+  Expired and past `window_end + grace` (ADR 0017). While it lives, the PDA is the replay protection
+  for its nonce; after `window_end` no quote with that window can fill again (§4.8).
 - **`memcmp` filters.** Armed covers: `dataSize 189`, discriminator at 0, `[0]` at 163. By buyer:
   offset 40. By maker: offset 8. By feed: offset 72.
 
@@ -415,12 +417,42 @@ Permissionless.
 - The wrong maker account is rejected by seeds.
 - Settling twice, or after a trip → `NotArmed`.
 
+### 4.8 `close_cover()`
+
+The buyer closes a settled cover and takes its rent back (ADR 0017).
+
+| Account | Constraints |
+|---|---|
+| `buyer` | `Signer`, mut; receives the rent |
+| `cover` | mut, `Account<Cover>`, `has_one = buyer` → `Unauthorized`, `close = buyer` |
+
+**Checks.**
+1. `cover.status != Armed` → `CoverArmed`.
+2. `now > cover.window_end + cover.grace_secs` → `GraceNotElapsed`.
+
+**Effects.** The account's lamports go to the buyer and its data is cleared (Anchor's `close`). Log:
+`closed cover=<address>`.
+
+**Why it is safe.** A Tripped or Expired cover holds no escrow, so I1 is unchanged. After
+`window_end`, `fill_quote` rejects any quote with that `window_end` (`WindowTooShort`, since
+`window_end − (now + start delay) < 60`), so the freed address can't be armed again by the old
+signed quote, whatever its `valid_until`. Only the buyer can close: the account is the public record.
+
+**Tests.**
+- A Tripped cover and an Expired cover close after the deadline: the buyer receives exactly the
+  account's lamports and the account is gone.
+- An Armed cover, even past its deadline → `CoverArmed`.
+- At exactly `window_end + grace` → `GraceNotElapsed`; one second later passes.
+- Another signer → `Unauthorized`.
+- The same signed quote filled again after the close fails.
+- A second close fails (the account no longer exists).
+
 ---
 
 ## 5. Invariants
 
-The property test (T-13) drives seeded random sequences of deposit, withdraw, fill, prove, settle
-and clock warps: at least 10,000 steps over at least 50 seeds. After every step it asserts:
+The property test (T-13) drives seeded random sequences of deposit, withdraw, fill, prove, settle,
+close and clock warps: at least 10,000 steps over at least 50 seeds. After every step it asserts:
 
 | # | Invariant |
 |---|---|
@@ -718,7 +750,7 @@ The normative behaviour of `apps/keeper`.
 |---|---|---|
 | 6000 | `Paused` | Fills are paused |
 | 6001 | `NotUpgradeAuthority` | `initialize` signer isn't the program's upgrade authority |
-| 6002 | `Unauthorized` | Signer isn't the admin or the maker's authority |
+| 6002 | `Unauthorized` | Signer isn't the admin, the maker's authority or the cover's buyer |
 | 6003 | `InvalidConfig` | A config value is out of bounds |
 | 6004 | `InvalidAmount` | Zero amount |
 | 6005 | `InsufficientFree` | The maker's free balance is too low |
@@ -748,6 +780,7 @@ The normative behaviour of `apps/keeper`.
 | 6029 | `NotCrossed` | The price doesn't reach the barrier |
 | 6030 | `GraceNotElapsed` | Too early to settle |
 | 6031 | `MathOverflow` | Checked arithmetic failed |
+| 6032 | `CoverArmed` | `close_cover` on a cover that is still Armed |
 
 ---
 

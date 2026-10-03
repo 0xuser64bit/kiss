@@ -2,7 +2,7 @@
 export const KISS_ERRORS = [
   ['Paused', 'Fills are paused'],
   ['NotUpgradeAuthority', "Signer is not the program's upgrade authority"],
-  ['Unauthorized', "Signer is not the admin or the maker's authority"],
+  ['Unauthorized', "Signer is not the admin, the maker's authority or the cover's buyer"],
   ['InvalidConfig', 'A config value is out of bounds'],
   ['InvalidAmount', 'Amount must be greater than zero'],
   ['InsufficientFree', "The maker's free balance is too low"],
@@ -35,6 +35,7 @@ export const KISS_ERRORS = [
   ['NotCrossed', 'Price does not reach the barrier'],
   ['GraceNotElapsed', 'Too early to settle'],
   ['MathOverflow', 'Arithmetic overflow'],
+  ['CoverArmed', 'The cover is still armed'],
 ] as const;
 
 export type KissErrorName = (typeof KISS_ERRORS)[number][0];

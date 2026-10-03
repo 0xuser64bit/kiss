@@ -14,6 +14,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   associatedTokenAddress,
+  type CoverTransaction,
+  closeCoverIx,
+  coverFromTransactions,
   coverPda,
   type Deployment,
   FEEDS,
@@ -27,7 +30,7 @@ import {
   type VerifiedQuote,
   verifyQuote,
 } from '@kiss/sdk';
-import { type Connection, Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { type Connection, Ed25519Program, Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { askMakers, fund, send, solvency, tokenBalance, usd, waitFor } from './lib.ts';
 import { type Stack, startStack, USDC } from './local-stack.ts';
 import { deposit, setPaused, withdraw } from './ops.ts';
@@ -272,6 +275,55 @@ async function main() {
   );
   signatures.settle = await keeperReported('lastSettle');
   await assertSolvent(connection, d, 'after the expiry');
+
+  step('The buyer closes cover 2 and takes its rent back (ADR 0017); its history still tells it');
+  const rent = (await connection.getAccountInfo(cover2))?.lamports ?? 0;
+  const lamports = await connection.getBalance(buyer.publicKey, 'confirmed');
+  signatures.close = await send(connection, buyer, [
+    closeCoverIx(d.programId, cover2, buyer.publicKey),
+  ]);
+  const fee =
+    (
+      await connection.getTransaction(signatures.close, {
+        maxSupportedTransactionVersion: 0,
+        commitment: 'confirmed',
+      })
+    )?.meta?.fee ?? 0;
+  check(rent > 0 && !(await connection.getAccountInfo(cover2)), 'cover 2 is closed');
+  check(
+    (await connection.getBalance(buyer.publicKey, 'confirmed')) === lamports + rent - fee,
+    `the buyer got the ${rent / LAMPORTS_PER_SOL} SOL rent back (less the ${fee}-lamport fee)`,
+  );
+  const txs: CoverTransaction[] = [];
+  for (const { signature } of await connection.getSignaturesForAddress(cover2)) {
+    const tx = await connection.getTransaction(signature, {
+      maxSupportedTransactionVersion: 0,
+      commitment: 'confirmed',
+    });
+    if (!tx?.meta?.logMessages) continue;
+    const keys = tx.transaction.message.getAccountKeys();
+    txs.push({
+      signature,
+      logs: tx.meta.logMessages,
+      ed25519: tx.transaction.message.compiledInstructions
+        .filter((ix) => keys.get(ix.programIdIndex)?.equals(Ed25519Program.programId))
+        .map((ix) => ix.data),
+    });
+  }
+  const rebuilt = coverFromTransactions(cover2, txs)?.cover;
+  check(
+    rebuilt !== undefined &&
+      rebuilt.status === 'expired' &&
+      rebuilt.windowStart === expired.windowStart &&
+      rebuilt.windowEnd === expired.windowEnd &&
+      rebuilt.barrier === expired.barrier &&
+      rebuilt.payout === expired.payout &&
+      rebuilt.premium === expired.premium &&
+      rebuilt.buyer.equals(expired.buyer) &&
+      rebuilt.maker.equals(expired.maker),
+    'the closed cover rebuilds from its transactions, terms and outcome exact',
+  );
+  await assertSolvent(connection, d, 'after the close');
 
   clearInterval(pumping);
   console.log('\nE2E green. Signatures (local validator):');

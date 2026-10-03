@@ -7,7 +7,7 @@ pub enum KissError {
     Paused,
     #[msg("Signer is not the program's upgrade authority")]
     NotUpgradeAuthority,
-    #[msg("Signer is not the admin or the maker's authority")]
+    #[msg("Signer is not the admin, the maker's authority or the cover's buyer")]
     Unauthorized,
     #[msg("A config value is out of bounds")]
     InvalidConfig,
@@ -67,4 +67,6 @@ pub enum KissError {
     GraceNotElapsed,
     #[msg("Arithmetic overflow")]
     MathOverflow,
+    #[msg("The cover is still armed")]
+    CoverArmed,
 }

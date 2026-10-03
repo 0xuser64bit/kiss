@@ -8,6 +8,37 @@
   },
   "instructions": [
     {
+      "name": "close_cover",
+      "discriminator": [
+        115,
+        92,
+        43,
+        55,
+        154,
+        20,
+        118,
+        183
+      ],
+      "accounts": [
+        {
+          "name": "buyer",
+          "docs": [
+            "Paid the rent at the fill, and gets it back."
+          ],
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "cover"
+          ]
+        },
+        {
+          "name": "cover",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "fill_quote",
       "discriminator": [
         12,
@@ -593,7 +624,7 @@
     {
       "code": 6002,
       "name": "Unauthorized",
-      "msg": "Signer is not the admin or the maker's authority"
+      "msg": "Signer is not the admin, the maker's authority or the cover's buyer"
     },
     {
       "code": 6003,
@@ -739,6 +770,11 @@
       "code": 6031,
       "name": "MathOverflow",
       "msg": "Arithmetic overflow"
+    },
+    {
+      "code": 6032,
+      "name": "CoverArmed",
+      "msg": "The cover is still armed"
     }
   ],
   "types": [
@@ -796,8 +832,9 @@
     {
       "name": "Cover",
       "docs": [
-        "PDA `[b\"cover\", maker authority, nonce as u64 LE]`, 189 bytes. Never closed in the MVP: its",
-        "existence is the replay protection for the quote's nonce (ADR 0006)."
+        "PDA `[b\"cover\", maker authority, nonce as u64 LE]`, 189 bytes. Lives until its buyer closes it",
+        "after it settles and its proof deadline passes (ADR 0017); until then its existence is the",
+        "replay protection for the quote's nonce."
       ],
       "type": {
         "kind": "struct",

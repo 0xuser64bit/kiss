@@ -5,6 +5,7 @@ export * from './constants.ts';
 export * from './ed25519.ts';
 export * from './errors.ts';
 export * from './fill.ts';
+export * from './history.ts';
 export * from './instructions.ts';
 export * from './pda.ts';
 export * from './price.ts';

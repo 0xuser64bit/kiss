@@ -188,3 +188,12 @@ export function settleExpiredIx(programId: PublicKey, cover: PublicKey, makerAut
     withDiscriminator(DISCRIMINATORS.settleExpired, 0).done(),
   );
 }
+
+/** The buyer closes a settled cover past its proof deadline and takes its rent back (ADR 0017). */
+export function closeCoverIx(programId: PublicKey, cover: PublicKey, buyer: PublicKey) {
+  return ix(
+    programId,
+    [meta(buyer, true, true), meta(cover, true)],
+    withDiscriminator(DISCRIMINATORS.closeCover, 0).done(),
+  );
+}

@@ -28,6 +28,7 @@ export const DISCRIMINATORS = {
   fillQuote: fromHex('0c74e1848e4aa7fd'),
   proveTouch: fromHex('b93fa46efb9b5b09'),
   settleExpired: fromHex('bb443928794849a1'),
+  closeCover: fromHex('735c2b379a1476b7'),
   Config: fromHex('9b0caae01efacc82'),
   Maker: fromHex('1fffe83d261cbd93'),
   Cover: fromHex('689da0c16885e44a'),

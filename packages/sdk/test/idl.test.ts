@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Keypair, PublicKey } from '@solana/web3.js';
 import { describe, expect, it } from 'vitest';
 import {
+  closeCoverIx,
   DISCRIMINATORS,
   fillQuoteIx,
   initializeIx,
@@ -42,6 +43,7 @@ describe('SDK conformance with the IDL from anchor build', () => {
       fill_quote: 'fillQuote',
       prove_touch: 'proveTouch',
       settle_expired: 'settleExpired',
+      close_cover: 'closeCover',
     };
     expect(IDL.instructions.map((i) => i.name).sort()).toEqual(Object.keys(names).sort());
     for (const ix of IDL.instructions) {
@@ -71,6 +73,7 @@ describe('SDK conformance with the IDL from anchor build', () => {
       fill_quote: fillQuoteIx(d, key(), key(), key(), 1n),
       prove_touch: proveTouchIx(d, key(), key(), key()),
       settle_expired: settleExpiredIx(d.programId, key(), key()),
+      close_cover: closeCoverIx(d.programId, key(), key()),
     };
     for (const ix of IDL.instructions) {
       const ours = built[ix.name as keyof typeof built];

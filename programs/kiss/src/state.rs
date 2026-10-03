@@ -43,8 +43,9 @@ pub enum CoverStatus {
     Expired,
 }
 
-/// PDA `[b"cover", maker authority, nonce as u64 LE]`, 189 bytes. Never closed in the MVP: its
-/// existence is the replay protection for the quote's nonce (ADR 0006).
+/// PDA `[b"cover", maker authority, nonce as u64 LE]`, 189 bytes. Lives until its buyer closes it
+/// after it settles and its proof deadline passes (ADR 0017); until then its existence is the
+/// replay protection for the quote's nonce.
 #[account]
 #[derive(InitSpace, Debug)]
 pub struct Cover {

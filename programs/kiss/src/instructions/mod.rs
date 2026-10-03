@@ -1,3 +1,4 @@
+pub mod close_cover;
 pub mod fill_quote;
 pub mod initialize;
 pub mod maker_deposit;
@@ -6,6 +7,7 @@ pub mod prove_touch;
 pub mod settle_expired;
 pub mod update_config;
 
+pub use close_cover::*;
 pub use fill_quote::*;
 pub use initialize::*;
 pub use maker_deposit::*;

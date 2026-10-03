@@ -669,6 +669,30 @@ impl Env {
         self.send(&[ix], &settler, &[])
     }
 
+    pub fn close_ix(&self, cover: &Pubkey, buyer: &Pubkey) -> Instruction {
+        Instruction::new_with_bytes(
+            kiss::ID,
+            &kiss::instruction::CloseCover {}.data(),
+            kiss::accounts::CloseCover {
+                buyer: *buyer,
+                cover: *cover,
+            }
+            .to_account_metas(None),
+        )
+    }
+
+    /// Closes `cover` signed by `signer`, with a stranger paying the fee so the signer's lamports
+    /// change by exactly the rent.
+    pub fn close(&mut self, cover: &Pubkey, signer: &Keypair) -> TxResult {
+        let ix = self.close_ix(cover, &signer.pubkey());
+        let payer = self.admin.insecure_clone();
+        self.send(&[ix], &payer, &[signer])
+    }
+
+    pub fn lamports(&self, address: &Pubkey) -> u64 {
+        self.svm.get_account(address).map_or(0, |a| a.lamports)
+    }
+
     /// A maker with `free` deposited and 1,000 USDC to spare in its wallet.
     pub fn maker(&mut self, free: u64) -> User {
         let maker = self.user(free + 1_000 * USDC);

@@ -46,4 +46,8 @@ pub mod kiss {
     pub fn settle_expired(ctx: Context<SettleExpired>) -> Result<()> {
         instructions::settle_expired::handler(ctx)
     }
+
+    pub fn close_cover(ctx: Context<CloseCover>) -> Result<()> {
+        instructions::close_cover::handler(ctx)
+    }
 }

@@ -1,13 +1,13 @@
-//! PROTOCOL.md §5: seeded random sequences of deposit, withdraw, fill, prove, settle and clock
-//! warps, with I1–I6 asserted after every step against an exact model.
+//! PROTOCOL.md §5: seeded random sequences of deposit, withdraw, fill, prove, settle, close and
+//! clock warps, with I1–I6 asserted after every step against an exact model.
 //!
 //! `KISS_INVARIANT_SEEDS` and `KISS_INVARIANT_STEPS` override the defaults (64 × 200 = 12,800
 //! steps; the M1 gate needs at least 10,000 steps over at least 50 seeds). A failure prints the
 //! seed and step so it can be replayed.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use anchor_lang::prelude::Pubkey;
+use anchor_lang::{error::ErrorCode, prelude::Pubkey};
 use kiss::{
     errors::KissError,
     state::{Cover, CoverStatus, Direction},
@@ -55,6 +55,8 @@ struct World {
     free: Vec<u64>,
     buyer_usdc: Vec<u64>,
     status: HashMap<Pubkey, CoverStatus>,
+    /// Covers their buyer has closed (ADR 0017): settled, and gone from chain.
+    closed: HashSet<Pubkey>,
     /// I4: every change to a maker's free balance, by kind.
     flows: Vec<[u64; 4]>,
 }
@@ -93,6 +95,7 @@ impl World {
             buyers,
             covers: vec![],
             status: HashMap::new(),
+            closed: HashSet::new(),
         }
     }
 
@@ -106,7 +109,8 @@ impl World {
             15..=24 => self.withdraw(rng),
             25..=54 => self.fill(rng),
             55..=79 => self.prove(rng),
-            80..=89 => self.settle(rng),
+            80..=87 => self.settle(rng),
+            88..=92 => self.close(rng),
             _ => {
                 let secs = if rng.chance(10) {
                     rng.range(3_600, 20_000)
@@ -267,6 +271,10 @@ impl World {
         ));
         let buyer_usdc = self.buyers[c.buyer].usdc;
         let result = self.env.prove(&c.address, &update, &buyer_usdc);
+        if self.closed.contains(&c.address) {
+            expect_anchor(&result, ErrorCode::AccountNotInitialized);
+            return;
+        }
 
         let status = self.status[&c.address];
         let expected = if status != CoverStatus::Armed {
@@ -307,6 +315,15 @@ impl World {
                 self.env.set_time(deadline + rng.range(0, 2));
             }
         }
+        if self.closed.contains(&c.address) {
+            let ix = self.env.settle_ix(&c.address, &cover.maker);
+            let payer = self.env.admin.insecure_clone();
+            expect_anchor(
+                &self.env.send(&[ix], &payer, &[]),
+                ErrorCode::AccountNotInitialized,
+            );
+            return;
+        }
         let result = self.env.settle(&c.address);
         let expected = if self.status[&c.address] != CoverStatus::Armed {
             Err(KissError::NotArmed)
@@ -320,6 +337,48 @@ impl World {
             self.status.insert(c.address, CoverStatus::Expired);
             self.free[c.maker] += cover.payout;
             self.flows[c.maker][SETTLE] += cover.payout;
+        }
+    }
+
+    /// The buyer (or now and then someone else) closes a cover to take its rent back.
+    fn close(&mut self, rng: &mut Rng) {
+        let Some(i) = self.pick(rng) else { return };
+        let c = &self.covers[i];
+        let (address, owner, cover) = (c.address, c.buyer, c.terms.clone());
+        if rng.chance(30) {
+            let deadline = Self::deadline(&cover);
+            if self.env.now() <= deadline {
+                self.env.set_time(deadline + rng.range(0, 2));
+            }
+        }
+        let signer = if rng.chance(90) {
+            owner
+        } else {
+            rng.below(self.buyers.len() as u64) as usize
+        };
+        let rent = self.env.lamports(&address);
+        let before = self.env.lamports(&self.buyers[owner].key());
+        let kp = self.buyers[signer].kp.insecure_clone();
+        let result = self.env.close(&address, &kp);
+        if self.closed.contains(&address) {
+            expect_anchor(&result, ErrorCode::AccountNotInitialized);
+            return;
+        }
+        // Anchor checks has_one before the handler runs.
+        let expected = if signer != owner {
+            Err(KissError::Unauthorized)
+        } else if self.status[&address] == CoverStatus::Armed {
+            Err(KissError::CoverArmed)
+        } else if self.env.now() <= Self::deadline(&cover) {
+            Err(KissError::GraceNotElapsed)
+        } else {
+            Ok(())
+        };
+        expect(&result, expected);
+        if expected.is_ok() {
+            self.closed.insert(address);
+            assert_eq!(self.env.lamports(&self.buyers[owner].key()), before + rent);
+            assert!(!self.env.exists(&address));
         }
     }
 
@@ -342,6 +401,17 @@ impl World {
         }
         let mut armed = 0u64;
         for c in &self.covers {
+            if self.closed.contains(&c.address) {
+                // Closed only when settled; nothing of it is left on chain.
+                assert_ne!(
+                    self.status[&c.address],
+                    CoverStatus::Armed,
+                    "closed armed {}",
+                    c.address
+                );
+                assert!(!env.exists(&c.address), "closed {}", c.address);
+                continue;
+            }
             let on_chain = env.cover_state(&c.address);
             // I2: one transition, and only the ones the model made.
             assert_eq!(on_chain.status, self.status[&c.address], "I2 {}", c.address);
