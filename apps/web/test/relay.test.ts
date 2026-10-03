@@ -9,6 +9,7 @@ const open = () =>
     maxInFlight: 10,
     trustProxy: false,
   });
+const KISS = 'KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ';
 const call = (body: unknown) =>
   new Request('http://site/api/rpc', { method: 'POST', body: JSON.stringify(body) });
 
@@ -26,13 +27,19 @@ function upstream(answers: Array<{ status?: number; result?: unknown }>) {
 
 describe('rpcRelay', () => {
   it('is off without an upstream', async () => {
-    const relay = rpcRelay({ url: undefined, limits: open(), log: () => {} });
+    const relay = rpcRelay({ url: undefined, scans: KISS, limits: open(), log: () => {} });
     expect((await relay(call({ id: 1, method: 'getSlot' }))).status).toBe(404);
   });
 
   it('refuses methods the app never sends, and batches', async () => {
     const up = upstream([]);
-    const relay = rpcRelay({ url: 'https://rpc', limits: open(), log: () => {}, fetch: up.fetch });
+    const relay = rpcRelay({
+      url: 'https://rpc',
+      scans: KISS,
+      limits: open(),
+      log: () => {},
+      fetch: up.fetch,
+    });
     const airdrop = await relay(call({ id: 7, method: 'requestAirdrop', params: ['x', 1] }));
     expect(airdrop.status).toBe(400);
     expect(await airdrop.json()).toMatchObject({ id: 7, error: { code: -32601 } });
@@ -40,11 +47,30 @@ describe('rpcRelay', () => {
     expect(up.seen).toEqual([]);
   });
 
+  it('scans only the Kiss program', async () => {
+    const up = upstream([{ result: [] }]);
+    const relay = rpcRelay({
+      url: 'https://rpc',
+      scans: KISS,
+      limits: open(),
+      log: () => {},
+      fetch: up.fetch,
+    });
+    const token = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+    const res = await relay(call({ id: 3, method: 'getProgramAccounts', params: [token, {}] }));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ id: 3, error: { code: -32602 } });
+    const ok = await relay(call({ id: 4, method: 'getProgramAccounts', params: [KISS, {}] }));
+    expect(ok.status).toBe(200);
+    expect(up.seen).toEqual(['getProgramAccounts']);
+  });
+
   it('shares an identical read within a second and answers each caller with its own id', async () => {
     let t = 0;
     const up = upstream([{ result: 42 }, { result: 43 }]);
     const relay = rpcRelay({
       url: 'https://rpc',
+      scans: KISS,
       limits: open(),
       log: () => {},
       fetch: up.fetch,
@@ -63,7 +89,13 @@ describe('rpcRelay', () => {
 
   it('never shares a transaction', async () => {
     const up = upstream([{ result: 'sig1' }, { result: 'sig2' }]);
-    const relay = rpcRelay({ url: 'https://rpc', limits: open(), log: () => {}, fetch: up.fetch });
+    const relay = rpcRelay({
+      url: 'https://rpc',
+      scans: KISS,
+      limits: open(),
+      log: () => {},
+      fetch: up.fetch,
+    });
     const tx = { method: 'sendTransaction', params: ['AQ=='] };
     await relay(call({ id: 1, ...tx }));
     await relay(call({ id: 2, ...tx }));
@@ -75,6 +107,7 @@ describe('rpcRelay', () => {
     const up = upstream([{ status: 429 }]);
     const relay = rpcRelay({
       url: 'https://rpc',
+      scans: KISS,
       limits: open(),
       log: (e) => logged.push(e),
       fetch: up.fetch,

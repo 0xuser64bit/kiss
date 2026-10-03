@@ -41,6 +41,11 @@ const answer = (id: unknown, status: number, code: number, message: string) =>
 export function rpcRelay(o: {
   /** The keyed upstream; unset turns the relay off (404). */
   url: string | undefined;
+  /**
+   * The one program `getProgramAccounts` may scan: Kiss. A scan of another program (SPL Token,
+   * say) costs a provider's quota by the gigabyte, and the app never asks for one.
+   */
+  scans: string;
   limits: Throttle;
   log: (e: unknown) => void;
   fetch?: typeof fetch;
@@ -79,6 +84,9 @@ export function rpcRelay(o: {
     if (!read && !RELAYED_WRITES.has(method))
       return answer(call.id, 400, -32601, 'method not relayed');
     const params = call.params ?? [];
+    if (method === 'getProgramAccounts' && (params as unknown[])[0] !== o.scans) {
+      return answer(call.id, 400, -32602, 'getProgramAccounts is relayed for Kiss only');
+    }
 
     const release = o.limits.acquire(request.headers);
     if (!release) {
