@@ -85,5 +85,9 @@ describe('logger', () => {
     }
     expect(lines.join('')).toContain('request to <redacted> failed');
     expect(lines.join('')).not.toContain('0123456789abcdef');
+    // The same for text shown elsewhere, such as the keeper's public /health.
+    expect(logger('keeper', [url]).redact(`request to ${url} failed`)).toBe(
+      'request to <redacted> failed',
+    );
   });
 });

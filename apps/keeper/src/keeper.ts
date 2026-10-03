@@ -106,7 +106,8 @@ export function startKeeper(c: KeeperConfig) {
   };
   const fail = (event: string, e: unknown, fields: Record<string, unknown> = {}) => {
     const message = (e as Error).message ?? String(e);
-    health.lastError = { message, at: new Date().toISOString() };
+    // /health is public: an RPC error can quote a keyed provider URL (STATUS A3-2, A5-3).
+    health.lastError = { message: c.log.redact(message), at: new Date().toISOString() };
     c.log.error(event, { message, ...fields });
   };
 

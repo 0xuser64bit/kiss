@@ -98,14 +98,20 @@ export function logger(service: string, secrets: ReadonlyArray<string | undefine
     event: string,
     fields: Record<string, unknown> = {},
   ) => {
-    let line = JSON.stringify(
+    const line = JSON.stringify(
       { t: new Date().toISOString(), level, service, event, ...fields },
       (_k, v) => (typeof v === 'bigint' ? v.toString() : v),
     );
-    for (const secret of redact) line = line.replaceAll(secret, '<redacted>');
-    (level === 'error' ? process.stderr : process.stdout).write(`${line}\n`);
+    (level === 'error' ? process.stderr : process.stdout).write(`${scrub(line)}\n`);
+  };
+  const scrub = (text: string) => {
+    let out = text;
+    for (const secret of redact) out = out.replaceAll(secret, '<redacted>');
+    return out;
   };
   return {
+    /** `text` with every secret redacted: for anything shown outside the logs, like /health. */
+    redact: scrub,
     info: (event: string, fields?: Record<string, unknown>) => write('info', event, fields),
     warn: (event: string, fields?: Record<string, unknown>) => write('warn', event, fields),
     error: (event: string, fields?: Record<string, unknown>) => write('error', event, fields),
