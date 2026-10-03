@@ -45,6 +45,10 @@ capped at 10 USDC.
 
 The first run on devnet (1 Oct) tripped its `Up` cover on a real Pyth print, proven keylessly.
 
+To arm a pair on its own, without the rest of the run: `pnpm ops arm --yes` (SOL, 10 bps each side,
+10 minutes, 5 USDC; `--market ETH`, `--bps`, `--minutes`, `--payout` and `--side down` change it).
+It prints each cover's address to open in the app.
+
 Makers normally refuse triggers this close (`too_close`). The demo makers run with
 `MAKER_MIN_DISTANCE_BPS=5`, and the 0.1% triggers are 10 bps away.
 

@@ -10,6 +10,9 @@
 //   pause | resume                     the admin stops or restarts new fills; nothing else changes
 //   create-mint                        a test USDC (tUSDC) mint, 6 decimals, FAUCET_KEYPAIR its authority
 //   mint <USDC> --to <wallet>          mint tUSDC into a wallet's token account (makers, the demo buyer)
+//   arm [--market SOL] [--bps 10]      buy demo covers from the makers (MAKER_URLS) as E2E_BUYER_KEYPAIR:
+//       [--minutes 10] [--payout 5]    a Down --bps under spot and an Up --bps over it, each from
+//       [--side down,up]               the cheaper maker, so a touch can be watched (DEMO.md §3)
 //
 // Reads SOLANA_RPC_URL, KISS_PROGRAM_ID and USDC_MINT; the admin signs with DEPLOYER_KEYPAIR (who
 // also pays for the test-mint commands), a maker with MAKER_KEYPAIR. Anything that sends a
@@ -18,11 +21,18 @@
 import { parseArgs } from 'node:util';
 import {
   associatedTokenAddress,
+  coverPda,
   DEVNET_CONFIG,
   type Deployment,
+  type Direction,
   decodeMint,
+  FEEDS,
+  type FeedSymbol,
+  fetchChainTime,
   fetchConfig,
   fetchMaker,
+  fillInstructions,
+  formatFixedPoint,
   formatUsdc,
   type InitializeArgs,
   initializeIx,
@@ -30,13 +40,15 @@ import {
   makerDepositIx,
   makerWithdrawIx,
   parseUsdc,
+  readPushFeeds,
   TOKEN_PROGRAM_ID,
+  toFixedPoint,
   USDC_DECIMALS,
   updateConfigIx,
 } from '@kiss/sdk';
 import { env, envList, readKeypair } from '@kiss/sdk/node';
 import { Connection, type Keypair, PublicKey } from '@solana/web3.js';
-import { createMint, fund, send, solvency } from './lib.ts';
+import { askMakers, createMint, fund, send, solvency } from './lib.ts';
 
 /** Checks the mint `initialize` would fix forever: classic SPL Token, six decimals (ADR 0014). */
 export async function checkMint(connection: Connection, mint: PublicKey): Promise<void> {
@@ -104,6 +116,75 @@ export async function status(connection: Connection, d: Deployment) {
   return { initialized: true as const, config, ...(await solvency(connection, d)) };
 }
 
+/**
+ * Buys a demo cover per side from the cheapest maker: the trigger `bps` from the live Pyth spot,
+ * a `seconds` window, `payout` USDC. Returns what each side got, or why no maker offered.
+ */
+export async function arm(
+  connection: Connection,
+  d: Deployment,
+  buyer: Keypair,
+  makers: readonly string[],
+  o: { feed: FeedSymbol; bps: number; seconds: number; payout: bigint; sides: Direction[] },
+): Promise<
+  Array<{ side: Direction; trigger: string; cover?: PublicKey; fill?: string; offers: string }>
+> {
+  const spotFeeds = new Connection(
+    process.env.PRICE_RPC_URL?.trim() ||
+      process.env.MAINNET_RPC_URL?.trim() ||
+      'https://api.mainnet-beta.solana.com',
+    'confirmed',
+  );
+  const out = [];
+  for (const side of o.sides) {
+    const tick = (await readPushFeeds(spotFeeds, [FEEDS[o.feed]])).get(FEEDS[o.feed]);
+    if (!tick) throw new Error(`no ${o.feed} price`);
+    const spot = Number(tick.price) * 10 ** tick.expo;
+    const level = spot * (side === 'down' ? 1 - o.bps / 10_000 : 1 + o.bps / 10_000);
+    // Cents, rounded away from spot so the distance is never less than asked.
+    const trigger = (
+      (side === 'down' ? Math.floor(level * 100) : Math.ceil(level * 100)) / 100
+    ).toFixed(2);
+    const now = await fetchChainTime(connection);
+    const request = {
+      buyer: buyer.publicKey.toBase58(),
+      feedId: FEEDS[o.feed],
+      direction: side,
+      barrier: toFixedPoint(trigger, tick.expo).toString(),
+      expo: tick.expo,
+      windowEnd: now + o.seconds,
+      payout: o.payout.toString(),
+    };
+    const answers = await askMakers(makers, request, d, now);
+    const offers = answers
+      .map((a) => `${a.url}: ${a.ok ? `${formatFixedPoint(a.quote.premium, -6)} USDC` : a.reason}`)
+      .join(' · ');
+    const best = answers.find((a) => a.ok);
+    if (!best?.ok) {
+      out.push({ side, trigger, offers });
+      continue;
+    }
+    const fill = await send(
+      connection,
+      buyer,
+      fillInstructions({
+        deployment: d,
+        buyer: buyer.publicKey,
+        message: best.message,
+        signature: best.signature,
+      }),
+    );
+    out.push({
+      side,
+      trigger,
+      cover: coverPda(d.programId, best.quote.maker, best.quote.nonce),
+      fill,
+      offers,
+    });
+  }
+  return out;
+}
+
 const isLocal = (url: string) => ['127.0.0.1', 'localhost'].includes(new URL(url).hostname);
 
 /** A service's /health body, with `ok` false if it can't be reached. */
@@ -128,6 +209,11 @@ async function main() {
       'start-delay': { type: 'string' },
       grace: { type: 'string' },
       to: { type: 'string' },
+      market: { type: 'string', default: 'SOL' },
+      bps: { type: 'string', default: '10' },
+      minutes: { type: 'string', default: '10' },
+      payout: { type: 'string', default: '5' },
+      side: { type: 'string', default: 'down,up' },
     },
   });
   const [command, amount] = positionals;
@@ -265,11 +351,43 @@ async function main() {
       );
       return;
     }
+    case 'arm': {
+      const feed = `${values.market.toUpperCase()}/USD` as FeedSymbol;
+      if (!(feed in FEEDS)) throw new Error(`--market must be one of SOL, ETH, BTC`);
+      const sides = values.side.split(',').map((x) => x.trim()) as Direction[];
+      if (!sides.every((x) => x === 'down' || x === 'up'))
+        throw new Error('--side is down, up or both');
+      const bps = Number(values.bps);
+      const minutes = Number(values.minutes);
+      if (!(bps > 0 && bps < 5_000)) throw new Error('--bps must be between 0 and 5000');
+      if (!(minutes >= 2 && minutes <= 10_080)) throw new Error('--minutes must be 2 to 10080');
+      const payout = parseUsdc(values.payout);
+      const buyer = readKeypair(env('E2E_BUYER_KEYPAIR', '.keys/e2e-buyer.json'));
+      const makers = envList('MAKER_URLS', 'http://127.0.0.1:8787,http://127.0.0.1:8788');
+      if (
+        !confirm(
+          `buy ${sides.join(' and ')} ${feed} covers ${bps} bps from spot, ${minutes} minutes, ${formatUsdc(payout)} USDC payout, as ${buyer.publicKey.toBase58()}`,
+        )
+      )
+        return;
+      for (const r of await arm(connection, d, buyer, makers, {
+        feed,
+        bps,
+        seconds: Math.round(minutes * 60),
+        payout,
+        sides,
+      })) {
+        console.log(`${r.side} at $${r.trigger}: ${r.offers}`);
+        console.log(r.cover ? `  armed ${r.cover.toBase58()} · fill ${r.fill}` : '  not bought');
+      }
+      return;
+    }
     default:
       console.error(
         'usage: pnpm ops status | init --max-payout <USDC> [--max-conf-bps n] [--start-delay s] [--grace s]\n' +
           '                  | deposit <USDC> | withdraw <USDC> | pause | resume\n' +
-          '                  | create-mint | mint <USDC> --to <wallet>   [--yes]',
+          '                  | create-mint | mint <USDC> --to <wallet>\n' +
+          '                  | arm [--market SOL] [--bps 10] [--minutes 10] [--payout 5] [--side down,up]   [--yes]',
       );
       process.exitCode = 2;
   }
