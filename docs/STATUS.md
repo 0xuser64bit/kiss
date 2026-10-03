@@ -12,11 +12,12 @@ Updated every session (`/status`). Newest first within each section. The Session
   keeper stopped through two touches); `close_cover` and "Reclaim rent"; a closed cover's page read
   from its transactions; per-cover social cards; a cover as a Blink (Solana Action); the public
   ledger with priced-versus-touched bands; maker B pricing each horizon with the volatility it
-  expects there; `pnpm smoke` (a real purchase on the live site, no dependency) and `pnpm ops arm`.
+  expects there; any wallet's Jupiter positions on the ticket (read-only); `pnpm smoke` (a real
+  purchase on the live site, no dependency) and `pnpm ops arm`.
   Audit 5: eight findings fixed, the worst that extension wallets sent every transaction to mainnet
   since the relay (A5-8); also the relay's scans, maker B's pricing, the keeper's /health key leak,
   and a retry storm and leaked rent in the keeper's live path.
-- **Next (the owner):** push `main` (O-9, 20 commits since `2be18d1`). By hand: buy a cover with
+- **Next (the owner):** push `main` (O-9, about 30 commits since `2be18d1`). By hand: buy a cover with
   Phantom (M4 row 4). Confirm the Pyth key lasts until 23 Oct (the sweep and the stream need it).
   Review the README's AI disclosure (O-10). Record the videos (O-11) with `pnpm ops arm` for a live
   touch. The hackathon: registration, the submission.
@@ -157,6 +158,7 @@ check. Agent: `program` = program-engineer, `offchain` = offchain-engineer, `web
 | T-46 | S | Close settled covers and refund the rent (S-5, ADR 0017); a closed cover's page from its transactions | T-12 | lead | LiteSVM and invariant tests; a close on devnet for exactly the rent | done · `0a01b68`, `15babeb`; upgrade `2fC4HXT9…`; close `5xTQgxXV…` |
 | T-47 | M4 | Per-cover social cards and titles | T-28 | lead | The card renders for tripped and armed covers | done · `6c60940`, `e680194` |
 | T-48 | M5 | `pnpm ops arm`: a demo pair to watch resolve | T-21 | lead | Arms on devnet | done · `0334e2f` |
+| T-49 | M4 | Read any wallet's Jupiter positions on the ticket (form or `?wallet=`), read-only; the cover still bought by the connected wallet | T-27 | lead | A public mainnet position fills the ticket | done · `830f635`; a real 28x SOL long, liquidation $115.50, on the live API |
 
 **Stretch, only after the M4 gate:** S-1 Phoenix positions (Hawkeye) · S-2 auto-rescue into Phoenix
 margin (Rise CPI) · ~~S-3 a Blink for a cover~~ (T-44) · S-4 a two-tick or TWAP trip rule · ~~S-5
