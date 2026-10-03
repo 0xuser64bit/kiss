@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { INTRO_COOKIE } from '@/lib/config';
 import { IntroMark } from './Brand';
 import styles from './Intro.module.css';
 
@@ -11,22 +10,31 @@ const HANDOFF_AT = 1340;
 const FADE_AT = 2000;
 const FLIGHT = { duration: 640, easing: 'cubic-bezier(0.6, 0, 0.2, 1)', fill: 'forwards' } as const;
 
+// A client navigation can remount this layout. The flag lives on the window, so that remount
+// does not replay the splash; a refresh gets a new window and plays it again. Set in a frame, not
+// during render, so a strict-mode remount still gets to play.
+const INTRO_PLAYED = '__kissIntroPlayed';
+type IntroWindow = Window & { [INTRO_PLAYED]?: boolean };
+
+function introAlreadyPlayed(): boolean {
+  return typeof window !== 'undefined' && (window as IntroWindow)[INTRO_PLAYED] === true;
+}
+
 /**
- * The first page of a visit opens on the wordmark: a liner draws the lips out of the dark, the
+ * Every full page load opens on the wordmark: a liner draws the lips out of the dark, the
  * colour swipes on and the lips kiss, all in CSS from the first paint, so it never waits for
  * JavaScript. Once the page has hydrated, the wordmark docks in the header as the curtain lifts;
- * without JavaScript the curtain simply fades. A click or a key skips to the docking. The layout
- * renders it once per browser session.
+ * without JavaScript the curtain simply fades. A click or a key skips to the docking.
  */
 export function Intro() {
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState(introAlreadyPlayed);
   const ref = useRef<HTMLDivElement>(null);
   const flying = useRef(false);
 
   useEffect(() => {
-    // A session cookie, so the server can leave the intro out of every later page this visit.
-    // biome-ignore lint/suspicious/noDocumentCookie: the Cookie Store API isn't in every browser yet
-    document.cookie = `${INTRO_COOKIE}=1; path=/; SameSite=Lax`;
+    const frame = requestAnimationFrame(() => {
+      (window as IntroWindow)[INTRO_PLAYED] = true;
+    });
     const intro = ref.current;
     // The fallback fade on the root started with the first frame: it is the intro's clock.
     const clock = intro?.getAnimations()[0];
@@ -57,7 +65,10 @@ export function Intro() {
     timer = window.setTimeout(fly, Math.max(0, HANDOFF_AT - elapsed));
     window.addEventListener('pointerdown', skip);
     window.addEventListener('keydown', skip);
-    return stop;
+    return () => {
+      cancelAnimationFrame(frame);
+      stop();
+    };
   }, []);
 
   if (done) return null;

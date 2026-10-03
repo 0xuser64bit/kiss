@@ -1,12 +1,11 @@
 import type { Metadata, Viewport } from 'next';
 import { Bricolage_Grotesque, Geist, Geist_Mono } from 'next/font/google';
-import { cookies, headers } from 'next/headers';
+import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import { Footer } from '@/components/Footer';
 import { ClusterBanner, Header } from '@/components/Header';
 import { Intro } from '@/components/Intro';
 import { Providers } from '@/components/Providers';
-import { INTRO_COOKIE } from '@/lib/config';
 import './globals.css';
 
 const geist = Geist({ subsets: ['latin'], variable: '--font-geist', display: 'swap' });
@@ -52,7 +51,6 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Reading the request makes every page render per request, so the proxy's CSP nonce applies.
   await headers();
-  const introSeen = (await cookies()).has(INTRO_COOKIE);
   return (
     <html
       lang="en"
@@ -61,7 +59,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <body>
         <Providers>
-          {introSeen ? null : <Intro />}
+          <Intro />
           <a className="visually-hidden" href="#main">
             Skip to content
           </a>

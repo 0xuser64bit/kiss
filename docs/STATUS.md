@@ -10,7 +10,8 @@ Updated every session (`/status`). Newest first within each section. The Session
   page, the cover desk as two equal panels, a 10-minute window and "Watch one pay out". Browsers
   read devnet through a server-side relay to the owner's Helius key (O-15). Covers bought through
   the new UI tripped and paid on screen, locally and on the live site. Services unchanged on the
-  owner's VM. Session 6 redrew the mark, the loader and the intro, and deployed them.
+  owner's VM. Session 6 redrew the mark, the loader and the intro, and deployed them. The intro
+  plays on every full page load again (3 Oct): the lipstick splash, then it docks in the header.
 - **Next (the owner):** push `main` (O-9). By hand: buy a cover with Phantom (M4). Confirm the Pyth
   key lasts until 23 Oct. Optionally point the services' `SOLANA_RPC_URL` at Helius too (their next
   VM deploy). The hackathon: registration, the videos, the submission.
@@ -264,6 +265,7 @@ When a document turns out to be wrong, fix it in the same commit and add a row.
 
 | Date | Doc and section | Was | Now | Evidence |
 |---|---|---|---|---|
+| 3 Oct | apps/web/DESIGN.md → The intro | The intro plays once per session, skipped when the server sees the `kiss-intro` cookie | Every full page load plays the lipstick splash and docks the wordmark in the header. In-app navigation does not replay it. Still none under reduced motion | The owner asked for the splash even though the same drawing is the loader (3 Oct) |
 | 2 Oct | apps/web/DESIGN.md | "The Depth Ladder": flat surfaces with no cards or shadows, a daylight theme, offers posted inside the ladder, pages at 760–1320 px | "The Kiss on the Ladder": one 1240 px frame, cards with a soft lift, dark only, the lips mark and loader, Bricolage Grotesque for display, quotes and the purchase in the ticket | The owner's brief (2 Oct): a landing page, a lips logo and loader, aligned columns, the same margins on every page; the code is the redesign of `21af482`…`d59039b` |
 | 2 Oct | BRIEF.md §1, apps/web/PRODUCT.md | Windows of one hour to seven days; the ticket is the first screen | Ten minutes to seven days (an event print, or a cover to watch resolve); the landing page is the first screen, its instrument opening the ticket | The makers quote 60 s to 30 days (PRICING.md §4); `c293d6e` |
 | 1 Oct | PRICING.md §5, maker B's EWMA | λ = 0.94 on one-minute returns: an 11-minute half-life | λ = 0.998: a 5.8-hour half-life; the λ 0.94 vectors kept as the recursion check, new ones at 0.998 (from the appendix script) | On the live site maker B quoted 0.03 USDC per 10 of payout at σ 30% after a quiet night, maker A 1.57 at σ 65%, for the same 24-hour cover |

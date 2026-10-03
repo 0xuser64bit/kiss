@@ -13,13 +13,6 @@ function key(value: string | undefined, fallback: string): PublicKey {
   }
 }
 
-/**
- * The session cookie that marks the intro as seen, so the server leaves it out of later pages. It
- * lives here, not in Intro.tsx: a value imported from a 'use client' module into a server component
- * is a client reference, not the string.
- */
-export const INTRO_COOKIE = 'kiss-intro';
-
 const cluster = process.env.NEXT_PUBLIC_SOLANA_CLUSTER?.trim();
 export const CLUSTER: Cluster =
   cluster === 'localnet' || cluster === 'mainnet' ? cluster : 'devnet';
