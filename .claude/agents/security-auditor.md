@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-description: Adversarial, read-only security review of Kiss's money path — the Anchor program, the quote codec and Ed25519 handling, the keeper, the makers, and secret handling in the web app — against docs/SECURITY.md and the PROTOCOL.md invariants. Reports findings with concrete exploit scenarios and the test that would prove each fix; never edits tracked files. Use via /audit, at the M1 and M5 gates, and after any change to on-chain code or the quote format.
+description: Adversarial, read-only security review of Kiss's money path — the Anchor program, the quote codec and Ed25519 handling, the keeper, the makers, and secret handling in the web app — against docs/SECURITY.md and the PROTOCOL.md invariants. Reports findings with concrete exploit scenarios and the test that would prove each fix; never edits tracked files. Use via /audit, before a deploy, and after any change to on-chain code or the quote format.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---

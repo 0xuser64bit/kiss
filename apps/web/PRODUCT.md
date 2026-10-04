@@ -11,13 +11,11 @@ web
 - **Primary: a perps trader with a live leveraged position** (3–10x on Jupiter Perps; Phoenix later)
   who wants to cover a specific window: overnight, a weekend, an FOMC or CPI print. They arrive
   with a wallet, want to know how likely their liquidation is, and may buy cover in one
-  transaction. The first screen serves this person first (owner, 27 Sep 2026): since 2 Oct it is
-  the landing page, whose live instrument gives the chance of liquidation for a long or short at
-  3x to 20x and opens the ticket (/cover) on those terms.
-- **Makers**: anyone selling fully collateralized tail risk for a premium. During the hackathon,
-  two bots the team runs with different volatility models.
-- **Judges** of the Solana Foundation Perps and Prediction Markets hackathon, scoring "could this be
-  a real app that people will actually use?". They see the same real product, not a separate demo.
+  transaction. The first screen serves this person first: the landing page, whose live instrument
+  gives the chance of liquidation for a long or short at 3x to 20x and opens the ticket (/cover)
+  on those terms.
+- **Makers**: anyone selling fully collateralized tail risk for a premium. Today, two bots with
+  different volatility models.
 
 ## Product Purpose
 
@@ -36,12 +34,12 @@ cover that no maker can default on and anyone can resolve.
 - Resolution is a signed Pyth price anyone can post and anyone can check: no committee, no single
   exchange's candle.
 - No liquidation-cover or guaranteed-stop product was found on Solana or Hyperliquid (absence of
-  evidence, not proof; docs/RESEARCH.md §7).
+  evidence, not proof; docs/RESEARCH.md §5).
 
 ## Operating Context
 
-- Positions are read from **mainnet** (Jupiter Perps); covers run on **devnet** during the hackathon
-  (a capped mainnet canary only with the owner's approval). Every number says where it came from:
+- Positions are read from **mainnet** (Jupiter Perps); covers run on **devnet** until the mainnet
+  preconditions in docs/ROADMAP.md are met. Every number says where it came from:
   mainnet position, devnet cover, or model.
 - Wallets: Phantom, Solflare, Backpack through Wallet Standard.
 - The trader compares two makers' quotes, each valid for about 10 seconds, then signs one
@@ -58,7 +56,7 @@ cover that no maker can default on and anyone can resolve.
   venue liquidation; the UI says so beside the number.
 - Probabilities come from a zero-drift first-passage model with a stated σ; they are labelled as a
   model, never as a forecast.
-- Out of scope (docs/BRIEF.md §4): AMM, pool, perps engine, leverage on covers, a secondary market,
+- Out of scope (docs/ROADMAP.md): AMM, pool, perps engine, leverage on covers, a secondary market,
   event markets, tokens, notifications, a mobile app.
 - Secrets (Pyth API key, mainnet RPC) stay in server route handlers.
 
@@ -66,13 +64,13 @@ cover that no maker can default on and anyone can resolve.
 
 - Name **Kiss**; tagline **"Set a kiss at your liquidation price."**
 - Voice: the wordplay lives in the tagline and the wordmark only. Every control, status, amount and
-  error uses plain trading language (owner, 27 Sep 2026).
+  error uses plain trading language.
 
 ## Evidence on Hand
 
 - The normative specs and golden vectors (docs/PROTOCOL.md, docs/PRICING.md), and the probability
   and premium tables in PRICING.md §6.
-- Market claims with sources in docs/RESEARCH.md §7 (10–11 Oct 2025: $3.21B liquidated in 60 s).
+- Market claims with sources in docs/RESEARCH.md §5 (10–11 Oct 2025: $3.21B liquidated in 60 s).
 - No customers, testimonials, volumes or partners exist; none may be implied.
 
 ## Product Principles
@@ -86,5 +84,5 @@ cover that no maker can default on and anyone can resolve.
 
 ## Accessibility & Inclusion
 
-- Usable at 375 px and by keyboard alone; axe clean on the key pages (M4 gate).
+- Usable at 375 px and by keyboard alone; axe clean on the key pages.
 - Numbers use tabular figures; status never relies on color alone.

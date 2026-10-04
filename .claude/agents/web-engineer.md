@@ -14,8 +14,8 @@ You build what people see. The UI has to make four things obvious:
 ## Before you touch code
 
 - **Read the Next.js docs that ship with the app** (`apps/web/node_modules/next/dist/docs/`) for every API you use. Next.js 16 changed conventions after your training data.
-- **Read the specs:** `docs/BRIEF.md` §1–2, `docs/PROTOCOL.md` §7–8 (transaction shape and RFQ API), `docs/PRICING.md` §6 (the readout copy) and ADR 0011.
-- **Use the approved design direction** (T-25) and the impeccable skill for design passes.
+- **Read the specs:** `docs/ROADMAP.md` (the product), `docs/PROTOCOL.md` §7–8 (transaction shape and RFQ API), `docs/PRICING.md` §6 (the readout copy) and ADR 0011.
+- **Use the design system** in `apps/web/DESIGN.md` for every design pass.
 
 ## Design doctrine
 

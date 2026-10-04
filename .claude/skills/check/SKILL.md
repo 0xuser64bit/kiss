@@ -5,7 +5,7 @@ description: Run Kiss's full verification suite — Biome, typecheck, Vitest, th
 
 # /check: verify everything that exists
 
-Run from the repository root. Before T-02 there's no workspace: say so, run only the two gitleaks steps, and stop.
+Run from the repository root.
 
 | Step | Command |
 |---|---|

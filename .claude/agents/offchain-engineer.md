@@ -1,6 +1,6 @@
 ---
 name: offchain-engineer
-description: Builds Kiss's TypeScript packages and services — packages/pricing, packages/sdk, packages/jupiter, apps/maker, apps/keeper, spike/ and scripts/ — to docs/PROTOCOL.md and docs/PRICING.md, golden vectors first. Use for any TypeScript outside apps/web.
+description: Builds Kiss's TypeScript packages and services — packages/pricing, packages/sdk, packages/jupiter, apps/maker, apps/keeper and scripts/ — to docs/PROTOCOL.md and docs/PRICING.md, golden vectors first. Use for any TypeScript outside apps/web.
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: inherit
 ---
@@ -40,4 +40,4 @@ You build the off-chain half of Kiss: the math, the SDK, the maker bots, the kee
   - Benchmarks allows 10 requests per 10 seconds per IP.
   - One receiver flavour end to end: the posting flow and the program must agree (ADR 0008).
 - **Keeper.** It proves with the exact update that crossed. It never retries past `window_end + grace`. It prepends an idempotent ATA create when the buyer has no USDC account.
-- **Devnet transactions** run only from scripts the owner can read. Nothing here touches mainnet.
+- **Devnet transactions** run only from scripts a maintainer can read. Nothing here touches mainnet.

@@ -5,22 +5,21 @@ moves money: every rule here exists because breaking it can lose a trader's or a
 
 ## Read first, every session
 
-1. **[docs/STATUS.md](docs/STATUS.md).** Where we are, the backlog, gates, and what's waiting on the
-   owner. The SessionStart hook prints its "Now" block.
-2. **[docs/BRIEF.md](docs/BRIEF.md).** The product, scope, milestones and gates. The source of truth
-   for *what* and *why*.
-3. **The spec for the area you're touching.**
+1. **[docs/ROADMAP.md](docs/ROADMAP.md).** The product, its scope, what works today and what comes
+   next. The source of truth for *what* and *why*.
+2. **The spec for the area you're touching.**
    - [PROTOCOL.md](docs/PROTOCOL.md): the program, quote format, RFQ API and keeper (normative).
    - [PRICING.md](docs/PRICING.md): the math and its golden vectors (normative).
    - [SECURITY.md](docs/SECURITY.md): threats → controls → tests.
    - [ARCHITECTURE.md](docs/ARCHITECTURE.md): components, flows, layout.
+   - [OPERATIONS.md](docs/OPERATIONS.md): deploying, hosting and checking a deployment.
    - [adr/](docs/adr/): the decisions.
-4. **[docs/RESEARCH.md](docs/RESEARCH.md)** before relying on any external fact about Pyth, Anchor,
+3. **[docs/RESEARCH.md](docs/RESEARCH.md)** before relying on any external fact about Pyth, Anchor,
    Jupiter or Solana. Anything marked (verify) is unconfirmed.
 
 **When documents disagree**, the precedence is PROTOCOL.md > PRICING.md > SECURITY.md > ADRs >
-BRIEF.md > ARCHITECTURE.md > the rest. Code never silently diverges from a spec: change the spec
-first, in the same commit as the code, and log it in STATUS.md → Corrections.
+ROADMAP.md > ARCHITECTURE.md > the rest. Code never silently diverges from a spec: change the spec
+first, in the same commit as the code.
 
 ## Commands
 
@@ -41,7 +40,7 @@ pnpm e2e:local        # the whole system on an offline Surfpool: race, fill, pro
 pnpm dev:local        # a long-running local stack for the web app; writes apps/web/.env.local
 pnpm ops status       # a deployment's Config and I1; also init, deposit, withdraw, pause, resume,
                       # create-mint, mint, and arm (a demo pair to watch resolve)
-                      # (sends to a non-local cluster only with --yes, and only with the owner's yes)
+                      # (sends to a non-local cluster only with --yes, and only with a maintainer's yes)
 pnpm smoke [url]      # a real purchase through the live web app in headless Chrome (--market ETH)
 pnpm dev:web          # apps/web on :3000
 pnpm build:web        # next build
@@ -50,35 +49,32 @@ gitleaks git . --redact              # secret scan over the history (before ever
 gitleaks git . --redact --pre-commit # secret scan over uncommitted changes
 ```
 
-`pnpm e2e:devnet` is the M2 gate against the running services on devnet (DEMO.md §3): it needs
-their Pyth key for a real touch, since devnet's push feeds move every ~5 minutes.
+`pnpm e2e:devnet` runs against a live deployment's services (OPERATIONS.md → End-to-end checks):
+it needs their Pyth key for a real touch, since devnet's push feeds move every ~5 minutes.
 
 Scripts run with `node --env-file-if-exists=.env <file>.ts`. Node 24 runs TypeScript directly.
 
-## This machine
+## Toolchain
 
-- **Node** v24.21.0 via nvm; **pnpm** 11.24.0.
-- **Rust** 1.98.0 (the repository pins 1.89.0 in `rust-toolchain.toml`); **Solana CLI** 3.1.15
-  (Agave, from the `stable` channel; 3.1.15 was never tagged, so CI pins 3.1.14).
-- **anchor-cli** 1.2.0 (via avm; T-01 done). It builds with platform tools v1.57.
-- **Surfpool** 1.2.1; **gitleaks** 8.30.1; **python3** 3.14 (only for the golden-vector provenance
-  scripts).
-- **Solana CLI config.** `solana config get` points at devnet with `~/.config/solana/id.json`,
-  which is the devnet deployer and upgrade authority.
+- **Node** 24 (`.nvmrc`) and **pnpm** 11.
+- **Rust** pinned in `rust-toolchain.toml` (1.89.0); **Solana CLI** 3.1 (CI pins 3.1.14).
+- **anchor-cli** 1.2.0 (via avm), which needs rustc ≥ 1.91 to build itself.
+- **Surfpool** 1.2.1 for `e2e:local` and `dev:local`; **gitleaks** 8.x; **python3** only for the
+  golden-vector provenance scripts.
 - **Keypair files.** Never read or print one. Use `solana-keygen pubkey <path>` to get an address.
 
-## The session loop (`/next` runs it)
+## The work loop (`/next` runs it)
 
-1. **Orient.** Read STATUS "Now". Take the first backlog row whose dependencies are done, or the one
-   the owner named. If it needs an owner item (O-n), **stop and ask** with the exact steps.
-2. **Read the spec sections** the row cites. If the spec is wrong, ambiguous or silent, fix it or
-   ask. Never improvise money logic in code.
+1. **Orient.** Take the task you were given, or the first item under ROADMAP.md → Before mainnet
+   or Next. If it needs something only a maintainer can do (a key, funds, an approval), **stop and
+   ask** with the exact steps.
+2. **Read the spec sections** it touches. If the spec is wrong, ambiguous or silent, fix it or ask.
+   Never improvise money logic in code.
 3. **Write the failing test first**, from the spec: golden vectors, every listed rejection case,
    exact boundary values.
 4. **Implement the smallest change that passes**, matching the surrounding code.
 5. **Run `/check`.** Everything green, nothing skipped, no assertion weakened.
-6. **Update STATUS.md** (the row, its evidence, Now), then **commit**.
-7. **Gates are stop points.** Fill in the gate table and stop for the owner.
+6. **Update the docs it changes** (the spec, ROADMAP.md when an item ships), then **commit**.
 
 ## Invariants: never weaken one to make a test pass
 
@@ -119,7 +115,7 @@ Scripts run with `node --env-file-if-exists=.env <file>.ts`. Node 24 runs TypeSc
    - `bigint` for u64 and i64;
    - never log a secret;
    - the Pyth API key and RPC keys stay server-side.
-10. **Needs the owner's explicit yes in chat, per action:**
+10. **Needs a maintainer's explicit yes, per action:**
     - a deploy to any cluster;
     - any mainnet transaction;
     - moving SOL or USDC between wallets;
@@ -141,9 +137,9 @@ Scripts run with `node --env-file-if-exists=.env <file>.ts`. Node 24 runs TypeSc
   exact unit.
 - **Release profile.** `overflow-checks = true`.
 
-### TypeScript (`packages/`, `apps/`, `spike/`, `scripts/`)
+### TypeScript (`packages/`, `apps/`, `scripts/`)
 
-These are the Airbag conventions, ADR 0001.
+These conventions are ADR 0001's.
 - **Type rules.** Strict, erasable syntax only: no enums (use `as const` objects), no namespaces, no
   parameter properties. Import local files with the `.ts` extension. No `any`.
 - **Packages.** They export `src/*.ts`; there's no build step. `packages/pricing` stays pure: no I/O,
@@ -167,9 +163,8 @@ These are the Airbag conventions, ADR 0001.
 
 ### Docs
 
-- **A doc that turns out wrong** is fixed in the same commit, with a Corrections row in STATUS.md.
-- **Decisions** get a new ADR; records aren't rewritten. The one exception is ADR 0008 going from
-  Proposed to Accepted, once, at the M0 gate.
+- **A doc that turns out wrong** is fixed in the same commit as the code that shows it.
+- **Decisions** get a new ADR; records aren't rewritten. A new record supersedes an old one.
 - **Never claim something is verified that isn't.**
 
 ## Gotchas
@@ -197,10 +192,8 @@ Details and sources are in docs/RESEARCH.md.
   `--arch v2`; never run a bare `anchor build` for anything you'll test or deploy.
 - **Rent is 5,080 lamports/byte** (live RPC). The docs still say 6,960.
 - **Jupiter Perps** is mainnet-only. The liquidation price isn't stored, so compute it (RESEARCH.md
-  §4). Borrow fees move it over time, and Jupiter's primary oracle is Edge by Chaos Labs, not Pyth.
+  §3). Borrow fees move it over time, and Jupiter's primary oracle is Edge by Chaos Labs, not Pyth.
 - **Devnet faucets are rate-limited.** Iterate on LiteSVM and Surfpool, not devnet.
-- **OrbitFlare's free RPC** lasts one week from launch. Nothing that must work during judging (until
-  23 Oct) may depend on it.
 - **Node doesn't strip types under `node_modules`.** Keep workspace packages under `packages/`.
 - **Wallets may add instructions.** Confirm that nothing lands between Ed25519 and `fill_quote`
   (ADR 0007).
@@ -212,19 +205,18 @@ Details and sources are in docs/RESEARCH.md.
   | Agent | Scope |
   |---|---|
   | `program-engineer` | `programs/` |
-  | `offchain-engineer` | `packages/`, `apps/maker`, `apps/keeper`, `spike/`, `scripts/` |
+  | `offchain-engineer` | `packages/`, `apps/maker`, `apps/keeper`, `scripts/` |
   | `web-engineer` | `apps/web` |
   | `security-auditor` | Read-only review of the money path |
   | `researcher` | Verifies external facts; writes only to RESEARCH.md |
 
-  Give a subagent the backlog row, the spec sections and the acceptance checks. The lead session owns
+  Give a subagent the task, the spec sections and the acceptance checks. The lead session owns
   the result, so read the diff.
 - **Skills:**
-  - `/next [T-nn]`: one backlog item to a verified commit.
+  - `/next [task]`: one task to a verified commit.
   - `/check`: the full verification table.
-  - `/audit [scope]`: a security pass, recorded in STATUS.md.
-  - `/status`: the end-of-session update.
-- **Hooks.** The SessionStart hook prints STATUS "Now", recent commits and uncommitted changes.
+  - `/audit [scope]`: a security review, recorded in SECURITY.md → Review history.
+- **Hooks.** The SessionStart hook prints recent commits and uncommitted changes.
 - **Permissions.** `.claude/settings.json` allows routine build, test, read and git work. Deploys,
   transfers, dependency changes and pushes ask first. Secrets and keypairs can't be read.
 - **Plan mode** before any change to PROTOCOL.md or a new ADR.
@@ -237,8 +229,8 @@ Details and sources are in docs/RESEARCH.md.
     `fix(sdk):`, `feat(pricing):`, `feat(maker):`, `feat(keeper):`, `feat(web):`, `docs(adr):`,
     `ci:`, `chore:`.
   - The body says what was verified.
-  - **No co-author trailer** (the owner's convention, carried over from Airbag).
-  - The history is judged, so commit after every green step.
+  - **No co-author trailer.**
+  - Commit after every green step.
 - **Secret scan.** Run `gitleaks git . --redact` before every push. A public test vector that looks
   like a key gets an inline `gitleaks:allow` with a comment saying what it is.
 - **No secrets, keys or private notes in the repository, ever.** `.env` and `.keys/` are gitignored,

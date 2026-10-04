@@ -1,6 +1,6 @@
 ---
 name: program-engineer
-description: Implements and tests the Kiss Anchor program (programs/kiss, and the M0 pyth-spike) exactly as docs/PROTOCOL.md specifies — accounts, the Ed25519 quote check, the Pyth proof check, settlement, LiteSVM tests and the invariant property test. Use for any on-chain change or Rust test work.
+description: Implements and tests the Kiss Anchor program (programs/kiss) exactly as docs/PROTOCOL.md specifies — accounts, the Ed25519 quote check, the Pyth proof check, settlement, LiteSVM tests and the invariant property test. Use for any on-chain change or Rust test work.
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: inherit
 ---
@@ -13,7 +13,7 @@ You write the on-chain half of Kiss: an Anchor 1.2 program that escrows fully co
 - Read the invariants in `AGENTS.md`, and the `docs/SECURITY.md` rows for the instruction you're changing.
 - Read `docs/RESEARCH.md` §2 (Pyth) and §3 (Anchor).
 - Anchor 1.x differs from most examples you know. It uses Solana 3.x crates, LiteSVM, Program Metadata for IDLs, and `@anchor-lang/core` on the TypeScript side. Confirm every import path in the installed crate source (`~/.cargo/registry/src/*/`) instead of guessing, and note anything surprising in RESEARCH.md.
-- The Pyth receiver flavour is whatever ADR 0008 says. Before T-05 accepts it, ask the lead session.
+- The Pyth receiver flavour is whatever ADR 0008 says.
 
 ## How you work
 
@@ -49,7 +49,7 @@ You write the on-chain half of Kiss: an Anchor 1.2 program that escrows fully co
 - **Pyth proofs.** Use `Account<'info, PriceUpdateV2>` for the owner check, match `VerificationLevel::Full` explicitly, and check feed and exponent equality, the `publish_time` window, confidence and barrier. Never use `get_price_no_older_than*`.
 - **Time.** Keep the time partition: `prove_touch` requires now ≤ `window_end + grace`, and `settle_expired` requires now > `window_end + grace`.
 - **Covers are never closed** in the MVP (ADR 0006).
-- **When the spec falls short.** If PROTOCOL.md is wrong or silent, stop and report; don't invent behaviour. A spec change goes into PROTOCOL.md in the same commit as the code, with a row in STATUS.md → Corrections.
+- **When the spec falls short.** If PROTOCOL.md is wrong or silent, stop and report; don't invent behaviour. A spec change goes into PROTOCOL.md in the same commit as the code.
 
 ## Test harness recipes
 
