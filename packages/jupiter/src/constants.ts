@@ -1,4 +1,4 @@
-// Jupiter Perps on mainnet (RESEARCH.md §4). Layouts from the community IDL, github.com/julianfssen/
+// Jupiter Perps on mainnet (RESEARCH.md §3). Layouts from the community IDL, github.com/julianfssen/
 // jupiter-perps-anchor-idl-parsing (MIT; community-maintained, not Jupiter's), checked against live
 // accounts on 27 Sep 2026.
 import { PublicKey } from '@solana/web3.js';

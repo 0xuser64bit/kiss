@@ -19,7 +19,7 @@ export const PYTH_PUSH_ORACLE: Record<ReceiverFlavour, PublicKey> = {
 export const KISS_RECEIVER_FLAVOUR: ReceiverFlavour = 'pro-compatible';
 
 /**
- * Pyth Core feeds Kiss quotes, the three markets Jupiter Perps trades (RESEARCH.md §2). All have
+ * Pyth Core feeds Kiss quotes, the three markets Jupiter Perps trades (RESEARCH.md §1). All have
  * exponent −8, and each has a fully verified pro-compatible push feed on devnet and mainnet.
  */
 export const FEEDS = {
@@ -38,7 +38,7 @@ export function feedSymbol(feedId: string): FeedSymbol | undefined {
 /**
  * The sponsored push-feed account Pyth keeps updated for a feed: PDA `[shard u16 LE, feed id]`
  * of the push oracle. On mainnet the pro-compatible feeds update every ~5 s; on devnet every
- * ~5 minutes (RESEARCH.md §2, measured 27 Sep 2026).
+ * ~5 minutes (RESEARCH.md §1, measured 27 Sep 2026).
  */
 export function pushFeedAddress(
   feedId: string,
@@ -51,7 +51,7 @@ export function pushFeedAddress(
   )[0];
 }
 
-/** A decoded `PriceUpdateV2` account (RESEARCH.md §2). */
+/** A decoded `PriceUpdateV2` account (RESEARCH.md §1). */
 export interface PriceUpdate {
   writeAuthority: PublicKey;
   /** `Full`, or `Partial` with the number of signatures checked. */

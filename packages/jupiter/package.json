@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Read-only Jupiter Perps: a wallet's position PDAs, Position and Custody decoding, the liquidation price (RESEARCH.md §4)",
+  "description": "Read-only Jupiter Perps: a wallet's position PDAs, Position and Custody decoding, the liquidation price (RESEARCH.md §3)",
   "exports": {
     ".": "./src/index.ts"
   },

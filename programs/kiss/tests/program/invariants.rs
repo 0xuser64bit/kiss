@@ -2,7 +2,7 @@
 //! clock warps, with I1–I6 asserted after every step against an exact model.
 //!
 //! `KISS_INVARIANT_SEEDS` and `KISS_INVARIANT_STEPS` override the defaults (64 × 200 = 12,800
-//! steps; the M1 gate needs at least 10,000 steps over at least 50 seeds). A failure prints the
+//! steps; PROTOCOL.md §5 asks for at least 10,000 over at least 50 seeds). A failure prints the
 //! seed and step so it can be replayed.
 
 use std::collections::{HashMap, HashSet};

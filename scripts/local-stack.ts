@@ -147,7 +147,7 @@ export async function startStack(
       );
     }
 
-    // The vanity program keypair never leaves the owner's machine, so the build is deployed under a
+    // The keypair of the declared program id isn't in the repository, so the build is deployed under a
     // throwaway id and Surfpool clones it to the declared id, upgrade authority included.
     onStep('Deploy the program (upgradeable; the admin is its upgrade authority)');
     const staging = Keypair.generate();

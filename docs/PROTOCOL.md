@@ -171,8 +171,8 @@ bumps.
 - Happy path: every field is set.
 
 The harness needs the program deployed as upgradeable, so that a `ProgramData` account exists.
-LiteSVM 0.10 creates one with no upgrade authority; the harness writes the admin into it (RESEARCH
-§8 Q10).
+LiteSVM 0.10 creates one with no upgrade authority; the harness writes the admin into it
+(RESEARCH.md §2).
 
 ### 4.2 `update_config(args: UpdateConfigArgs)`
 
@@ -706,7 +706,7 @@ The normative behaviour of `apps/keeper`.
      cluster confirms it) and polled every `KEEPER_PUSH_POLL_MS` (10 s) as the fallback for a
      dropped socket: keyless, and the account itself is the proof, so nothing is posted. If the feed moves on before
      the transaction lands, the proof fails harmlessly and the next tick is tried. On devnet the feed
-     updates only every ~5 minutes (RESEARCH.md §2), so real-time proofs there need Hermes.
+     updates only every ~5 minutes (RESEARCH.md §1), so real-time proofs there need Hermes.
 - **Post promptly.** Batch up to `KEEPER_BATCH` covers that the same update trips. One failing
   instruction fails the whole transaction, so a failed batch is retried one cover at a time: a cover
   someone else already proved must not cost the others in its batch their proof. A failure because

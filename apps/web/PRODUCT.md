@@ -36,7 +36,7 @@ cover that no maker can default on and anyone can resolve.
 - Resolution is a signed Pyth price anyone can post and anyone can check: no committee, no single
   exchange's candle.
 - No liquidation-cover or guaranteed-stop product was found on Solana or Hyperliquid (absence of
-  evidence, not proof; docs/RESEARCH.md §7).
+  evidence, not proof; docs/RESEARCH.md §5).
 
 ## Operating Context
 
@@ -72,7 +72,7 @@ cover that no maker can default on and anyone can resolve.
 
 - The normative specs and golden vectors (docs/PROTOCOL.md, docs/PRICING.md), and the probability
   and premium tables in PRICING.md §6.
-- Market claims with sources in docs/RESEARCH.md §7 (10–11 Oct 2025: $3.21B liquidated in 60 s).
+- Market claims with sources in docs/RESEARCH.md §5 (10–11 Oct 2025: $3.21B liquidated in 60 s).
 - No customers, testimonials, volumes or partners exist; none may be implied.
 
 ## Product Principles

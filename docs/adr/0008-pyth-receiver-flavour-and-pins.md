@@ -23,7 +23,7 @@ Status: **Accepted** on 1 Oct 2026 at the M0 gate, with the measured facts below
   encoded VAA accounts (0.0037 SOL) are closed in the proof transaction.
 - **Historical updates verify:** an update published 60 minutes earlier, fetched from Hermes by
   timestamp, posted and read at `Full` (`cli.ts post --at`), so "prove it yourself" works from
-  history (RESEARCH.md §8, questions 1, 2 and 4).
+  history (RESEARCH.md §1).
 
 ## Context
 
@@ -48,7 +48,7 @@ Status: **Accepted** on 1 Oct 2026 at the M0 gate, with the measured facts below
 - The flavour and why.
 - Exact versions from `Cargo.lock` and `pnpm-lock.yaml`.
 - The transactions, compute units and lamports per proof; latency from tick to confirmed proof.
-- Whether historical updates verified (RESEARCH.md §8, questions 1–4).
+- Whether historical updates verified (RESEARCH.md §1–2).
 
 ## Consequences
 

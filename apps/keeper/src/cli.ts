@@ -10,7 +10,7 @@
 //   node apps/keeper/src/cli.ts show --cover <address>
 //   node apps/keeper/src/cli.ts post (--at <unix> | --latest) [--feed SOL/USD]
 //     posts a signed Hermes update through the receiver, reads the account back (owner,
-//     verification level, publish time), then closes it; prints cost and latency (M0's check).
+//     verification level, publish time), then closes it; prints cost and latency.
 import { parseArgs } from 'node:util';
 import {
   BENCHMARKS_URL,

@@ -12,8 +12,8 @@ kiss = "KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ"
 [programs.devnet]
 kiss = "KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ"
 
-# Localnet by default, so a stray `anchor deploy` never reaches a shared cluster.
-# Devnet deploys need the owner's yes (AGENTS.md, invariant 10).
+# Localnet by default, so a stray `anchor deploy` never reaches a shared cluster. Deploy with
+# `solana program deploy` and the cluster named (docs/OPERATIONS.md).
 [provider]
 cluster = "localnet"
 wallet = "~/.config/solana/id.json"

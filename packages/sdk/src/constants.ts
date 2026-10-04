@@ -1,7 +1,7 @@
 import { PublicKey } from '@solana/web3.js';
 import { fromHex } from './bytes.ts';
 
-/** The Kiss program (vanity id; the same on every cluster it is deployed to). */
+/** The Kiss program id: the same on every cluster it is deployed to. */
 export const KISS_PROGRAM_ID = new PublicKey('KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ');
 
 /** PROTOCOL.md §2. */

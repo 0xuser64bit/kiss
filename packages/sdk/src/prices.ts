@@ -1,7 +1,7 @@
 // Pyth prices for makers, the keeper and the web app, from two sources:
 // - the sponsored push-feed accounts on chain: keyless, `Full`, every ~5 s on mainnet;
 // - Hermes, which needs `Authorization: Bearer <PYTH_API_KEY>` since 26 Aug 2026, streams every
-//   ~400 ms and serves signed updates by timestamp (RESEARCH.md §2).
+//   ~400 ms and serves signed updates by timestamp (RESEARCH.md §1).
 import type { Connection } from '@solana/web3.js';
 import { decodePriceUpdate, pushFeedAddress, type ReceiverFlavour } from './pyth.ts';
 import { normalizeFeedId } from './quote.ts';
@@ -126,7 +126,7 @@ export const hermesLatest = (h: Hermes, feedIds: readonly string[]) =>
 export const hermesAt = (h: Hermes, feedIds: readonly string[], unixSeconds: number) =>
   hermesGet(h, `/v2/updates/price/${Math.floor(unixSeconds)}`, feedIds);
 
-/** Pyth Benchmarks: the same API key as Hermes, another host (RESEARCH.md §2). */
+/** Pyth Benchmarks: the same API key as Hermes, another host (RESEARCH.md §1). */
 export const BENCHMARKS_URL = 'https://benchmarks.pyth.network';
 
 /**

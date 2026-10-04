@@ -1,10 +1,16 @@
 # Security
 
-What Kiss protects, how, and what it can't promise. Report a vulnerability privately to the
-owner, not in a public issue.
+What Kiss protects, how, and what it can't promise. The design decisions behind these controls are
+in [adr/](adr/); the rules they enforce are in [PROTOCOL.md](PROTOCOL.md).
 
-The design decisions behind these controls are in [adr/](adr/); the rules they enforce are in
-[PROTOCOL.md](PROTOCOL.md).
+## Reporting a vulnerability
+
+Report it privately through GitHub's private vulnerability reporting on this repository (Security →
+Report a vulnerability), not in a public issue. Include the affected component, the commit, and a
+reproduction if you have one. Kiss runs on devnet with test USDC today; nothing on mainnet holds
+funds.
+
+Kiss has had no third-party audit. The reviews below were run by its developers.
 
 ## What an attacker would want
 
@@ -25,50 +31,51 @@ maker's authority key, which signs quotes and moves that maker's balance.
 
 ## Controls
 
-The test IDs refer to backlog items in [STATUS.md](STATUS.md).
+Test files are under `programs/kiss/tests/program/` unless another path is given.
 
 | ID | Threat | Control | Where | Test |
 |---|---|---|---|---|
-| S1 | Forged or altered quote | The Ed25519 precompile verifies; the program reads the verified bytes and binds the public key to `quote.maker` and the maker account | `fill_quote`, `ed25519.rs` | T-10: other signer, altered byte, corrupted signature |
-| S2 | Offset redirection (precompile verifies bytes in another instruction) | All three instruction-index fields must be `0xFFFF`; offsets bounds-checked; key and message read from this instruction | `ed25519.rs` | T-07 unit, T-10 integration |
-| S3 | Quote replay | Cover PDA from (maker, nonce); covers never closed | `fill_quote` | T-10 |
-| S4 | A copier front-runs the buyer's fill | `quote.buyer == signer` | `fill_quote` | T-10 |
-| S5 | Replay across deployments or clusters | `domain`, `program_id` and `usdc_mint` are in the signed bytes | `quote.rs` | T-10 |
-| S6 | Buying after the price already touched | `window_start` = fill time + start delay; proofs need `publish_time ≥ window_start`; 10 s quote TTL; maker-safe pricing from now | `fill_quote`, `prove_touch`, `apps/maker` | T-11 boundaries |
-| S7 | A fake price account | `Account<PriceUpdateV2>` owner check against the ADR 0008 receiver | `prove_touch` | T-11 |
-| S8 | A partially verified update | Require `VerificationLevel::Full` | `prove_touch` | T-11 |
-| S9 | A stale or out-of-window proof | `publish_time` within the window; `ProofTooLate` after grace | `prove_touch` | T-11 |
-| S10 | An outlier tick | `conf × 10,000 ≤ max_conf_bps × price`, with the limit copied in at fill | `prove_touch` | T-11 |
-| S11 | Feed or exponent games | Exact equality with the cover's `feed_id` and `expo` | `prove_touch` | T-11 |
-| S12 | Payout redirected | `buyer_usdc` authority = `cover.buyer`, mint = `config.usdc_mint` | `prove_touch` | T-11 |
-| S13 | Double payout or double settlement | The status machine plus the time partition | `prove_touch`, `settle_expired` | T-12, T-13 |
-| S14 | Maker default | Full collateral at fill | `fill_quote` | T-13 invariant I1 |
-| S15 | A maker's balance taken by others | Withdraw needs the maker's authority; settlement credits only `cover.maker`'s PDA | `maker_withdraw`, `settle_expired` | T-09, T-12 |
-| S16 | Admin rug | No instruction lets the admin move funds; config changes skip existing covers; pause blocks fills only | All | T-08 |
-| S17 | Initialization front-run | `initialize` requires the upgrade authority | `initialize` | T-08 |
+| S1 | Forged or altered quote | The Ed25519 precompile verifies; the program reads the verified bytes and binds the public key to `quote.maker` and the maker account | `fill_quote`, `ed25519.rs` | `fill_quote.rs`: other signer, altered byte, corrupted signature |
+| S2 | Offset redirection (precompile verifies bytes in another instruction) | All three instruction-index fields must be `0xFFFF`; offsets bounds-checked; key and message read from this instruction | `ed25519.rs` | `src/ed25519.rs` unit tests; `fill_quote.rs` offset redirection |
+| S3 | Quote replay | Cover PDA from (maker, nonce): `init` fails while the cover exists. A cover closes only after `window_end + grace`, when its quote's window has ended, so the old quote can't arm it again (ADR 0017) | `fill_quote`, `close_cover` | `fill_quote.rs`, `close_cover.rs` |
+| S4 | A copier front-runs the buyer's fill | `quote.buyer == signer` | `fill_quote` | `fill_quote.rs` |
+| S5 | Replay across deployments or clusters | `domain`, `program_id` and `usdc_mint` are in the signed bytes | `quote.rs` | `fill_quote.rs` |
+| S6 | Buying after the price already touched | `window_start` = fill time + start delay; proofs need `publish_time ≥ window_start`; 10 s quote TTL; maker-safe pricing from now | `fill_quote`, `prove_touch`, `apps/maker` | `prove_touch.rs` window boundaries |
+| S7 | A fake price account | `Account<PriceUpdateV2>` owner check against the ADR 0008 receiver | `prove_touch` | `prove_touch.rs` |
+| S8 | A partially verified update | Require `VerificationLevel::Full` | `prove_touch` | `prove_touch.rs` |
+| S9 | A stale or out-of-window proof | `publish_time` within the window; `ProofTooLate` after grace | `prove_touch` | `prove_touch.rs` |
+| S10 | An outlier tick | `conf × 10,000 ≤ max_conf_bps × price`, with the limit copied in at fill | `prove_touch` | `prove_touch.rs` |
+| S11 | Feed or exponent games | Exact equality with the cover's `feed_id` and `expo` | `prove_touch` | `prove_touch.rs` |
+| S12 | Payout redirected | `buyer_usdc` authority = `cover.buyer`, mint = `config.usdc_mint` | `prove_touch` | `prove_touch.rs` |
+| S13 | Double payout or double settlement | The status machine plus the time partition | `prove_touch`, `settle_expired` | `settle_expired.rs`, `invariants.rs` |
+| S14 | Maker default | Full collateral at fill | `fill_quote` | `invariants.rs` (I1) |
+| S15 | A maker's balance taken by others | Withdraw needs the maker's authority; settlement credits only `cover.maker`'s PDA | `maker_withdraw`, `settle_expired` | `maker.rs`, `settle_expired.rs` |
+| S16 | Admin rug | No instruction lets the admin move funds; config changes skip existing covers; pause blocks fills only | All | `initialize.rs` |
+| S17 | Initialization front-run | `initialize` requires the upgrade authority | `initialize` | `initialize.rs` |
 | S18 | Arithmetic overflow | Checked math; u128 for the confidence product | All | Unit and property tests |
-| S19 | Account substitution (vault, mint, token program, PDAs) | `address`, `seeds`, `has_one`, `token::*` constraints; typed accounts | All | T-09 to T-12 |
-| S20 | A secret leaks (Pyth key, RPC key, keypairs) | Server side only; never `NEXT_PUBLIC_*`; logs redact; gitleaks before every push | `apps/*`, CI | `/audit` greps; gitleaks |
+| S19 | Account substitution (vault, mint, token program, PDAs) | `address`, `seeds`, `has_one`, `token::*` constraints; typed accounts | All | Every instruction's test file |
+| S20 | A secret leaks (Pyth key, RPC key, keypairs) | Server side only; never `NEXT_PUBLIC_*`; logs and `/health` redact; gitleaks before every push | `apps/*`, CI | gitleaks in CI; a grep of the web build for server-only names |
 | S21 | A maker's hot key is compromised | The attacker can sell mispriced covers from that maker's balance, bounded by its deposits. Keep hot balances small; rotate by withdrawing and redepositing under a new key | Operations | — |
-| S22 | Quote abuse (free option, spam) | 10 s TTL, minimum distance, per-IP rate limit, maximum payout per quote, body limit | `apps/maker` | T-19 |
-| S23 | Upgrade-authority compromise (Drift, Apr 2026: durable-nonce pre-signing) | Hardware wallet or Squads v4 with a timelock after the hackathon; never pre-sign, never blind-sign, no durable nonces | Operations | — |
-| S24 | Supply chain | Exact pins and lockfiles; pnpm install scripts denied unless approved; `pnpm audit` and gitleaks in CI | Repo | CI (T-22) |
-| S25 | A Token-2022 mint (transfer fee breaks solvency; permanent delegate drains the vault; transfer hook runs foreign code) | Classic SPL Token only: `Account<Mint>`, `Account<TokenAccount>`, `Program<Token>` (ADR 0014) | All | T-08: a non-SPL-Token mint fails `initialize` |
+| S22 | Quote abuse (free option, spam) | 10 s TTL, minimum distance, per-IP rate limit, maximum payout per quote, body limit | `apps/maker` | `apps/maker/test/` |
+| S23 | Upgrade-authority compromise (Drift, Apr 2026: durable-nonce pre-signing) | Before mainnet: a hardware wallet or Squads v4 with a timelock; never pre-sign, never blind-sign, no durable nonces | Operations | — |
+| S24 | Supply chain | Exact pins and lockfiles; pnpm install scripts denied unless approved; `pnpm audit` and gitleaks in CI | Repo | CI |
+| S25 | A Token-2022 mint (transfer fee breaks solvency; permanent delegate drains the vault; transfer hook runs foreign code) | Classic SPL Token only: `Account<Mint>`, `Account<TokenAccount>`, `Program<Token>` (ADR 0014) | All | `initialize.rs`: a non-SPL-Token mint fails `initialize` |
 | S26 | A known advisory in a transitive dependency | `pnpm audit --prod` fails CI on any advisory not yet assessed. Assessed ones are listed by GHSA ID in `pnpm-workspace.yaml`, each with why it can't be reached here: toml 3 via Anchor 0.29 in the keeper parses no untrusted input; uuid 8 and stream-json 1 sit in web3.js's JSON-RPC client; braces 3 sits in Metro's file map, reached only through the React Native CLI that the Solana mobile wallet adapter pulls in, which Kiss never runs | Repo | CI |
 | S27 | The server's keyed mainnet RPC quota spent by a spray of wallet addresses to `/api/positions` | A 5 s cache per wallet; each uncached read takes a per-client token (only behind a proxy that appends `X-Forwarded-For`, `WEB_TRUST_PROXY=true`), a global token (burst 30, 5 a second) and one of 8 in-flight slots, or gets 429 | `apps/web` | `apps/web/test/throttle.test.ts` |
 | S28 | The test faucet abused: a spray of wallets drains its SOL float, or it runs where money is real | Off unless the server holds `FAUCET_KEYPAIR`; off in a mainnet build, and sends only to a cluster whose genesis hash is devnet's, or a validator on the same machine; hands out nothing unless its key is the deployment mint's authority; tops a wallet up only while it holds under half a grant; per client two grants per 10 minutes (behind a trusted proxy), globally a burst of 5 then one per 30 s. Its key holds only a test mint's authority and a small SOL float, which is the ceiling on what a spray of fresh wallets can take; `FAUCET_SOL=0` stops SOL grants | `apps/web` | `apps/web/test/faucet.test.ts` |
+| S29 | The browser's RPC relay (`/api/rpc/<cluster>`) used to spend the server's keyed RPC quota | Only the methods the app sends; `getProgramAccounts` for the Kiss program only; no batches; identical reads within a second share one upstream call; per-client and global limits; the key never in a response or a log | `apps/web` | `apps/web/test/relay.test.ts` |
 
 ## Key custody
 
 | Key | Controls | Held | Rotation |
 |---|---|---|---|
-| Program upgrade authority | Replacing the program | Devnet: `~/.config/solana/id.json`. After the hackathon: hardware wallet or Squads | Transfer authority to the multisig |
-| Program keypair (`target/deploy/kiss-keypair.json`) | The program address | Gitignored; backed up at `~/.config/solana/kiss-backup-20261001/` (a fresh clone lost the first one) | Can't be rotated: the address is permanent |
-| `Config.admin` | Pause and parameters | Same key as the upgrade authority in the MVP | No admin rotation in the MVP |
-| Maker A and B authorities | Their free balances and their quote signatures | `.keys/maker-{a,b}.json` locally; Fly secrets when hosted | Withdraw, new key, redeposit |
-| Keeper | Transaction fees only | `.keys/keeper.json`; Fly secret | Any time; holds no funds but fees |
-| Faucet (the tUSDC mint authority) | Minting test USDC; the faucet's small SOL float | `.keys/faucet.json`; Vercel secret; backed up with the others | Can't be rotated: the mint is fixed at `initialize`, so losing this key ends test USDC for the deployment |
-| Pyth API key | Price data | `.env`; Vercel and Fly secrets | Pyth Terminal |
+| Program upgrade authority | Replacing the program | Devnet: the deployer's local keypair. Before mainnet: a hardware wallet or Squads | Transfer authority to the multisig |
+| Program keypair (`target/deploy/kiss-keypair.json`) | The program address | Gitignored; keep an offline backup (a fresh clone doesn't have it) | Can't be rotated: the address is permanent |
+| `Config.admin` | Pause and parameters | The upgrade authority's key | No admin rotation instruction |
+| Maker authorities | Their free balances and their quote signatures | `.keys/` locally; a mode-600 env file on the services host | Withdraw, new key, redeposit |
+| Keeper | Transaction fees only | `.keys/keeper.json` locally; a mode-600 env file on the services host | Any time; holds no funds but fees |
+| Faucet (the tUSDC mint authority) | Minting test USDC; the faucet's small SOL float | `.keys/faucet.json`; a sensitive value on Vercel | Can't be rotated: the mint is fixed at `initialize`, so losing this key ends test USDC for the deployment |
+| Pyth API key | Price data | `.env`; a sensitive value on Vercel; the services' env files | Pyth Terminal |
 | RPC provider keys | RPC access | Server-side env only | Provider dashboard |
 
 ## What Kiss can't promise
@@ -88,7 +95,7 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
 - **Tick granularity.** Only published Pyth aggregate ticks count. An exchange wick between ticks
   doesn't.
 - **One tick is enough.** A single signed tick can trip a cover. Pyth's aggregation and our
-  confidence filter narrow this; a two-tick or TWAP rule is v2.
+  confidence filter narrow this; a two-tick or TWAP rule is future work.
 - **A frozen buyer USDC account** can't be paid, and the cover then expires to the maker.
 - **Cluster clock lag.** A window opens at the fill's `Clock` time plus the start delay (3 s), but
   Pyth stamps prices in real time. If the cluster's clock lags real time by more than the start
@@ -100,16 +107,87 @@ The test IDs refer to backlog items in [STATUS.md](STATUS.md).
   about a second of noise.
 - **Pyth signer rotation.** Updates signed by a rotated-out router set stop verifying after its TTL.
   The keeper posts in real time, so this only affects late historical proofs.
-- **Legal status.** A cover is a fully collateralized binary contract, not insurance. After the
-  hackathon it may need geographic restrictions. The UI says "cover", never "insurance".
-- **Upgrades.** Until the upgrade authority moves to a multisig or is burned, the owner can change the
-  program.
+- **Legal status.** A cover is a fully collateralized binary contract, not insurance. A mainnet launch
+  may need geographic restrictions. The UI says "cover", never "insurance".
+- **Upgrades.** Until the upgrade authority moves to a multisig or is burned, its holder can change
+  the program.
 
 ## Operational checks
 
 - **Invariant monitor.** After every keeper cycle, confirm `vault.amount ≥ Σ Maker.free + Σ armed
   payouts` from a fresh read. The reads aren't atomic, so only a shortfall seen in two consecutive
   cycles counts. If it ever does, the keeper logs `insolvent` and answers 503 on `/health`, and the
-  owner pauses fills (`pnpm ops pause --yes`). It can only fail if the program is wrong.
+  admin pauses fills (`pnpm ops pause --yes`). It can only fail if the program is wrong.
 - **Before each push:** `gitleaks git . --redact`.
-- **Before the M1 and M5 gates:** `/audit`.
+- **After any change to the program, the quote format or another money path:** a security review,
+  recorded below.
+
+## Review history
+
+Internal reviews, newest first. Each read the money path end to end (the program, the quote codec
+and Ed25519 handling, the SDK's quote verification, the makers, the keeper, the web app's server
+routes) and drove the system on a local validator or devnet. The program's instructions have had no
+findings in any review; `close_cover` was mutation-tested when it was added (removing either guard
+fails a test). Open items: A3-7 (Low).
+
+### Review 5, 3 Oct 2026: from `2be18d1`, and everything it touched
+
+| ID | Severity | Area | Finding | Fix |
+|---|---|---|---|---|
+| A5-8 | High | web | Extension wallets pick the chain from the RPC URL; the relay at `/api/rpc` read as mainnet, so every transaction from Phantom, Solflare or Backpack went to mainnet and failed | `468cb4d`: the relay at `/api/rpc/<cluster>` |
+| A5-1 | Medium | web | The RPC relay passed `getProgramAccounts` for any program to the keyed RPC: one scan of SPL Token could exhaust the key's quota | `76146bb`: Kiss scans only; a lower global cap |
+| A5-2 | Medium | maker | Maker B priced every horizon with one-minute EWMA volatility, so after a quiet afternoon it sold a day of cover about 40× under the model | `eaefc9b`: σ over the horizon, reverting to the long-run σ (PRICING.md §5) |
+| A5-3 | Medium | keeper | The public `/health` returned the last error unredacted, and a network error can quote a keyed RPC URL | `a6224d4` |
+| A5-4 | Medium | keeper | A cover whose proof kept failing was retried on every Hermes tick, and each failed attempt left posted accounts holding the keeper's rent | `1617754`: backoff to 10 minutes; closes sent after a failure |
+| A5-5 | Low | keeper | A touch the keeper didn't see live was lost unless someone proved it within grace | `1617754`: the sweep (PROTOCOL.md §9) |
+| A5-6 | Low | web | "Open as a Blink" linked to dial.to, which answers 503 | `e94d2a7` |
+| A5-7 | Low | web | A re-exported `revalidate` passed the dev server and failed `next build` | `e680194` |
+
+### Review 4, 2 Oct 2026: the redesigned web app and the live site
+
+| ID | Severity | Area | Finding | Fix |
+|---|---|---|---|---|
+| A4-1 | High | web | A fill that landed could be reported as failed: web3.js confirmed over a throttled WebSocket and timed out | `dea53c5`: confirm by polling the signature over HTTP |
+| A4-2 | Medium | web | A failed read said an account was missing ("No cover at …") | `ba99e88`: "unreachable" kept apart from "missing" |
+| A4-3 | Medium | web | With a Pyth key the price route read Hermes only, so a refusal left every page without a price | `5964da5`: fall back to the push feeds |
+| A4-4 | Medium | web | Every visitor's reads went to the public devnet RPC, and web3.js retried each 429 five times | `b75328c`, `d13145f`: no client retry on polled reads; the server-side relay |
+| A4-5 | Low | web | A failed poll waited its full interval, up to a minute, before retrying | `de06afc` |
+| A4-6 | Low | web | A near-zero maker delta read as a hedge; bars animated `width` | `12f621a`, `423e206` |
+
+### Review 3, 1 Oct 2026: `ce83bb3`..`10a3eef`, the first devnet deployment
+
+| ID | Severity | Area | Finding | Fix |
+|---|---|---|---|---|
+| A3-1 | Medium | keeper | web3.js's `confirmTransaction` leaves a rejected promise unhandled on one RPC error, which ends a Node process | `9f03b93` |
+| A3-2 | Medium | services | Network errors quote the request URL, and a provider's RPC URL carries its key | `cb92049`: logs redact it |
+| A3-3 | Medium | ops | Two makers and the keeper polling the public devnet RPC drew hundreds of 429s in minutes | `606f48a`: subscriptions, slower fallback polls |
+| A3-4 | Low | web | A spray of fresh addresses could drain the faucet's SOL float | `10a3eef`: bounded; the float is the ceiling |
+| A3-5 | Low | keeper | A refresh from a lagging RPC node dropped covers the subscription had announced | `a23b149` |
+| A3-6 | Low | sdk | `readKeypair` could repeat part of a malformed keypair file in its error | `9ad3ef5` |
+| A3-7 | Low | web | A build without `NEXT_PUBLIC_SOLANA_CLUSTER` is devnet: a mainnet build that forgot it would label itself devnet and offer the burner wallet | Open: set it for any mainnet build |
+| A3-8 | Medium | ops | `vercel` run from the repository root uploaded the directory, keys included | `7fa4c86`: `.vercelignore` |
+
+### Review 2, 29 Sep 2026: `419cc2e`..`7686de6`, everything
+
+| ID | Severity | Area | Finding | Fix |
+|---|---|---|---|---|
+| A2-1 | High | keeper | One failed proof in a batch made the keeper forget every cover in it, so a tripped buyer could miss the proof | `c59b306`: failed batches retried one by one |
+| A2-2 | Medium | keeper | `/health` went 503 whenever a quiet devnet feed didn't move for a minute; a proof landing between reads looked like insolvency | `7979855` |
+| A2-3 | Medium | maker | Behind a proxy the rate limiter keyed on a client-written `X-Forwarded-For` entry | `86fd43a`: the last entry |
+| A2-4 | Medium | maker | The start delay came from an env copy of the Config's | `b041996`: read from the Config |
+| A2-5 | Medium | web | A build whose USDC mint differed from the Config's failed every fill without saying why | `4f6e0fa` |
+| A2-6 | Low | web | The Makers page drew `≥` even when the vault read short | `4f6e0fa` |
+| A2-7 | Low | web | Settle reported success after a failed confirmation | `4f6e0fa` |
+| A2-8 | Low | ops | Nothing outside the local stack could initialize, fund, pause or inspect a deployment | `7686de6`: `pnpm ops` |
+| A2-9 | Medium | keeper | A new cover was watched only from the next poll, so a touch in its first seconds could go unproven | The keeper subscribes to new covers |
+
+### Review 1, 27 Sep 2026: `562af45`..`7ae8ae0`, everything
+
+| ID | Severity | Area | Finding | Fix |
+|---|---|---|---|---|
+| A1-1 | Medium | web | Offers rendered inside the trigger ladder: a click on Buy could move the trigger, and late answers showed beside terms they weren't signed for | `4170756` |
+| A1-2 | Medium | maker | Quote validity and windows used the machine clock; the program uses the cluster's | `e174bf6` |
+| A1-3 | Medium | protocol | A cluster clock lagging real time by more than the start delay lets a price from before the fill count | `09cbfba`: the `clock_lag` refusal |
+| A1-4 | Medium | web | `/api/positions` wasn't throttled, so a spray of wallets could spend the mainnet RPC quota | `d143a69` (S27) |
+| A1-5 | Low | web | API routes returned upstream error messages, which could carry a keyed URL | `7314ffe` |
+| A1-6 | Low | keeper | Keyless proofs can miss a touch that lasts a single push-feed update | Mitigated with a Pyth key: Hermes and the sweep (A5-5) |

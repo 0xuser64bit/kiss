@@ -6,7 +6,7 @@ Date: 27 Sep 2026
 
 Kiss has to decide, without trusting anyone, whether a price touched a level during a window.
 
-What the research found (RESEARCH.md §2–3):
+What the research found (RESEARCH.md §1–2):
 - **Pyth works for this.** The Pyth receiver posts any signed update without an age check. The consuming program sees `publish_time` and decides for itself (CONFIRMED in source).
 - **The alternatives don't.**
   - Switchboard quotes are bound to recent slot hashes.

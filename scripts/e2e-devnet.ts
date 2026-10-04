@@ -1,4 +1,4 @@
-// pnpm e2e:devnet: the M2 gate, on a live cluster with real Pyth prices and nothing forced.
+// pnpm e2e:devnet: the whole system on a live cluster, with real Pyth prices and nothing forced.
 //
 // Against the deployment in the environment (SOLANA_RPC_URL, KISS_PROGRAM_ID, USDC_MINT), its
 // running makers (MAKER_URLS) and keeper (KEEPER_URL), a funded buyer (E2E_BUYER_KEYPAIR) buys, from

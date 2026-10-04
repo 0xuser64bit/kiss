@@ -21,7 +21,7 @@ const LEVERAGE = ['3', '5', '10', '20'] as const;
 const HERO_WINDOWS = ['1 h', '24 h', '3 d', '7 d'] as const satisfies readonly WindowKey[];
 /**
  * A new Jupiter position's liquidation sits at 1/leverage from entry, less what the venue keeps:
- * the 0.06% open and close fees and its 500x maintenance margin (RESEARCH.md §4). Borrow fees,
+ * the 0.06% open and close fees and its 500x maintenance margin (RESEARCH.md §3). Borrow fees,
  * which accrue later, are left out; a connected wallet reads the real price.
  */
 const NEW_POSITION_COSTS = 0.0034;
