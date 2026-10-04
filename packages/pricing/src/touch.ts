@@ -1,10 +1,10 @@
+import { normalCdf } from './normal.ts';
+
 /** Seconds in the 365-day year that annualizes σ (PRICING.md §1). */
 export const YEAR_SECONDS = 31_536_000;
 
 /** `down` asks whether the minimum over the window reaches the barrier; `up`, the maximum. */
 export type Direction = 'down' | 'up';
-
-import { normalCdf } from './normal.ts';
 
 /**
  * The chance that a zero-drift geometric Brownian motion starting at `spot` touches `barrier`

@@ -27,5 +27,3 @@ export function custodySymbol(custody: PublicKey): CustodySymbol | undefined {
 /** Fixed-point scales of the Jupiter Perps program (the community example's constants). */
 export const BPS_POWER = 10_000n;
 export const RATE_POWER = 1_000_000_000n;
-/** Prices and USD amounts carry 6 decimals. */
-export const USD_DECIMALS = 6;

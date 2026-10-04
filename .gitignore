@@ -22,13 +22,6 @@ test-ledger/
 *.pem
 *.key
 
-# spike output (RPC URLs can carry provider keys)
-spike/out/
-
-# Playwright
-test-results/
-playwright-report/
-
 .DS_Store
 .vercel/
 

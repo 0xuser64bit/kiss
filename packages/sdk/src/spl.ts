@@ -69,27 +69,6 @@ export function mintToIx(
   });
 }
 
-/** `TransferChecked` (instruction 12). */
-export function transferCheckedIx(
-  source: PublicKey,
-  mint: PublicKey,
-  destination: PublicKey,
-  owner: PublicKey,
-  amount: bigint,
-  decimals: number,
-): TransactionInstruction {
-  return new TransactionInstruction({
-    programId: TOKEN_PROGRAM_ID,
-    keys: [
-      { pubkey: source, isSigner: false, isWritable: true },
-      { pubkey: mint, isSigner: false, isWritable: false },
-      { pubkey: destination, isSigner: false, isWritable: true },
-      { pubkey: owner, isSigner: true, isWritable: false },
-    ],
-    data: Buffer.from(new ByteWriter(10).u8(12).u64(amount).u8(decimals).done()),
-  });
-}
-
 export interface TokenAccount {
   mint: PublicKey;
   owner: PublicKey;

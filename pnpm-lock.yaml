@@ -104,9 +104,6 @@ importers:
 
   scripts:
     dependencies:
-      '@kiss/pricing':
-        specifier: workspace:*
-        version: link:../packages/pricing
       '@kiss/sdk':
         specifier: workspace:*
         version: link:../packages/sdk

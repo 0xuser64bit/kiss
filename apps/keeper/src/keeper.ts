@@ -3,7 +3,6 @@
 import {
   benchmarksRange,
   CLOCK_SYSVAR,
-  type CoverAccount,
   coverFilters,
   type Deployment,
   decodeClock,
@@ -410,9 +409,6 @@ export function startKeeper(c: KeeperConfig) {
         lastCycleAgeMs,
         sweep: sweeper ? { backlogSecs: sweeper.backlog() } : null,
       };
-    },
-    watched(): CoverAccount[] {
-      return [...armed.values()].map((w) => w.cover);
     },
     stop() {
       abort.abort();

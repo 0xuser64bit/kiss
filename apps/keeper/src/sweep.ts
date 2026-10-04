@@ -197,5 +197,3 @@ export function createSweeper(deps: SweepDeps) {
     },
   };
 }
-
-export type Sweeper = ReturnType<typeof createSweeper>;
