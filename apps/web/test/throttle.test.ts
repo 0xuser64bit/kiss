@@ -10,7 +10,7 @@ const options = {
   now: () => 0,
 };
 
-describe('positions throttle (STATUS A1-4)', () => {
+describe('positions throttle (SECURITY.md S27)', () => {
   it('limits one client, and every client together', () => {
     const t = throttle(options);
     const take = (ip: string) => {

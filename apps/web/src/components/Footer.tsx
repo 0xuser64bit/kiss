@@ -42,7 +42,12 @@ export function Footer() {
       <div className="frame">
         <div className={styles.base}>
           <p>Cover, not insurance: a fully collateralized binary contract.</p>
-          <p>Built for the Solana Perps and Prediction Markets hackathon.</p>
+          <p>
+            <a href="https://github.com/0xuser64bit/kiss" target="_blank" rel="noreferrer">
+              Open source
+            </a>
+            , MIT licensed.
+          </p>
         </div>
       </div>
     </footer>

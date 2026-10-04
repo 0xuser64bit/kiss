@@ -12,9 +12,9 @@ flowchart LR
     WA["Wallet<br/>Phantom · Solflare · Backpack"]
   end
   subgraph Vercel
-    RH["Route handlers<br/>/api/price · /api/positions · /api/faucet"]
+    RH["Route handlers<br/>/api/price · /api/positions · /api/rpc · /api/faucet · /api/actions"]
   end
-  subgraph VM["Free VM (Oracle Cloud), behind Caddy"]
+  subgraph VM["Services host, behind Caddy"]
     MA["Maker A<br/>fixed σ"]
     MB["Maker B<br/>EWMA σ"]
     K["Keeper<br/>prove · settle"]
@@ -47,13 +47,13 @@ flowchart LR
 
 | Component | Responsibility | State | Secrets | Code |
 |---|---|---|---|---|
-| Program | Escrow, quote verification, proof verification, settlement | All money state: Config, Maker, Cover, vault | None (PDAs) | `programs/kiss` (M1) |
-| SDK | IDL, PDAs, the quote codec, instruction builders, account fetchers | None | None | `packages/sdk` (M2) |
-| Pricing | Touch probability, premium, delta, EWMA σ | None | None | `packages/pricing` (M2) |
-| Jupiter reader | Position PDAs, decoding, liquidation price | None | None | `packages/jupiter` (M3) |
-| Maker ×2 | Price a request, sign the quote | Latest prices in memory | Maker authority key | `apps/maker` (M2) |
-| Keeper | Watch armed covers, prove touches, settle expiries, "prove it yourself" CLI | Watch list in memory | Fee-payer key, Pyth key | `apps/keeper` (M2) |
-| Web | Ticket, quote race, covers, proof cards, makers page | None (wallet + chain) | Server side only: Pyth key, mainnet RPC | `apps/web` (M4) |
+| Program | Escrow, quote verification, proof verification, settlement, closing settled covers | All money state: Config, Maker, Cover, vault | None (PDAs) | `programs/kiss` |
+| SDK | IDL, PDAs, the quote codec, instruction builders, account fetchers, Pyth reads, a closed cover's history | None | None | `packages/sdk` |
+| Pricing | Touch probability, premium, delta, EWMA σ | None | None | `packages/pricing` |
+| Jupiter reader | Position PDAs, decoding, liquidation price | None | None | `packages/jupiter` |
+| Maker ×2 | Price a request, sign the quote | Latest prices in memory | Maker authority key | `apps/maker` |
+| Keeper | Watch armed covers, prove touches (live, and from history with the sweep), settle expiries, "prove it yourself" CLI | Watch list in memory | Fee-payer key, Pyth key | `apps/keeper` |
+| Web | Landing, ticket, quote race, covers, proof cards, makers, ledger, Blinks | None (wallet + chain) | Server side only: Pyth key, keyed RPC URLs, faucet key | `apps/web` |
 
 The chain is the database (ADR 0010). Every service can restart at any time and rebuild from chain
 reads and the price stream.
@@ -108,9 +108,13 @@ the program's cluster, which is itself a `Full` `PriceUpdateV2`, and passes that
 `prove_touch`, with nothing to post. If the feed moves on before the transaction lands, the proof
 fails harmlessly and the next tick is tried (PROTOCOL.md §9).
 
-"Prove it yourself" is the same flow started from the CLI with a historical update:
-`node apps/keeper/src/cli.ts prove --cover <address> --at <unix>` (`--push-feed` for the keyless
-path).
+With a Pyth key the keeper also sweeps: for every armed cover it keeps the seconds of the window it
+hasn't checked tick by tick (a restart, a dropped stream, a proof that failed) and re-checks them from
+Pyth Benchmarks, proving with the signed update it finds (PROTOCOL.md §9).
+
+"Prove it yourself" is the same flow started from the CLI: `node apps/keeper/src/cli.ts prove
+--cover <address>` with `--at <unix>` (one historical update), `--scan` (search the window so far)
+or `--push-feed` (the keyless path).
 
 ### 2.3 No touch
 
@@ -118,25 +122,32 @@ After `window_end + grace`, anyone, usually the keeper, calls `settle_expired`, 
 `free` gains the payout. Before that moment only proofs are possible; after it, only settlement
 (PROTOCOL.md I6).
 
+### 2.4 Closing a settled cover
+
+Once a cover is Tripped or Expired and its proof deadline has passed, its buyer can close it and take
+the rent back (`close_cover`, ADR 0017). Its page still opens afterwards: the SDK rebuilds the cover
+from its transactions, the terms from the fill's signed quote and the outcome from the program's
+log lines.
+
 ## 3. Environments
 
 | Environment | Used for | Program | Pyth | Jupiter | USDC |
 |---|---|---|---|---|---|
 | LiteSVM (in-process) | Program tests, invariant test | Loaded `.so` | Synthetic `PriceUpdateV2` accounts | — | Test mint |
 | Surfpool (offline, local) | `pnpm e2e:local`, `pnpm dev:local` for the web app | Deployed under a throwaway id, then cloned to the declared id (`surfnet_cloneProgramAccount`) | Push-feed accounts written in the receiver's exact layout: mainnet prices mirrored every 2 s, a synthetic walk, or scripted prints | Read from mainnet by the web app | Test mint (faucet in the web app) |
-| Devnet | End-to-end gate, demo, judging | `KissVNBh…`, upgradeable | Real updates; the keeper proves from the cluster's push feeds (~5 min) until there is a Pyth key | — | tUSDC `DL1xgag…`, from the app's faucet |
-| Mainnet | Position reads; optional canary (owner-approved) | Canary only, `max_payout` 10 USDC | Real updates | Real positions, read-only | USDC |
+| Devnet | The public deployment, `pnpm e2e:devnet`, `pnpm smoke` | `KissVNBh…`, upgradeable | Real updates; the keeper streams Hermes with a key, else proves from the cluster's push feeds (~5 min) | — | tUSDC `DL1xgag…`, from the app's faucet |
+| Mainnet | Position reads; not yet deployed (a capped launch is on the roadmap) | — | Real updates | Real positions, read-only | USDC |
 
-## 4. Deployment (hackathon)
+## 4. Deployment
 
-$0 in all (ADR 0016).
+The public devnet deployment, $0 in all (ADR 0016). [OPERATIONS.md](OPERATIONS.md) has the steps.
 
 ```mermaid
 flowchart TB
   subgraph Vercel["Vercel (free tier)"]
-    WEB["apps/web<br/>env: NEXT_PUBLIC_* + PYTH_API_KEY, FAUCET_KEYPAIR, MAINNET_RPC_URL (server)"]
+    WEB["apps/web<br/>env: NEXT_PUBLIC_* + PYTH_API_KEY, FAUCET_KEYPAIR, SOLANA_RPC_URL, MAINNET_RPC_URL (server)"]
   end
-  subgraph VM["Oracle Cloud free VM: Docker Compose behind the system Caddy"]
+  subgraph VM["A VM: Docker Compose behind the system Caddy"]
     C["Caddy, TLS<br/>&lt;ip&gt;.sslip.io"]
     MA["maker-a :18787"]
     MB["maker-b :18788"]
@@ -145,7 +156,7 @@ flowchart TB
     C -- "/maker-b" --> MB
     C -- "/keeper" --> KE
   end
-  RPC["Public devnet and mainnet RPC"]
+  RPC["Devnet and mainnet RPC"]
   PY["Pyth Hermes<br/>API key"]
   WEB --> RPC
   WEB --> PY
@@ -154,7 +165,6 @@ flowchart TB
   WEB -. "browsers: POST /quote, GET /health" .-> C
 ```
 
-- **Up through 23 Oct.** Everything stays live until the judging deadline.
 - **Health.** Each service exposes `/health` (through Caddy: `/maker-a/health`, `/maker-b/health`,
   `/keeper/health`); `pnpm ops status` reads them all, with I1 and the faucet's float.
 - **Secrets.** On the VM, one mode-600 env file per service; on Vercel, sensitive environment values.
@@ -162,27 +172,22 @@ flowchart TB
 
 ## 5. Repository layout
 
-Each directory is created in the milestone that needs it (ADR 0001). The M0 spike (`pyth-spike`,
-`spike/`) was never created: the program's LiteSVM tests cover its checks, and its live half waits
-on the Pyth key (STATUS.md, M0 gate).
-
 ```
 kiss/
-├── programs/
-│   └── kiss/               M1: src/{lib, constants, state, errors, quote, ed25519}.rs,
-│                           src/instructions/*.rs (one file per instruction), tests/ (LiteSVM)
+├── programs/kiss/          the Anchor program: src/{lib, constants, state, errors, quote, ed25519}.rs,
+│                           src/instructions/*.rs (one file per instruction), tests/program/ (LiteSVM)
 ├── packages/
-│   ├── pricing/            M2: pure math, golden vectors, fast-check properties
-│   ├── sdk/                M2: IDL copy, PDAs, quote codec, Ed25519 ix, builders, fetchers
-│   └── jupiter/            M3: PDAs, decoders, liquidation price, mainnet fixtures
+│   ├── pricing/            pure math: touch probability, premium, delta, volatility
+│   ├── sdk/                IDL copy, PDAs, quote codec, Ed25519 ix, builders, fetchers, Pyth reads
+│   └── jupiter/            Jupiter Perps PDAs, decoders, liquidation price, mainnet fixtures
 ├── apps/
-│   ├── maker/              M2: node:http RFQ server (runs as A and B)
-│   ├── keeper/             M2: watcher, prover, settler, CLI
-│   └── web/                M4: Next.js 16
-├── scripts/                ops (init, deposit, withdraw, pause, status), lib, local-stack (Surfpool),
-│                           e2e-local, dev-local; e2e-devnet in T-21
+│   ├── maker/              node:http RFQ server (runs as A and B)
+│   ├── keeper/             watcher, prover, sweep, settler, CLI
+│   └── web/                Next.js 16: app/ (routes), src/{components, lib, server}
+├── scripts/                pnpm ops, the local stack (Surfpool), e2e-local, dev-local, e2e-devnet, smoke
+├── deploy/                 the services' VM deployment and the web app's Vercel environment
 ├── docs/                   this documentation
-└── .claude/                agent configuration (AGENTS.md → Claude Code)
+└── .claude/                Claude Code settings, subagents and skills (AGENTS.md)
 ```
 
 ## 6. Configuration and secrets
@@ -207,7 +212,7 @@ kiss/
 | Buyer's USDC account closed | `prove_touch` fails | The keeper prepends an idempotent ATA create |
 | Buyer's USDC account frozen | Can't pay | The cover expires after grace; stated in SECURITY.md |
 | Quote expires before the wallet signs | `QuoteExpired` | The UI re-requests quotes (TTL countdown) |
-| Wallet inserts an instruction between Ed25519 and `fill_quote` | `MissingEd25519Instruction` | Verified per wallet in M4; fallback in ADR 0007 |
+| Wallet inserts an instruction between Ed25519 and `fill_quote` | `MissingEd25519Instruction` | Check each wallet before relying on it; fallback in ADR 0007 |
 | Program paused | No fills | Withdrawals, proofs and settlement unaffected |
 
 ## 8. Numbers to keep in view
@@ -216,7 +221,8 @@ kiss/
 |---|---|---|
 | Fill transaction size | ~900 B of 1,232 | PROTOCOL.md §7 |
 | `Cover` rent | ≈ 0.00161 SOL | 189 B at 5,080 lamports/byte |
-| Program rent | ≈ 1.5–2.5 SOL for 300–500 KB | RESEARCH.md §3 |
-| Proof cost | Measure at M0 (receiver fee, VAA account rent, transactions) | T-04 |
+| Program rent | ≈ 1.5–2.5 SOL for 300–500 KB | RESEARCH.md §2 |
+| Proof cost (Hermes) | 3 transactions, ~48,000 lamports, no rent kept; ~4 s from Pyth's publish to the proof on chain | RESEARCH.md §1 |
+| Proof cost (push feed) | 1 transaction, `prove_touch` 18,795 CU | RESEARCH.md §1 |
 | Quote TTL | 10 s | `MAKER_QUOTE_TTL_SECS` |
 | Start delay, grace | 3 s, 600 s | PROTOCOL.md §2 |

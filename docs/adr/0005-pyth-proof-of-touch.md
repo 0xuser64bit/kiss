@@ -6,7 +6,7 @@ Date: 27 Sep 2026
 
 Kiss has to decide, without trusting anyone, whether a price touched a level during a window.
 
-What the research found (RESEARCH.md §2–3):
+What the research found (RESEARCH.md §1–2):
 - **Pyth works for this.** The Pyth receiver posts any signed update without an age check. The consuming program sees `publish_time` and decides for itself (CONFIRMED in source).
 - **The alternatives don't.**
   - Switchboard quotes are bound to recent slot hashes.
@@ -35,4 +35,4 @@ What the research found (RESEARCH.md §2–3):
   - the grace period is 10 minutes by default;
   - anyone can prove from a historical update (the keeper CLI).
 - **Single-tick manipulation.** The Pyth aggregate has this risk. The confidence filter narrows it; it isn't eliminated.
-- **Access and cost.** Pyth API access is required since 26 Aug 2026: a free trial, then $500 a month. The owner handles it (O-1).
+- **Access and cost.** Pyth API access is required since 26 Aug 2026: a free trial, then $500 a month. Whoever runs the keeper needs a key (RESEARCH.md §1).

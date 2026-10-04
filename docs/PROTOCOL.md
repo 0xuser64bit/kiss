@@ -2,8 +2,7 @@
 
 The normative spec for the `kiss` program, the quote wire format, the maker RFQ API and the
 keeper. Code matches this document. If it can't, change this document first, in the same commit as
-the code, add a row to [STATUS.md](STATUS.md) → Corrections, and write an ADR if the change is a
-design decision.
+the code, and write an ADR if the change is a design decision.
 
 Sections: 1 Terms · 2 Constants · 3 Accounts · 4 Instructions · 5 Invariants · 6 Quote wire format ·
 7 Transaction shapes · 8 Maker RFQ API · 9 Keeper · 10 Errors · Appendix A: golden-vector provenance
@@ -58,7 +57,6 @@ Use these names in code, UI copy and docs.
 **Values at `initialize`:**
 - devnet: `max_payout` = 1,000 USDC, `max_conf_bps` = 50, `start_delay_secs` = 3, `grace_secs` = 600.
 - Mainnet canary: `max_payout` = 10 USDC, other values the same.
-- Revisit `max_conf_bps` after M0 measures typical conf/price.
 
 ---
 
@@ -171,8 +169,8 @@ bumps.
 - Happy path: every field is set.
 
 The harness needs the program deployed as upgradeable, so that a `ProgramData` account exists.
-LiteSVM 0.10 creates one with no upgrade authority; the harness writes the admin into it (RESEARCH
-§8 Q10).
+LiteSVM 0.10 creates one with no upgrade authority; the harness writes the admin into it
+(RESEARCH.md §2).
 
 ### 4.2 `update_config(args: UpdateConfigArgs)`
 
@@ -451,7 +449,7 @@ signed quote, whatever its `valid_until`. Only the buyer can close: the account 
 
 ## 5. Invariants
 
-The property test (T-13) drives seeded random sequences of deposit, withdraw, fill, prove, settle,
+The property test (`programs/kiss/tests/program/invariants.rs`) drives seeded random sequences of deposit, withdraw, fill, prove, settle,
 close and clock warps: at least 10,000 steps over at least 50 seeds. After every step it asserts:
 
 | # | Invariant |
@@ -604,7 +602,7 @@ Field by field:
   4. `fill_quote(nonce)`
 
   The Ed25519 instruction must sit directly before `fill_quote`; check that wallets don't insert
-  anything between them (Phantom, Solflare, Backpack, in M4). About 900 bytes with a legacy
+  anything between them (Phantom, Solflare, Backpack). About 900 bytes with a legacy
   message, under the 1,232 limit.
 - **Prove** (keeper, or anyone):
   1. The Pyth receiver's posting transactions: encoded-VAA write, verify, `post_update` (or
@@ -706,7 +704,7 @@ The normative behaviour of `apps/keeper`.
      cluster confirms it) and polled every `KEEPER_PUSH_POLL_MS` (10 s) as the fallback for a
      dropped socket: keyless, and the account itself is the proof, so nothing is posted. If the feed moves on before
      the transaction lands, the proof fails harmlessly and the next tick is tried. On devnet the feed
-     updates only every ~5 minutes (RESEARCH.md §2), so real-time proofs there need Hermes.
+     updates only every ~5 minutes (RESEARCH.md §1), so real-time proofs there need Hermes.
 - **Post promptly.** Batch up to `KEEPER_BATCH` covers that the same update trips. One failing
   instruction fails the whole transaction, so a failed batch is retried one cover at a time: a cover
   someone else already proved must not cost the others in its batch their proof. A failure because

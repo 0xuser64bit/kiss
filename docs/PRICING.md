@@ -123,7 +123,7 @@ Golden premiums at the defaults, payout 100 USDC = 100,000,000 units, asserted e
    `MAKER_MAX_CONF_BPS` → `wide_confidence`. The cluster's clock lags this machine's by more than
    the start delay → `clock_lag`: a window opens at the fill's cluster time plus the delay, but Pyth
    stamps prices in real time, so with that much lag a price published before the fill would count
-   inside the window (SECURITY.md, "Cluster clock lag"; STATUS A1-3).
+   inside the window (SECURITY.md, "Cluster clock lag").
 3. The barrier is already crossed → `barrier_crossed`.
 4. `|ln(B/S)| < MAKER_MIN_DISTANCE_BPS / 10,000` → `too_close`.
 5. The window, measured from the cluster's now (its `Clock`, as the program measures it) + the start
@@ -191,7 +191,7 @@ Golden EWMA vectors, `σ_fixed` 0.65, before clamping, assert to 1e-9:
 | 200.00, 200.50, 199.80, 200.90, 200.10, 199.50 | 0.703787774512 | 1.542816029322 |
 | 200.00 × 6 (flat) | 0.646754873375 (= 0.65 · 0.998^2.5) | 0.556843289862 (= 0.65 · 0.94^2.5) |
 
-Two makers with different volatility models is the point of the RFQ demo: their premiums differ, and
+Two makers with different volatility models is the point of the RFQ: their premiums differ, and
 the buyer takes the cheaper one.
 
 ## 6. Liquidation probability: the UI readout

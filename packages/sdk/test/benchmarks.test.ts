@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BENCHMARKS_URL, benchmarksRange, FEEDS } from '../src/index.ts';
 
-// The shape Benchmarks answered with on 3 Oct 2026 (RESEARCH.md §2), the signed bytes shortened.
+// The shape Benchmarks answered with on 3 Oct 2026 (RESEARCH.md §1), the signed bytes shortened.
 const entry = (publishTime: number, price: string) => ({
   binary: { encoding: 'base64', data: [`UE5BVQ${publishTime}`] },
   parsed: [

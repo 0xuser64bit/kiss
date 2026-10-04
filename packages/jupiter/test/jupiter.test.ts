@@ -34,7 +34,7 @@ const REFERENCE: Record<string, { side: 'long' | 'short'; entry: bigint; liquida
   },
 };
 
-describe('Jupiter Perps reader (RESEARCH.md §4)', () => {
+describe('Jupiter Perps reader (RESEARCH.md §3)', () => {
   it('uses the Anchor discriminators', () => {
     const disc = (name: string) =>
       createHash('sha256').update(`account:${name}`).digest().subarray(0, 8);

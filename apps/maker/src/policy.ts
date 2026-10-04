@@ -74,7 +74,7 @@ export function priceCover(
     return refuse('wide_confidence');
   }
   // Windows open at the cluster's now + the delay, but Pyth stamps in real time: with more lag than
-  // the delay, a price published before the fill would count inside the window (STATUS A1-3).
+  // the delay, a price published before the fill would count inside the window (SECURITY.md).
   if (clock.machine - clock.chain > policy.startDelaySecs) return refuse('clock_lag');
   if (tick.expo !== request.expo) return refuse('unsupported_feed');
 

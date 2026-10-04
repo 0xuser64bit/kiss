@@ -41,9 +41,10 @@ export const WS_URL = (() => {
   if (u.port) u.port = String(Number(u.port) + 1);
   return u.toString();
 })();
+/** Defaults: the public devnet deployment and its tUSDC mint. */
 export const DEPLOYMENT = {
   programId: key(process.env.NEXT_PUBLIC_KISS_PROGRAM_ID, KISS_PROGRAM_ID.toBase58()),
-  usdcMint: key(process.env.NEXT_PUBLIC_USDC_MINT, '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU'),
+  usdcMint: key(process.env.NEXT_PUBLIC_USDC_MINT, 'DL1xgagZwvqrYQdtoDvs6Jikovk42ip6ZyoqReAciqRb'),
 };
 export const MAKER_URLS = (process.env.NEXT_PUBLIC_MAKER_URLS ?? '')
   .split(',')

@@ -1,4 +1,4 @@
-// Guards the server's keyed mainnet RPC quota (STATUS A1-4): route handlers that read mainnet for
+// Guards the server's keyed mainnet RPC quota (SECURITY.md S27): route handlers that read mainnet for
 // any address a client names charge each uncached read here. Cached answers cost nothing.
 import { forwardedClient, rateLimiter } from '@kiss/sdk/node';
 

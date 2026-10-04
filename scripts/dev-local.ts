@@ -4,7 +4,7 @@
 // the Pyth SOL/USD, ETH/USD and BTC/USD prices written into the local push feeds every 2 seconds:
 // - KISS_LOCAL_PRICE=mirror (default): the real prices, read keylessly from the mainnet push feeds;
 // - KISS_LOCAL_PRICE=walk: a synthetic random walk (σ from KISS_LOCAL_SIGMA, default 0.6) from the
-//   last real price, for touching demo triggers quickly. Synthetic: never present it as market data.
+//   last real price, for touching nearby triggers quickly. Synthetic: never present it as market data.
 //
 // It writes apps/web/.env.local for a localnet build; then run `pnpm dev:web` and open
 // http://localhost:3000. The web app offers a local keypair wallet on localnet, and its test faucet.

@@ -9,10 +9,10 @@
 //   deposit <USDC> | withdraw <USDC>   the maker moves its free balance
 //   pause | resume                     the admin stops or restarts new fills; nothing else changes
 //   create-mint                        a test USDC (tUSDC) mint, 6 decimals, FAUCET_KEYPAIR its authority
-//   mint <USDC> --to <wallet>          mint tUSDC into a wallet's token account (makers, the demo buyer)
-//   arm [--market SOL] [--bps 10]      buy demo covers from the makers (MAKER_URLS) as E2E_BUYER_KEYPAIR:
+//   mint <USDC> --to <wallet>          mint tUSDC into a wallet's token account (makers, a test buyer)
+//   arm [--market SOL] [--bps 10]      buy short covers from the makers (MAKER_URLS) as E2E_BUYER_KEYPAIR:
 //       [--minutes 10] [--payout 5]    a Down --bps under spot and an Up --bps over it, each from
-//       [--side down,up]               the cheaper maker, so a touch can be watched (DEMO.md §3)
+//       [--side down,up]               the cheaper maker, so a touch can be watched live
 //
 // Reads SOLANA_RPC_URL, KISS_PROGRAM_ID and USDC_MINT; the admin signs with DEPLOYER_KEYPAIR (who
 // also pays for the test-mint commands), a maker with MAKER_KEYPAIR. Anything that sends a
@@ -117,7 +117,7 @@ export async function status(connection: Connection, d: Deployment) {
 }
 
 /**
- * Buys a demo cover per side from the cheapest maker: the trigger `bps` from the live Pyth spot,
+ * Buys a cover per side from the cheapest maker: the trigger `bps` from the live Pyth spot,
  * a `seconds` window, `payout` USDC. Returns what each side got, or why no maker offered.
  */
 export async function arm(
@@ -264,7 +264,7 @@ async function main() {
         );
         process.exitCode = 1;
       }
-      // The daily keep-alive check (DEMO.md §7): the running services, and the faucet's float.
+      // The daily health check (docs/OPERATIONS.md): the running services, and the faucet's float.
       for (const url of envList('MAKER_URLS')) {
         const h = await health(url);
         console.log(

@@ -1,4 +1,4 @@
-# The makers and the keeper, one image (T-32). Node 24 runs their TypeScript directly: no build.
+# The makers and the keeper, one image. Node 24 runs their TypeScript directly: no build.
 #   docker build -t kiss-services .
 #   docker run --env-file <env> kiss-services node apps/maker/src/main.ts   (or apps/keeper/src/main.ts)
 # Keys arrive as environment secrets holding the JSON array (MAKER_KEYPAIR, KEEPER_KEYPAIR), never

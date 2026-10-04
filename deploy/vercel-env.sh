@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The web app's production environment on Vercel (T-32). From the repository root, after `vercel
+# The web app's production environment on Vercel. From the repository root, after `vercel
 # link` to a project whose Root Directory is apps/web:
 #   deploy/vercel-env.sh https://<services host>   # the makers are <host>/maker-a and <host>/maker-b
 # (deploy/vm/deploy.sh prints that host). Values go from .env and .keys straight to Vercel, secrets

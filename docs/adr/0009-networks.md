@@ -12,13 +12,13 @@ Date: 27 Sep 2026
 ## Decision
 
 - **The hackathon deployment is on devnet.**
-  - USDC: Circle devnet USDC if the faucet provides enough; otherwise a test mint labelled **tUSDC**. Decided at T-16, since the mint is fixed at `initialize`.
+  - USDC: Circle devnet USDC if the faucet provides enough; otherwise a test mint labelled **tUSDC**. The mint is fixed at `initialize`; the devnet deployment chose tUSDC (docs/OPERATIONS.md).
   - Jupiter positions are read from **mainnet**, read-only, through a server-side RPC.
 - **Local development.**
   - LiteSVM for program tests.
-  - Surfpool for integration against real Pyth and Jupiter accounts. Verify it at M0.
+  - Surfpool for integration against real Pyth and Jupiter accounts.
   - Devnet for the end-to-end gate.
-- **An optional mainnet canary** with `max_payout` = 10 USDC, deployed only with the owner's approval (O-8).
+- **An optional mainnet canary** with `max_payout` = 10 USDC, deployed only with the maintainers' approval.
 
 ## Consequences
 

@@ -27,7 +27,7 @@ anchor-lang = { version = "=1.2.0", features = ["init-if-needed"] }
 anchor-spl = { version = "=1.2.0", default-features = false, features = ["token", "token_2022"] }
 # ADR 0008: the upgraded ("pro-compatible") receiver, end to end.
 pyth-solana-receiver-sdk = { version = "=2.0.0", features = ["pro-compatible"] }
-# Solana 3.x paths for the instructions sysvar and the Ed25519 program id (RESEARCH.md §8 Q9);
+# Solana 3.x paths for the instructions sysvar and the Ed25519 program id (RESEARCH.md §2);
 # already in the tree through anchor-lang.
 solana-instructions-sysvar = "3.0.1"
 solana-sdk-ids = "3.1.0"

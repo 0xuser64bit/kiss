@@ -2,8 +2,8 @@
 // receiver in the flavour the program checks, then prove against the posted account in the same
 // flow, and close the update account to reclaim its rent.
 //
-// Needs PYTH_API_KEY. Proven on devnet with the owner's key (STATUS, M2 gate: e2e runs 7 and 8);
-// the receiver SDK's own API and program ids were checked against its source (RESEARCH.md §2).
+// Needs PYTH_API_KEY. The receiver SDK's API and program ids are checked against its source
+// (RESEARCH.md §1).
 
 import { createRequire } from 'node:module';
 import { confirmSignature, type Deployment } from '@kiss/sdk';
