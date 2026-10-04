@@ -18,7 +18,7 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CLUSTER, COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
+import { CLUSTER, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
 import { coverPrice, feedName, findProof, loadCoverHistory, phase, proofGap } from '@/lib/covers';
 import { loadPrices, type Market, marketOf } from '@/lib/data';
 import { confidence, distance, duration, percent, price, short, usdc, utc } from '@/lib/format';
@@ -97,13 +97,12 @@ function Cover({ address }: { address: PublicKey }) {
         <p className="notice" data-tone="warn">
           {cover.error ? (
             <>
-              <strong>Couldn’t read this cover from {COVER_CLUSTER_LABEL} yet.</strong>{' '}
-              {cover.error}
+              <strong>Couldn’t read this cover from {CLUSTER} yet.</strong> {cover.error}
             </>
           ) : (
             <>
               <strong>
-                No cover at {short(address, 6)} on {COVER_CLUSTER_LABEL}.
+                No cover at {short(address, 6)} on {CLUSTER}.
               </strong>{' '}
               Check the address, or the cluster this app points at.
             </>
@@ -135,7 +134,7 @@ function Cover({ address }: { address: PublicKey }) {
           <div className={styles.share}>
             {c.status === 'tripped' ? (
               <ShareProof
-                text={`A Kiss cover just paid out: Pyth printed ${feed} at $${price(coverPrice(c, c.tripPrice))}, ${c.direction === 'down' ? 'at or below' : 'at or above'} its $${price(trigger)} trigger, and the buyer was paid ${usdc(c.payout)} ${CLUSTER === 'mainnet' ? 'USDC' : `test USDC on ${COVER_CLUSTER_LABEL}`} in the same instruction. Check the proof:`}
+                text={`A Kiss cover just paid out: Pyth printed ${feed} at $${price(coverPrice(c, c.tripPrice))}, ${c.direction === 'down' ? 'at or below' : 'at or above'} its $${price(trigger)} trigger, and the buyer was paid ${usdc(c.payout)} ${CLUSTER === 'mainnet' ? 'USDC' : `test USDC on ${CLUSTER}`} in the same instruction. Check the proof:`}
               />
             ) : null}
             <CopyLink />
@@ -558,8 +557,8 @@ function ProveYourself(props: {
       </h2>
       <p>
         You don’t need our keeper. Pyth keeps a fully verified {feedName(c.feedId)} price on{' '}
-        {COVER_CLUSTER_LABEL}; whenever it trips this cover, anyone can submit it and the program
-        pays the buyer.
+        {CLUSTER}; whenever it trips this cover, anyone can submit it and the program pays the
+        buyer.
       </p>
       {tick ? (
         <p aria-live="polite" className={styles.tick}>
@@ -577,10 +576,10 @@ function ProveYourself(props: {
       ) : (
         <p className="hint">
           {feed.error
-            ? `Can’t read the push feed on ${COVER_CLUSTER_LABEL}: ${feed.error}`
+            ? `Can’t read the push feed on ${CLUSTER}: ${feed.error}`
             : feed.loading
               ? 'Reading the on-chain price…'
-              : `Pyth keeps no push feed for this market on ${COVER_CLUSTER_LABEL}.`}
+              : `Pyth keeps no push feed for this market on ${CLUSTER}.`}
         </p>
       )}
       <button
@@ -597,8 +596,8 @@ function ProveYourself(props: {
         </p>
       ) : null}
       <p className="source">
-        Pyth’s sponsored push feed on {COVER_CLUSTER_LABEL}, read every 3 s: it updates every few
-        seconds on mainnet and every few minutes on devnet. From a terminal:{' '}
+        Pyth’s sponsored push feed on {CLUSTER}, read every 3 s: it updates every few seconds on
+        mainnet and every few minutes on devnet. From a terminal:{' '}
         <code className="mono">
           node apps/keeper/src/cli.ts prove --cover {address.toBase58()} --push-feed
         </code>
@@ -668,8 +667,8 @@ function Terms({
       </dl>
       <p className="source">
         {closed
-          ? `Read from the cover's transactions on ${COVER_CLUSTER_LABEL}: the maker's signed quote and the program's logs.`
-          : `Read from the Cover account on ${COVER_CLUSTER_LABEL}. Terms never change after the fill.`}
+          ? `Read from the cover's transactions on ${CLUSTER}: the maker's signed quote and the program's logs.`
+          : `Read from the Cover account on ${CLUSTER}. Terms never change after the fill.`}
       </p>
     </section>
   );

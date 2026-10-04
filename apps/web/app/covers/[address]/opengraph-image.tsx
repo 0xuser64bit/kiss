@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ImageResponse } from 'next/og';
 import { KissMark } from '@/components/Brand';
-import { CLUSTER, COVER_CLUSTER_LABEL } from '@/lib/config';
+import { CLUSTER } from '@/lib/config';
 import { coverCopy } from '@/lib/cover-copy';
 import { readCover } from '@/server/cover';
 
@@ -119,7 +119,7 @@ export default async function Image({ params }: { params: Promise<{ address: str
           </div>
         ) : null}
         <span style={{ fontSize: 20, color: '#8d8882', marginTop: 40 }}>
-          {`Fully collateralized, proven by a signed Pyth price · read from ${COVER_CLUSTER_LABEL}`}
+          {`Fully collateralized, proven by a signed Pyth price · read from ${CLUSTER}`}
         </span>
       </div>
     </div>,

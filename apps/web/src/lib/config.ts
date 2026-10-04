@@ -50,9 +50,6 @@ export const MAKER_URLS = (process.env.NEXT_PUBLIC_MAKER_URLS ?? '')
   .map((s) => s.trim().replace(/\/$/, ''))
   .filter(Boolean);
 
-/** Which cluster each kind of number comes from, for the labels every figure carries. */
-export const COVER_CLUSTER_LABEL: string = CLUSTER;
-
 export function explorerUrl(kind: 'tx' | 'address', value: string): string {
   const base = `https://explorer.solana.com/${kind}/${value}`;
   if (CLUSTER === 'mainnet') return base;

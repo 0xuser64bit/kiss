@@ -2,7 +2,7 @@ import { touchProbability } from '@kiss/pricing';
 import Link from 'next/link';
 import { ArrowIcon, CheckIcon } from '@/components/Icons';
 import { PageHead } from '@/components/PageHead';
-import { COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl } from '@/lib/config';
+import { CLUSTER, DEPLOYMENT, explorerUrl } from '@/lib/config';
 import { percent } from '@/lib/format';
 import styles from './how.module.css';
 
@@ -241,8 +241,8 @@ export default function HowPage() {
                 missed, so only a keeper down for the whole grace period, or Pyth’s history being
                 unavailable, could let a touch pass; anyone can prove one too, from the cover’s page
                 or a terminal. Without a Pyth API key a prover sees only Pyth’s sponsored feed on{' '}
-                {COVER_CLUSTER_LABEL}, which moves every few seconds on mainnet but about every five
-                minutes on devnet.
+                {CLUSTER}, which moves every few seconds on mainnet but about every five minutes on
+                devnet.
               </dd>
               <dt>Ticks</dt>
               <dd>
@@ -264,8 +264,8 @@ export default function HowPage() {
           <section id="check">
             <h2>Check it yourself</h2>
             <p>
-              Covers on this site run on {COVER_CLUSTER_LABEL}; positions and prices are read from
-              mainnet. The program is{' '}
+              Covers on this site run on {CLUSTER}; positions and prices are read from mainnet. The
+              program is{' '}
               <a href={explorerUrl('address', program)} target="_blank" rel="noreferrer">
                 <code>{program}</code>
               </a>

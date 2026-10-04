@@ -5,7 +5,7 @@
 import { askFor, DEFAULT_POLICY, premiumFor, touchProbability, triggerFor } from '@kiss/pricing';
 import Link from 'next/link';
 import { useState } from 'react';
-import { COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
+import { CLUSTER, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
 import { coverPrice, feedName, findProof } from '@/lib/covers';
 import { loadPrices, MARKETS, type Market } from '@/lib/data';
 import { confidence, distance, percent, price, short, usdc, utc } from '@/lib/format';
@@ -176,8 +176,8 @@ export function LiveProof() {
     return (
       <div className={styles.proofCard}>
         <p className={styles.proofLead}>
-          No cover has tripped on {COVER_CLUSTER_LABEL} yet. When one does, its signed price and the
-          transaction that paid it appear here.
+          No cover has tripped on {CLUSTER} yet. When one does, its signed price and the transaction
+          that paid it appear here.
         </p>
       </div>
     );
@@ -242,7 +242,7 @@ export function LiveProof() {
             <ExternalIcon />
           </a>
         ) : null}
-        <span className="source">Read live from {COVER_CLUSTER_LABEL}.</span>
+        <span className="source">Read live from {CLUSTER}.</span>
       </div>
     </div>
   );
@@ -268,7 +268,7 @@ export function VaultLive() {
   if (!b) {
     return book.error ? (
       <p className="notice" data-tone="warn">
-        <strong>Couldn’t read the vault on {COVER_CLUSTER_LABEL}.</strong> It retries shortly.
+        <strong>Couldn’t read the vault on {CLUSTER}.</strong> It retries shortly.
       </p>
     ) : (
       <span className="skeleton" style={{ height: 96 }} />

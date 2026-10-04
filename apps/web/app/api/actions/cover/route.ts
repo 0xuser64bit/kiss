@@ -19,7 +19,7 @@ import {
   verifyQuote,
 } from '@kiss/sdk';
 import { PublicKey, Transaction } from '@solana/web3.js';
-import { CLUSTER, COVER_CLUSTER_LABEL, DEPLOYMENT, MAKER_URLS } from '@/lib/config';
+import { CLUSTER, DEPLOYMENT, MAKER_URLS } from '@/lib/config';
 import { percent, price, usdc } from '@/lib/format';
 import { ACTION_HEADERS, actionJson, blinkCover } from '@/server/blink';
 import { chain } from '@/server/chain';
@@ -72,7 +72,7 @@ export async function GET(request: Request) {
       `${percent(cover.chance)} chance that Pyth ${cover.market}/USD touches $${price(Number(cover.trigger))} in the next ${cover.windowKey} ` +
       `(model: σ ${Math.round(cover.sigma * 100)}%, no drift; spot $${price(cover.spot)}). ` +
       'Pick a payout: competing makers sign quotes, you buy the cheapest in one transaction, and the whole payout is escrowed on-chain. ' +
-      `If Pyth touches the trigger, anyone can prove it and you are paid in that instruction. ${COVER_CLUSTER_LABEL === 'mainnet' ? '' : `On ${COVER_CLUSTER_LABEL}, in test USDC.`}`,
+      `If Pyth touches the trigger, anyone can prove it and you are paid in that instruction. ${CLUSTER === 'mainnet' ? '' : `On ${CLUSTER}, in test USDC.`}`,
     label: 'Get covered',
     links: {
       actions: [
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
       return actionJson({ message: 'Choose a payout in USDC, up to six decimals.' }, 422);
     }
     if (!config || config.paused) {
-      return actionJson({ message: `New covers are paused on ${COVER_CLUSTER_LABEL}.` }, 422);
+      return actionJson({ message: `New covers are paused on ${CLUSTER}.` }, 422);
     }
     if (payout < 1_000_000n || payout > config.maxPayout) {
       return actionJson(
@@ -193,7 +193,7 @@ export async function POST(request: Request) {
     if (lamports < 3_000_000) {
       return actionJson(
         {
-          message: `This wallet needs about 0.003 SOL on ${COVER_CLUSTER_LABEL} for the cover’s rent and the fee.`,
+          message: `This wallet needs about 0.003 SOL on ${CLUSTER} for the cover’s rent and the fee.`,
         },
         422,
       );

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CLUSTER, COVER_CLUSTER_LABEL } from '@/lib/config';
+import { CLUSTER } from '@/lib/config';
 import { Wordmark } from './Brand';
 import styles from './Header.module.css';
 import { WalletButton } from './WalletButton';
@@ -41,7 +41,7 @@ export function Header() {
             title="Covers run on this cluster; positions and prices are read from mainnet"
           >
             <span className={styles.clusterDot} aria-hidden="true" />
-            {COVER_CLUSTER_LABEL}
+            {CLUSTER}
           </span>
           <WalletButton />
         </div>
@@ -56,8 +56,8 @@ export function ClusterBanner() {
   return (
     <aside className={styles.banner} aria-label="Network">
       <p className="frame">
-        <b>Live on {COVER_CLUSTER_LABEL}.</b> Covers settle in test USDC, so nothing here costs real
-        money. Prices and positions are real, read from mainnet.
+        <b>Live on {CLUSTER}.</b> Covers settle in test USDC, so nothing here costs real money.
+        Prices and positions are real, read from mainnet.
       </p>
     </aside>
   );

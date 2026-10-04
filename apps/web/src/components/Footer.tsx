@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl } from '@/lib/config';
+import { CLUSTER, DEPLOYMENT, explorerUrl } from '@/lib/config';
 import { short } from '@/lib/format';
 import { Wordmark } from './Brand';
 import styles from './Footer.module.css';
@@ -34,7 +34,7 @@ export function Footer() {
         </div>
         <div className={styles.col}>
           <h2>Data</h2>
-          <p>Covers on {COVER_CLUSTER_LABEL}, in test USDC</p>
+          <p>Covers on {CLUSTER}, in test USDC</p>
           <p>Prices from Pyth</p>
           <p>Positions from Jupiter Perps, mainnet</p>
         </div>

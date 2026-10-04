@@ -21,7 +21,7 @@ export function usdc(units: bigint, full = false): string {
 /** A USD price with the decimals its size calls for: $124.38, $84,790.12, $0.004123. */
 export function price(value: number): string {
   if (!Number.isFinite(value)) return '–';
-  const decimals = value >= 1_000 ? 2 : value >= 1 ? 2 : 6;
+  const decimals = value >= 1 ? 2 : 6;
   return grouped(decimals).format(value);
 }
 

@@ -14,7 +14,7 @@ import { type PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
-import { COVER_CLUSTER_LABEL, DEPLOYMENT, explorerUrl } from '@/lib/config';
+import { CLUSTER, DEPLOYMENT, explorerUrl } from '@/lib/config';
 import { coverPrice, feedName, phase } from '@/lib/covers';
 import { duration, price, short, usdc, utc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
@@ -50,7 +50,7 @@ export function MyCovers() {
     <div className="frame page">
       <PageHead
         title="My covers"
-        lead={`Every cover this wallet bought on ${COVER_CLUSTER_LABEL}, read from chain every 10 seconds. Nothing here is stored by Kiss.`}
+        lead={`Every cover this wallet bought on ${CLUSTER}, read from chain every 10 seconds. Nothing here is stored by Kiss.`}
       >
         <Lookup />
       </PageHead>
@@ -58,7 +58,7 @@ export function MyCovers() {
       {!publicKey ? (
         <Empty
           title="Connect the wallet you bought with"
-          body={`Its covers on ${COVER_CLUSTER_LABEL} appear here, armed ones first. Any cover can also be opened by its address, above.`}
+          body={`Its covers on ${CLUSTER} appear here, armed ones first. Any cover can also be opened by its address, above.`}
           action={
             <button
               type="button"
@@ -77,12 +77,12 @@ export function MyCovers() {
         </div>
       ) : covers.error ? (
         <p className="notice" data-tone="warn">
-          <strong>Couldn’t read covers from {COVER_CLUSTER_LABEL}.</strong> {covers.error}
+          <strong>Couldn’t read covers from {CLUSTER}.</strong> {covers.error}
         </p>
       ) : sorted.length === 0 ? (
         <Empty
           title="No covers yet"
-          body={`No covers for ${short(key ?? '')} on ${COVER_CLUSTER_LABEL}. A cover takes a minute: pick a trigger, take the best of two signed quotes, buy it in one transaction.`}
+          body={`No covers for ${short(key ?? '')} on ${CLUSTER}. A cover takes a minute: pick a trigger, take the best of two signed quotes, buy it in one transaction.`}
           action={
             <Link className="btn btn-primary" href="/cover">
               Get covered

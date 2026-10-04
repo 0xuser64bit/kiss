@@ -2,7 +2,7 @@
 
 import type { CoverAccount } from '@kiss/sdk';
 import { useState } from 'react';
-import { COVER_CLUSTER_LABEL } from '@/lib/config';
+import { CLUSTER } from '@/lib/config';
 import { MARKETS, type Market, marketOf } from '@/lib/data';
 import { percent, usdc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
@@ -51,12 +51,12 @@ export function Ledger() {
     <div className="frame page">
       <PageHead
         title="Ledger"
-        lead={`Every cover bought on ${COVER_CLUSTER_LABEL}: its terms, what it cost, and how it ended. Read from chain in your browser every 15 seconds; Kiss keeps no database.`}
+        lead={`Every cover bought on ${CLUSTER}: its terms, what it cost, and how it ended. Read from chain in your browser every 15 seconds; Kiss keeps no database.`}
       />
 
       {book.error && !book.data ? (
         <p className="notice" data-tone="warn">
-          <strong>Couldn’t read the covers on {COVER_CLUSTER_LABEL}.</strong> {book.error}
+          <strong>Couldn’t read the covers on {CLUSTER}.</strong> {book.error}
         </p>
       ) : null}
 
@@ -177,9 +177,7 @@ export function Ledger() {
             <CoverTable covers={shown} now={now} />
           </div>
         ) : (
-          <p className="hint">
-            {book.data ? 'No covers match.' : `Reading ${COVER_CLUSTER_LABEL}…`}
-          </p>
+          <p className="hint">{book.data ? 'No covers match.' : `Reading ${CLUSTER}…`}</p>
         )}
         <p className="source">
           Newest first. Open a cover for its terms as filled; a tripped one shows the signed Pyth

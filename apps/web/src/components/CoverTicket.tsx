@@ -22,14 +22,7 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  CLUSTER,
-  COVER_CLUSTER_LABEL,
-  DEPLOYMENT,
-  explorerUrl,
-  MAKER_URLS,
-  READOUT_SIGMA,
-} from '@/lib/config';
+import { CLUSTER, DEPLOYMENT, explorerUrl, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
 import {
   loadMakerHealth,
   loadPositions,
@@ -85,7 +78,7 @@ const REFUSALS: Record<string, string> = {
 const BUY_STEPS = {
   checking: { progress: 0.2, text: 'Checking your USDC balance' },
   signing: { progress: 0.45, text: 'Approve the transaction in your wallet' },
-  confirming: { progress: 0.75, text: `Confirming on ${COVER_CLUSTER_LABEL}` },
+  confirming: { progress: 0.75, text: `Confirming on ${CLUSTER}` },
 } as const;
 
 /** Rounds a trigger to cents on the side that keeps the buffer. */
@@ -125,7 +118,7 @@ function explainFailure(error: unknown, logs: readonly string[] = []): string {
     return 'The network never confirmed the transaction, so nothing was charged. Ask for quotes again.';
   }
   if (/\b429\b|too many requests/i.test(message)) {
-    return `The ${COVER_CLUSTER_LABEL} RPC is busy. Nothing was charged; try again in a few seconds.`;
+    return `The ${CLUSTER} RPC is busy. Nothing was charged; try again in a few seconds.`;
   }
   return `The transaction failed: ${message}`;
 }
@@ -400,7 +393,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
         if (held < quote.premium) {
           setPurchase({
             state: 'failed',
-            message: `This wallet holds ${usdc(held)} USDC on ${COVER_CLUSTER_LABEL}; the premium is ${usdc(quote.premium)}.`,
+            message: `This wallet holds ${usdc(held)} USDC on ${CLUSTER}; the premium is ${usdc(quote.premium)}.`,
           });
           return;
         }
@@ -951,7 +944,7 @@ function ActionZone(props: {
         {!props.connected
           ? 'Connect a wallet to get quotes'
           : props.loadingProgram
-            ? `Reading Kiss on ${COVER_CLUSTER_LABEL}…`
+            ? `Reading Kiss on ${CLUSTER}…`
             : 'Get signed quotes'}
       </button>
       <p className="hint">
@@ -1033,17 +1026,15 @@ function ProgramNotice({ state, error }: { state: string; error: string | undefi
   if (state === 'missing') {
     return (
       <p className="notice" data-tone="warn">
-        <strong>Kiss isn’t live on {COVER_CLUSTER_LABEL} yet.</strong> The program has no
-        configuration there, so there is nothing to buy. The risk readout below still works.
+        <strong>Kiss isn’t live on {CLUSTER} yet.</strong> The program has no configuration there,
+        so there is nothing to buy. The risk readout below still works.
       </p>
     );
   }
   if (state === 'misconfigured') {
     return (
       <p className="notice" data-tone="warn">
-        <strong>
-          This app is set up for a different USDC mint than Kiss uses on {COVER_CLUSTER_LABEL}.
-        </strong>{' '}
+        <strong>This app is set up for a different USDC mint than Kiss uses on {CLUSTER}.</strong>{' '}
         Buying is off until the deployment is fixed (NEXT_PUBLIC_USDC_MINT). Nothing was sent.
       </p>
     );
@@ -1059,7 +1050,7 @@ function ProgramNotice({ state, error }: { state: string; error: string | undefi
   if (state === 'unreachable') {
     return (
       <p className="notice" data-tone="warn">
-        <strong>Can’t read Kiss on {COVER_CLUSTER_LABEL} yet.</strong> {error}
+        <strong>Can’t read Kiss on {CLUSTER} yet.</strong> {error}
       </p>
     );
   }
@@ -1282,7 +1273,7 @@ function WalletStrip(props: {
       <p>
         Wallet balance{' '}
         <b className="mono">{props.balance === undefined ? '…' : usdc(props.balance)}</b> USDC
-        {CLUSTER === 'mainnet' ? '' : ` (test, ${COVER_CLUSTER_LABEL})`}
+        {CLUSTER === 'mainnet' ? '' : ` (test, ${CLUSTER})`}
         {state.note ? <span className={styles.walletNote}> {state.note}</span> : null}
       </p>
       {grant ? (

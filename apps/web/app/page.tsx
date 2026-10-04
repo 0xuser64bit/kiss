@@ -5,7 +5,7 @@ import { ArrowIcon } from '@/components/Icons';
 import { LiveProof, RiskInstrument, VaultLive } from '@/components/Landing';
 import styles from '@/components/Landing.module.css';
 import { LatestTouch } from '@/components/LatestTouch';
-import { CLUSTER, COVER_CLUSTER_LABEL } from '@/lib/config';
+import { CLUSTER } from '@/lib/config';
 import { percent, usdc } from '@/lib/format';
 
 const HORIZONS = [
@@ -58,7 +58,7 @@ const FAQ = [
   ],
   [
     'Is it live?',
-    `Yes, on ${COVER_CLUSTER_LABEL}: two makers and a keeper run around the clock, and covers settle in test USDC. Prices and positions are real mainnet data.`,
+    `Yes, on ${CLUSTER}: two makers and a keeper run around the clock, and covers settle in test USDC. Prices and positions are real mainnet data.`,
   ],
 ] as const;
 
@@ -87,8 +87,8 @@ export default function Home() {
             </div>
             {CLUSTER !== 'mainnet' ? (
               <p className={styles.tryNote}>
-                Try it in a minute on {COVER_CLUSTER_LABEL}: a burner wallet and test USDC are one
-                click away, no extension needed.
+                Try it in a minute on {CLUSTER}: a burner wallet and test USDC are one click away,
+                no extension needed.
               </p>
             ) : null}
             <div className={styles.heroLatest}>
@@ -149,14 +149,14 @@ export default function Home() {
             <p className={styles.body}>
               There is no pool, no leverage on covers and no liquidation engine. Every payout is
               escrowed when the cover is bought, so the vault holds exactly what it owes: read from{' '}
-              {COVER_CLUSTER_LABEL} in your browser right now, and checked after every step of the
-              protocol’s randomized tests.
+              {CLUSTER} in your browser right now, and checked after every step of the protocol’s
+              randomized tests.
             </p>
           </div>
           <VaultLive />
           <p className={`source ${styles.after}`}>
-            USDC on {COVER_CLUSTER_LABEL} (test USDC). Anyone can send USDC to the vault, so on a
-            live cluster it can only ever read ≥. <Link href="/makers">See each maker</Link>
+            USDC on {CLUSTER} (test USDC). Anyone can send USDC to the vault, so on a live cluster
+            it can only ever read ≥. <Link href="/makers">See each maker</Link>
           </p>
         </div>
       </section>

@@ -3,14 +3,14 @@
 import { associatedTokenAddress, decodeTokenAccount, fetchChainTime } from '@kiss/sdk';
 import type { PublicKey } from '@solana/web3.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { COVER_CLUSTER_LABEL, DEPLOYMENT } from './config';
+import { CLUSTER, DEPLOYMENT } from './config';
 import { readConnection } from './rpc';
 
 /** A failed read in words a visitor can act on, never a raw JSON-RPC body. */
 export function readableError(e: unknown): string {
   const message = (e as Error)?.message || String(e) || 'The request failed.';
   if (/\b429\b|too many requests/i.test(message))
-    return `The ${COVER_CLUSTER_LABEL} RPC is rate-limiting this browser for a moment; retrying.`;
+    return `The ${CLUSTER} RPC is rate-limiting this browser for a moment; retrying.`;
   if (/failed to fetch|fetch failed|networkerror|network request failed|timed? ?out/i.test(message))
     return 'The network request failed; retrying.';
   return message.length > 160 ? `${message.slice(0, 157)}…` : message;

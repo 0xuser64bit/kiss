@@ -2,7 +2,7 @@
 
 import { makerDelta, touchDelta } from '@kiss/pricing';
 import { PublicKey } from '@solana/web3.js';
-import { COVER_CLUSTER_LABEL, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
+import { CLUSTER, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
 import { coverPrice } from '@/lib/covers';
 import { loadMakerHealth, loadPrices, type Market, marketOf } from '@/lib/data';
 import { price, short, usdc } from '@/lib/format';
@@ -63,7 +63,7 @@ export function Makers() {
           </p>
         ) : book.error ? (
           <p className="notice" data-tone="warn">
-            <strong>Couldn’t read the vault on {COVER_CLUSTER_LABEL}.</strong> {book.error}
+            <strong>Couldn’t read the vault on {CLUSTER}.</strong> {book.error}
           </p>
         ) : (
           <span className="skeleton" style={{ height: 28, width: 480, maxWidth: '100%' }} />
@@ -76,8 +76,8 @@ export function Makers() {
           </p>
         ) : null}
         <p className="source">
-          USDC on {COVER_CLUSTER_LABEL}. Invariant I1 of the protocol, checked in this browser from
-          chain reads. Anyone can send USDC to the vault, so on a live cluster it can only be ≥.
+          USDC on {CLUSTER}. Invariant I1 of the protocol, checked in this browser from chain reads.
+          Anyone can send USDC to the vault, so on a live cluster it can only be ≥.
         </p>
       </section>
 
@@ -207,11 +207,11 @@ export function Makers() {
           </section>
         )}
         <p className="source">
-          Free balances and covers: {COVER_CLUSTER_LABEL} reads. Settled result: premiums kept on
-          expired covers less payout − premium on tripped ones. Delta and hedge: model (σ 65% SOL,
-          60% ETH, 45% BTC, no drift), for information only; Kiss never trades a hedge. Near the
-          trigger and near expiry a digital cover’s delta swings hard, which is why makers price
-          with a markup instead.
+          Free balances and covers: {CLUSTER} reads. Settled result: premiums kept on expired covers
+          less payout − premium on tripped ones. Delta and hedge: model (σ 65% SOL, 60% ETH, 45%
+          BTC, no drift), for information only; Kiss never trades a hedge. Near the trigger and near
+          expiry a digital cover’s delta swings hard, which is why makers price with a markup
+          instead.
         </p>
       </section>
 
@@ -224,11 +224,11 @@ export function Makers() {
             <CoverTable covers={latest} now={now} />
           </div>
         ) : (
-          <p className="hint">{book.data ? `No covers on ${COVER_CLUSTER_LABEL} yet.` : '…'}</p>
+          <p className="hint">{book.data ? `No covers on ${CLUSTER} yet.` : '…'}</p>
         )}
         <p className="source">
-          Every buyer’s covers on {COVER_CLUSTER_LABEL}, newest first. Open one for its terms as
-          filled; a tripped one shows the signed price that paid it.
+          Every buyer’s covers on {CLUSTER}, newest first. Open one for its terms as filled; a
+          tripped one shows the signed price that paid it.
         </p>
       </section>
     </div>

@@ -4,7 +4,7 @@ import { WalletReadyState } from '@solana/wallet-adapter-base';
 import { useWallet } from '@solana/wallet-adapter-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { CLUSTER, COVER_CLUSTER_LABEL, explorerUrl } from '@/lib/config';
+import { CLUSTER, explorerUrl } from '@/lib/config';
 import { DevWalletName } from '@/lib/dev-wallet';
 import { short, usdc } from '@/lib/format';
 import { useUsdcBalance } from '@/lib/hooks';
@@ -133,8 +133,8 @@ export function WalletButton() {
                 <span className={styles.optionText}>
                   <span className={styles.optionName}>Burner wallet</span>
                   <span className={styles.optionNote}>
-                    The fastest way to try {COVER_CLUSTER_LABEL}: no extension, a throwaway key kept
-                    in this browser that signs without asking. Test money only.
+                    The fastest way to try {CLUSTER}: no extension, a throwaway key kept in this
+                    browser that signs without asking. Test money only.
                   </span>
                 </span>
                 <span className={`${styles.tag} ${styles.tagAccent}`}>Try it</span>
@@ -201,7 +201,7 @@ function AccountMenu() {
           <span className={`mono ${styles.address}`}>{address}</span>
           <span className={styles.balance}>
             <b className="mono">{balance.data === undefined ? '…' : usdc(balance.data)}</b> USDC
-            {CLUSTER === 'mainnet' ? '' : ` on ${COVER_CLUSTER_LABEL}`}
+            {CLUSTER === 'mainnet' ? '' : ` on ${CLUSTER}`}
           </span>
         </div>
         <button

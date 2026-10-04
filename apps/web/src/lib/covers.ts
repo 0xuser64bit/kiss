@@ -6,8 +6,8 @@ import {
   type CoverTransaction,
   coverFromTransactions,
   DISCRIMINATORS,
-  FEEDS,
   type FeedSymbol,
+  feedSymbol,
   fixedToNumber,
   type PriceTick,
   proofDeadline,
@@ -16,9 +16,8 @@ import {
 } from '@kiss/sdk';
 import { type Connection, Ed25519Program, type PublicKey } from '@solana/web3.js';
 
-export function feedName(feedId: string): FeedSymbol | 'unknown feed' {
-  return (Object.keys(FEEDS) as FeedSymbol[]).find((s) => FEEDS[s] === feedId) ?? 'unknown feed';
-}
+export const feedName = (feedId: string): FeedSymbol | 'unknown feed' =>
+  feedSymbol(feedId) ?? 'unknown feed';
 
 export const coverPrice = (c: CoverAccount, v: bigint) => fixedToNumber(v, c.expo);
 
