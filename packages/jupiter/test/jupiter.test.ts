@@ -109,14 +109,10 @@ describe('Jupiter Perps reader (RESEARCH.md §3)', () => {
       RangeError,
     );
     expect(() =>
-      liquidationPrice(
-        position,
-        custody,
-        {
-          ...collateral,
-          cumulativeInterestRate: position.cumulativeInterestSnapshot - 1n,
-        },
-      ),
+      liquidationPrice(position, custody, {
+        ...collateral,
+        cumulativeInterestRate: position.cumulativeInterestSnapshot - 1n,
+      }),
     ).toThrow(RangeError);
   });
 });

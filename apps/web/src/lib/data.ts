@@ -8,10 +8,12 @@ import type { PositionBody, PriceBody } from './api-types';
 export type Market = 'SOL' | 'ETH' | 'BTC';
 export const MARKETS: readonly Market[] = ['SOL', 'ETH', 'BTC'];
 
-/** The market of a cover's feed. */
-export function marketOf(feedId: string): Market {
+/** The market of a cover's feed, or undefined when the feed isn't one Kiss covers. */
+export function marketOf(feedId: string): Market | undefined {
   const symbol = feedSymbol(feedId);
-  return symbol ? (symbol.slice(0, 3) as Market) : 'SOL';
+  if (!symbol) return undefined;
+  const market = symbol.slice(0, 3) as Market;
+  return MARKETS.includes(market) ? market : undefined;
 }
 
 export interface Spot {

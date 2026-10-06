@@ -129,6 +129,7 @@ export function Makers() {
                     const deltas = new Map<string, number>();
                     for (const { cover } of live) {
                       const market = marketOf(cover.feedId);
+                      if (!market) continue;
                       const spot = prices.data?.[market]?.price;
                       const t = cover.windowEnd - Math.max(now, cover.windowStart);
                       if (!spot || t <= 0) continue;
@@ -157,14 +158,20 @@ export function Makers() {
                           </span>
                         </th>
                         <td>
-                          <span className="status" data-status={h.ok ? 'armed' : 'expired'}>
-                            {h.ok ? 'quoting' : 'down'}
-                          </span>
-                          {'priceAgeMs' in h && typeof h.priceAgeMs === 'number' ? (
-                            <span className={styles.sub}>
-                              price {(h.priceAgeMs / 1000).toFixed(1)}s old
-                            </span>
-                          ) : null}
+                          {health.loading && !health.data ? (
+                            <span role="status">checking…</span>
+                          ) : (
+                            <>
+                              <span className="status" data-status={h.ok ? 'armed' : 'expired'}>
+                                {h.ok ? 'quoting' : 'down'}
+                              </span>
+                              {'priceAgeMs' in h && typeof h.priceAgeMs === 'number' ? (
+                                <span className={styles.sub}>
+                                  price {(h.priceAgeMs / 1000).toFixed(1)}s old
+                                </span>
+                              ) : null}
+                            </>
+                          )}
                         </td>
                         <td className={`${styles.num} mono`}>
                           {account ? usdc(account.free) : '–'}

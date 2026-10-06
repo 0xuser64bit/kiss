@@ -11,6 +11,8 @@ import styles from './LatestTouch.module.css';
 /** The newest cover a Pyth price tripped on the cover cluster: the product's claim, one click away. */
 export function LatestTouch() {
   const latest = usePoll(latestTripped, 60_000, 'latest-proof');
+  // Supplementary content: hide while loading, on error, or when nothing tripped yet. The ticket
+  // reserves the action zone's height, so appearing late moves nothing (DESIGN.md).
   if (!latest.data) return null;
   const { address, cover: c } = latest.data;
   return (

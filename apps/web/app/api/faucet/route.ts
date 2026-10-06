@@ -21,7 +21,14 @@ import { throttle } from '@/server/throttle';
 // within any host's limit for a function.
 export const maxDuration = 30;
 
-const config = faucetConfig(process.env);
+let config: ReturnType<typeof faucetConfig>;
+try {
+  config = faucetConfig(process.env);
+} catch (e) {
+  // A bad FAUCET_SOL turns the faucet off instead of killing the route at import.
+  console.error('faucet misconfigured', e);
+  config = undefined;
+}
 const connection = new Connection(SOLANA_RPC_URL ?? PUBLIC_RPC_URL, 'confirmed');
 // Per client (behind a trusted proxy): two grants in ten minutes. Across everyone: a burst of five,
 // then one every 30 s. A spray of fresh wallets from many addresses gets at most 120 grants an hour;
@@ -36,7 +43,12 @@ const limits = throttle({
 let isTestCluster: Promise<boolean> | undefined;
 /** A validator on this machine, or devnet by its genesis hash: never mainnet, whatever the env says. */
 function testCluster(): Promise<boolean> {
-  const host = new URL(SOLANA_RPC_URL ?? PUBLIC_RPC_URL).hostname;
+  let host: string;
+  try {
+    host = new URL(SOLANA_RPC_URL ?? PUBLIC_RPC_URL).hostname;
+  } catch {
+    return Promise.resolve(false);
+  }
   if (host === '127.0.0.1' || host === 'localhost') return Promise.resolve(true);
   isTestCluster ??= connection
     .getGenesisHash()

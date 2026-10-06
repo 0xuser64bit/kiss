@@ -114,7 +114,7 @@ function Cover({ address }: { address: PublicKey }) {
 
   const feed = feedName(c.feedId);
   const market = marketOf(c.feedId);
-  const spot = prices.data?.[market];
+  const spot = market ? prices.data?.[market] : undefined;
   const trigger = coverPrice(c, c.barrier);
   const stage = phase(c, now);
 
@@ -346,14 +346,14 @@ function LiveReadout(props: {
   cover: CoverAccount;
   spot: number | undefined;
   now: number;
-  market: Market;
+  market: Market | undefined;
 }) {
   const c = props.cover;
   const trigger = coverPrice(c, c.barrier);
   const remaining = Math.max(0, c.windowEnd - Math.max(props.now, c.windowStart));
-  const sigma = READOUT_SIGMA[props.market];
+  const sigma = props.market ? READOUT_SIGMA[props.market] : undefined;
   const chance =
-    props.spot && remaining > 0
+    props.spot && remaining > 0 && sigma !== undefined
       ? touchProbability(props.spot, trigger, sigma, remaining, c.direction)
       : undefined;
   const span = Math.max(1, c.windowEnd - c.windowStart);
@@ -388,8 +388,9 @@ function LiveReadout(props: {
         </span>
       </div>
       <p className="source">
-        Chance: model, σ {Math.round(sigma * 100)}%, no drift. The keeper watches every Pyth update
-        and proves a touch the moment one prints; anyone else can too.
+        {sigma === undefined
+          ? 'Chance: unavailable for this feed. The keeper still watches every Pyth update.'
+          : `Chance: model, σ ${Math.round(sigma * 100)}%, no drift. The keeper watches every Pyth update and proves a touch the moment one prints; anyone else can too.`}
       </p>
     </section>
   );

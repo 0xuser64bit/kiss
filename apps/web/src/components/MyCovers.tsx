@@ -10,7 +10,7 @@ import {
   proofDeadline,
 } from '@kiss/sdk';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
-import { type PublicKey, Transaction } from '@solana/web3.js';
+import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type ReactNode, useState } from 'react';
@@ -243,7 +243,8 @@ export function CoverTable(props: {
   now: number;
 }) {
   return (
-    <div className={styles.scroll}>
+    // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling table must be reachable by keyboard (WCAG 2.1.1)
+    <section className={styles.scroll} tabIndex={0} aria-label="Covers">
       <table className={styles.blotter}>
         <thead>
           <tr>
@@ -264,7 +265,7 @@ export function CoverTable(props: {
           ))}
         </tbody>
       </table>
-    </div>
+    </section>
   );
 }
 
@@ -304,12 +305,20 @@ function Row({ address, cover: c, now }: { address: PublicKey; cover: CoverAccou
 function Lookup() {
   const router = useRouter();
   const [value, setValue] = useState('');
+  const [error, setError] = useState<string | undefined>();
   return (
     <form
       className={styles.lookup}
       onSubmit={(e) => {
         e.preventDefault();
-        if (value.trim()) router.push(`/covers/${value.trim()}`);
+        const trimmed = value.trim();
+        if (!trimmed) return;
+        try {
+          // Validate before navigating: otherwise `../` or a typo lands on a confusing page.
+          router.push(`/covers/${new PublicKey(trimmed).toBase58()}`);
+        } catch {
+          setError('That is not a cover address: check it and try again.');
+        }
       }}
     >
       <label className="visually-hidden" htmlFor="lookup">
@@ -322,11 +331,21 @@ function Lookup() {
         autoComplete="off"
         spellCheck={false}
         value={value}
-        onChange={(e) => setValue(e.target.value)}
+        onChange={(e) => {
+          setValue(e.target.value);
+          setError(undefined);
+        }}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? 'lookup-error' : undefined}
       />
       <button type="submit" className="btn">
         Open
       </button>
+      {error ? (
+        <p id="lookup-error" className="notice" data-tone="warn" role="alert">
+          {error}
+        </p>
+      ) : null}
     </form>
   );
 }
