@@ -16,6 +16,10 @@ export function liquidationPrice(
 ): bigint {
   const { sizeUsd, collateralUsd, price } = position;
   if (sizeUsd <= 0n || position.side === 'none') throw new RangeError('position is closed');
+  if (custody.maxLeverage <= 0n) throw new RangeError('custody maxLeverage must be positive');
+  if (collateralCustody.cumulativeInterestRate < position.cumulativeInterestSnapshot) {
+    throw new RangeError('stale borrow-rate snapshot');
+  }
   const priceImpactFeeBps =
     custody.tradeImpactFeeScalar > 0n
       ? divCeil(sizeUsd * BPS_POWER, custody.tradeImpactFeeScalar)

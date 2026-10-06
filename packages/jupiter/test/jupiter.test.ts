@@ -100,4 +100,23 @@ describe('Jupiter Perps reader (RESEARCH.md §3)', () => {
     );
     expect(custodySymbol(new PublicKey(new Uint8Array(32)))).toBeUndefined();
   });
+
+  it('refuses a zero maxLeverage and a stale borrow-rate snapshot', () => {
+    const position = decodePosition(bytes(fixture.positions[0] ?? ''));
+    const custody = decodeCustody(bytes(position.custody.toBase58()));
+    const collateral = decodeCustody(bytes(position.collateralCustody.toBase58()));
+    expect(() => liquidationPrice(position, { ...custody, maxLeverage: 0n }, collateral)).toThrow(
+      RangeError,
+    );
+    expect(() =>
+      liquidationPrice(
+        position,
+        custody,
+        {
+          ...collateral,
+          cumulativeInterestRate: position.cumulativeInterestSnapshot - 1n,
+        },
+      ),
+    ).toThrow(RangeError);
+  });
 });
