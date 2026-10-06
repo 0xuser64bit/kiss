@@ -79,6 +79,8 @@ pub(crate) fn handler(ctx: Context<FillQuote>, nonce: u64) -> Result<()> {
     let now = Clock::get()?.unix_timestamp;
     require!(now <= quote.valid_until, KissError::QuoteExpired);
 
+    // An already-ended window is too short, not too long: name the common case explicitly.
+    require!(quote.window_end > now, KissError::WindowTooShort);
     // Nothing published before the fill, or within the start delay, can trip the cover.
     let window_start = now
         .checked_add(i64::from(config.start_delay_secs))

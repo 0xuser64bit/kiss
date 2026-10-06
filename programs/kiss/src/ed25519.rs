@@ -25,6 +25,9 @@ pub struct Signed<'a> {
 /// Parses Ed25519-program instruction data. Any structural problem is
 /// `InvalidEd25519Instruction`; the message length is checked later, by the quote decoder.
 pub fn parse(data: &[u8]) -> Result<Signed<'_>> {
+    // web3.js builds exactly 16 + 32 + 64 + 229 = 341 bytes. Trailing bytes would be
+    // unverified malleability: the precompile only checks what the offsets point at.
+    require!(data.len() == 341, KissError::InvalidEd25519Instruction);
     let header: &[u8; HEADER_LEN] = data
         .get(..HEADER_LEN)
         .and_then(|h| h.try_into().ok())
@@ -163,6 +166,16 @@ mod tests {
         }
         let mut data = golden();
         set_u16(&mut data, 12, 230); // message size one past the end
+        rejects(&data);
+    }
+
+    #[test]
+    fn trailing_bytes_are_rejected() {
+        let mut data = golden();
+        data.push(0);
+        rejects(&data);
+        let mut data = golden();
+        data.extend_from_slice(&[0u8; 32]);
         rejects(&data);
     }
 

@@ -52,7 +52,8 @@ Use these names in code, UI copy and docs.
 - `max_conf_bps` in 1..=1,000
 - `start_delay_secs` in 0..=60
 - `grace_secs` in 60..=86,400
-- `max_payout` ≥ `MIN_PAYOUT`
+- `MIN_PAYOUT ≤ max_payout ≤ 10,000,000 USDC` (10,000,000,000,000 base units: premiums are
+  computed in float64, exact only below 2^53)
 
 **Values at `initialize`:**
 - devnet: `max_payout` = 1,000 USDC, `max_conf_bps` = 50, `start_delay_secs` = 3, `grace_secs` = 600.
@@ -318,7 +319,8 @@ nonce.
   - Each of the three instruction-index fields ≠ `0xFFFF`, pointing at another instruction that
     carries a validly signed quote. This is the offset-redirection attack.
   - An out-of-bounds offset.
-  - Message length 228 and 230.
+  - Message length 228 and 230 (a 340/342-byte instruction → `InvalidEd25519Instruction`).
+  - Trailing bytes on the Ed25519 instruction → `InvalidEd25519Instruction`.
   - Direction byte 2.
   - Wrong domain.
   - Wrong program id.
@@ -514,11 +516,14 @@ signature })`. Its data, for one signature (341 bytes):
 | 6..8 | `public_key_offset` | in bounds (web3.js: 16) |
 | 8..10 | `public_key_instruction_index` | `0xFFFF` |
 | 10..12 | `message_data_offset` | in bounds (web3.js: 112) |
-| 12..14 | `message_data_size` | `229`; any other size parses and then fails check 4 with `QuoteMalformed` |
+| 12..14 | `message_data_size` | `229` (the instruction is exactly 341 bytes, else `InvalidEd25519Instruction`) |
 | 14..16 | `message_instruction_index` | `0xFFFF` |
 | 16..48 | public key | |
 | 48..112 | signature | |
 | 112..341 | message | |
+
+The instruction must be exactly 341 bytes: trailing bytes are rejected, so what the program
+reads is exactly what the precompile verified.
 
 The Ed25519 precompile verifies whatever the offsets point at, **including bytes in other
 instructions**. If any index isn't `0xFFFF` ("this instruction"), an attacker can have the precompile

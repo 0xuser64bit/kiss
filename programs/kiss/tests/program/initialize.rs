@@ -125,7 +125,9 @@ fn bound_cases() -> Vec<(InitializeArgs, bool)> {
         (with(&|a| a.grace_secs = 86_401), false),
         (with(&|a| a.max_payout = 1_000_000), true),
         (with(&|a| a.max_payout = 999_999), false),
-        (with(&|a| a.max_payout = u64::MAX), true),
+        (with(&|a| a.max_payout = 10_000_000_000_000), true),
+        (with(&|a| a.max_payout = 10_000_000_000_001), false),
+        (with(&|a| a.max_payout = u64::MAX), false),
     ]
 }
 

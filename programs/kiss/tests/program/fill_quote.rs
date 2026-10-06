@@ -282,9 +282,10 @@ fn message_length_228_and_230() {
         let mut message = encode(&s.quote(&terms));
         message.resize(len, 0);
         let ix = ed25519_ix(&s.maker.kp, &message);
+        // A 228/230-byte message makes a 340/342-byte instruction, rejected before decoding.
         expect_kiss(
             &s.fill_with(vec![ix], terms.nonce),
-            KissError::QuoteMalformed,
+            KissError::InvalidEd25519Instruction,
         );
     }
 }

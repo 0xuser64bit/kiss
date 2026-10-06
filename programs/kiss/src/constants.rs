@@ -13,6 +13,9 @@ pub const MIN_WINDOW_SECS: i64 = 60;
 pub const MAX_WINDOW_SECS: i64 = 2_592_000;
 #[constant]
 pub const MIN_PAYOUT: u64 = 1_000_000;
+/// Upper bound on `max_payout`: premiums are computed in float64, exact only below 2^53
+/// (PRICING.md). 10M USDC is far below that and far above any sane cover.
+pub const MAX_PAYOUT_MAX: u64 = 10_000_000_000_000;
 pub const BPS: u64 = 10_000;
 
 #[constant]
