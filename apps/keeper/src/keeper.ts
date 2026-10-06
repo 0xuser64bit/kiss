@@ -26,6 +26,7 @@ import {
   coversToSettle,
   coversTrippedBy,
   isNotArmed,
+  isProofRace,
   sendInBatches,
   solvencyAfter,
   type Watched,
@@ -261,9 +262,7 @@ export function startKeeper(c: KeeperConfig) {
         }
         failed.push(...group);
         // A push feed that moved on before the transaction landed is a race, not a fault.
-        const raced = /NotCrossed|OutsideWindow|"Custom":60(26|29)/.test(
-          `${JSON.stringify(e ?? '')} ${(logs ?? []).join('\n')}`,
-        );
+        const raced = isProofRace(logs, e);
         if (!raced) for (const w of group) rest(w);
         c.log.warn('prove_failed', {
           covers: group.map((w) => w.address.toBase58()),

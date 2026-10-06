@@ -71,6 +71,16 @@ export function isNotArmed(logs: readonly string[] | undefined, error: unknown):
 }
 
 /**
+ * A proof that failed only because the price moved on before it landed (the keyless push-feed
+ * race, PROTOCOL.md §9): the update no longer crosses or is no longer in the window. A race, not
+ * a fault: the next tick is tried, and the sweep re-checks the second from history.
+ */
+export function isProofRace(logs: readonly string[] | undefined, error: unknown): boolean {
+  const text = `${JSON.stringify(error ?? '')} ${(logs ?? []).join('\n')}`;
+  return /NotCrossed|OutsideWindow|0x178[ad]|"Custom":60(26|29)/.test(text);
+}
+
+/**
  * The solvency check (vault ≥ Σ free + Σ armed payouts) reads the vault and the program's accounts
  * in separate calls, so a proof that lands between them looks like a shortfall once. Only a
  * shortfall seen in two consecutive checks counts.

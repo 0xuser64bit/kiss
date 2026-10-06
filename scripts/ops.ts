@@ -276,10 +276,19 @@ async function main() {
       if (keeperUrl) {
         const h = await health(keeperUrl);
         const last = h.lastProof as { at?: string } | null | undefined;
+        const sweep = h.sweep as { backlogSecs?: number } | null | undefined;
+        const backlog =
+          typeof sweep?.backlogSecs === 'number' ? ` · sweep backlog ${sweep.backlogSecs}s` : '';
         console.log(
-          `  keeper       ${keeperUrl} ${h.ok ? 'ok' : 'DOWN'} · watching ${h.watched ?? '?'} · fees ${h.feeBalanceSol ?? '?'} SOL · last proof ${last?.at ?? 'none'}`,
+          `  keeper       ${keeperUrl} ${h.ok ? 'ok' : 'DOWN'} · watching ${h.watched ?? '?'} · fees ${h.feeBalanceSol ?? '?'} SOL · last proof ${last?.at ?? 'none'}${backlog}`,
         );
         if (!h.ok) process.exitCode = 1;
+        // An hour of unchecked seconds means the sweep isn't keeping up: a restart, a dropped
+        // stream or proofs that keep failing. Still provable until grace, but worth a look.
+        if (typeof sweep?.backlogSecs === 'number' && sweep.backlogSecs > 3_600) {
+          console.log('  SWEEP BACKLOG: over an hour of unchecked seconds; check the keeper logs.');
+          process.exitCode = 1;
+        }
       }
       const faucet = process.env.FAUCET_KEYPAIR?.trim();
       if (faucet) {

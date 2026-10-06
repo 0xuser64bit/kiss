@@ -6,6 +6,7 @@ import {
   coversToSettle,
   coversTrippedBy,
   isNotArmed,
+  isProofRace,
   sendInBatches,
   solvencyAfter,
   type Watched,
@@ -112,6 +113,16 @@ describe('keeper planning (PROTOCOL.md §9)', () => {
     expect(isNotArmed([], { InstructionError: [2, { Custom: 6021 }] })).toBe(true);
     expect(isNotArmed(['custom program error: 0x1785'], null)).toBe(true);
     expect(isNotArmed(['custom program error: 0x177d'], null)).toBe(false);
+  });
+
+  it('recognizes a push-feed race, by name, decimal code or hex', () => {
+    expect(isProofRace(['Error Code: OutsideWindow.'], null)).toBe(true);
+    expect(isProofRace(['Error Code: NotCrossed.'], null)).toBe(true);
+    expect(isProofRace([], { InstructionError: [2, { Custom: 6026 }] })).toBe(true);
+    expect(isProofRace([], { InstructionError: [2, { Custom: 6029 }] })).toBe(true);
+    expect(isProofRace(['custom program error: 0x178a'], null)).toBe(true);
+    expect(isProofRace(['custom program error: 0x178d'], null)).toBe(true);
+    expect(isProofRace(['custom program error: 0x1785'], null)).toBe(false);
   });
 });
 
