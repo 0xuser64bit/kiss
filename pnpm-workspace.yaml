@@ -29,6 +29,23 @@ auditConfig:
     # stream-json 1.9.1 via web3.js's JSON-RPC client: parses responses from our own configured
     # RPC only; the worst case is a slow parse of a hostile RPC's reply.
     - GHSA-528h-pc64-c93x
+    # stream-json 1.9.1, two more of the same client: a JSONC comment re-scan DoS and an Assembler
+    # prototype pollution. Same boundary as above: jayson parses only our configured RPC's replies,
+    # and a hostile RPC is already trusted with worse (it can lie about chain state). Nothing here
+    # reads `__proto__` keys out of a parsed reply.
+    - GHSA-hqr4-qq8f-hg3x
+    - GHSA-mjw6-4jj6-33hc
+    # shell-quote 1.10.0 via react-devtools-core's CLI (wallet-adapter-react → Solana mobile
+    # adapter → react-native's CLI plugin), the same dead chain as braces below. Nothing here runs
+    # the React Native CLI or calls `quote()`; the command injection needs a caller passing an
+    # attacker's token to `quote()`.
+    - GHSA-pqg4-j6r4-53mv
+    # source-map-js 1.2.1 via next → postcss: it processes source maps of our own build, never an
+    # attacker's map. The indexed-section DoS needs a malicious source map as input.
+    - GHSA-68fv-2mgg-jv7q
+    # sharp 0.35.4 via next: image optimization Kiss never invokes (no next/image anywhere; the OG
+    # routes render from repo assets). The librsvg CVE needs an attacker's SVG reaching sharp.
+    - GHSA-wq5f-xc86-pv6w
     # braces 3.0.3 via Metro's file map (wallet-adapter-react → Solana mobile adapter →
     # react-native's CLI plugin). Nothing here runs the React Native CLI or expands a glob
     # through braces. No patched release exists.
