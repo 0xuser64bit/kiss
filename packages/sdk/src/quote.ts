@@ -1,6 +1,12 @@
 import { PublicKey } from '@solana/web3.js';
 import { ByteReader, ByteWriter, bytesEqual, fromBase64, fromHex, toHex } from './bytes.ts';
-import { QUOTE_DOMAIN, QUOTE_LEN } from './constants.ts';
+import {
+  MAX_WINDOW_SECS,
+  MIN_PAYOUT,
+  MIN_WINDOW_SECS,
+  QUOTE_DOMAIN,
+  QUOTE_LEN,
+} from './constants.ts';
 import { verifyEd25519 } from './ed25519.ts';
 
 export type Direction = 'down' | 'up';
@@ -165,6 +171,16 @@ export async function verifyQuote(
   }
   if (!(quote.premium > 0n && quote.premium < quote.payout)) {
     return { ok: false, reason: 'premium out of range' };
+  }
+  if (quote.barrier <= 0n) return { ok: false, reason: 'barrier out of range' };
+  if (quote.payout < MIN_PAYOUT) return { ok: false, reason: 'payout out of range' };
+  // The program enforces windowEnd − (now + delay) ≥ 60 and windowEnd − now ≤ 30 days.
+  // The client doesn't know the delay (0–60 s), so require the window to clear 60 s from now.
+  if (quote.windowEnd - nowSeconds < MIN_WINDOW_SECS) {
+    return { ok: false, reason: 'window too short' };
+  }
+  if (quote.windowEnd - nowSeconds > MAX_WINDOW_SECS) {
+    return { ok: false, reason: 'window too long' };
   }
   if (quote.validUntil < nowSeconds) return { ok: false, reason: 'quote expired' };
   return { ok: true, quote, message, signature };

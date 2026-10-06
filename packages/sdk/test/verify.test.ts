@@ -83,6 +83,37 @@ describe('verifyQuote: decode the signed message, never trust the JSON', () => {
     expect(late).toEqual({ ok: false, reason: 'quote expired' });
   });
 
+  it('rejects a barrier, payout or window the program would refuse', async () => {
+    const barrier = await verifyQuote(
+      respond({ ...quote, barrier: 0n }),
+      { ...request, barrier: '0' },
+      deployment,
+      now,
+    );
+    expect(barrier).toEqual({ ok: false, reason: 'barrier out of range' });
+    const payout = await verifyQuote(
+      respond({ ...quote, payout: 999_999n, premium: 1n }),
+      { ...request, payout: '999999' },
+      deployment,
+      now,
+    );
+    expect(payout).toEqual({ ok: false, reason: 'payout out of range' });
+    const short = await verifyQuote(
+      respond({ ...quote, windowEnd: now + 59 }),
+      { ...request, windowEnd: now + 59 },
+      deployment,
+      now,
+    );
+    expect(short).toEqual({ ok: false, reason: 'window too short' });
+    const long = await verifyQuote(
+      respond({ ...quote, windowEnd: now + 2_592_001 }),
+      { ...request, windowEnd: now + 2_592_001 },
+      deployment,
+      now,
+    );
+    expect(long).toEqual({ ok: false, reason: 'window too long' });
+  });
+
   it('rejects garbage', async () => {
     const result = await verifyQuote({ ...respond(), message: 'AAAA' }, request, deployment, now);
     expect(result.ok).toBe(false);
