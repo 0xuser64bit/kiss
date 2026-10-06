@@ -18,6 +18,7 @@ import { type CoverRequest, type Policy, priceCover } from './policy.ts';
 export const API_VERSION = '1';
 const MAX_BODY_BYTES = 4_096;
 const I64_MAX = (1n << 63n) - 1n;
+const U64_MAX = (1n << 64n) - 1n;
 
 export interface MakerDeps {
   name: string;
@@ -68,6 +69,15 @@ function parseRequest(body: unknown): QuoteRequest & { parsed: CoverRequest; buy
     }
     return BigInt(v);
   };
+  // Payouts are u64 on chain (barriers are i64): allow the full u64 range here and let the
+  // policy's maxPayout and the program's bounds refuse what this maker won't quote.
+  const u64Integer = (k: string) => {
+    const v = str(k);
+    if (!/^[1-9]\d{0,19}$/.test(v) || BigInt(v) > U64_MAX) {
+      throw new BadRequest(`${k} must be a positive integer string`);
+    }
+    return BigInt(v);
+  };
   let buyerKey: PublicKey;
   try {
     buyerKey = new PublicKey(str('buyer'));
@@ -87,7 +97,7 @@ function parseRequest(body: unknown): QuoteRequest & { parsed: CoverRequest; buy
   const expo = int('expo');
   if (expo !== FEED_EXPO) throw new BadRequest(`expo must be ${FEED_EXPO}`);
   const windowEnd = int('windowEnd');
-  const payout = decimalInteger('payout');
+  const payout = u64Integer('payout');
   if (payout < MIN_PAYOUT) throw new BadRequest('payout must be at least 1 USDC (1000000)');
   return {
     buyer: buyerKey.toBase58(),

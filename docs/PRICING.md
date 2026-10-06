@@ -116,7 +116,7 @@ Golden premiums at the defaults, payout 100 USDC = 100,000,000 units, asserted e
 
 `apps/maker` checks these in order and refuses with the given reason (HTTP 409 unless noted):
 
-1. The feed isn't configured → `unsupported_feed`.
+1. The feed isn't configured, or the tick's exponent isn't the request's → `unsupported_feed`.
 2. The latest Pyth price is older than `MAKER_MAX_PRICE_AGE_SECS` (default 10 s, because the keyless
    push feeds update every ~5 s) by the machine clock, since Pyth stamps prices in real time →
    **503** `stale_price`. Its `conf/price` above

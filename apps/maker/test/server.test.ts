@@ -131,6 +131,8 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
       [{ ...request, windowEnd: 'soon' }, /windowEnd/],
       [{ ...request, payout: '999999' }, /payout/],
       [{ ...request, payout: 100 }, /payout/],
+      [{ ...request, payout: '0' }, /payout/],
+      [{ ...request, payout: '18446744073709551616' }, /payout/],
     ];
     for (const [body, detail] of bad) {
       const res = await quote(body);
@@ -165,6 +167,13 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
     const { quote } = await start({ chainNow: () => NOW + 30 });
     const body = (await (await quote(request)).json()) as QuoteResponse;
     expect(body.validUntil).toBe(NOW + 40);
+  });
+
+  it('parses payouts above i64 as u64, then refuses them as too large', async () => {
+    const { quote } = await start();
+    const res = await quote({ ...request, payout: '9223372036854775808' });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'no_quote', reason: 'payout_too_large' });
   });
 
   it('rate-limits per client', async () => {

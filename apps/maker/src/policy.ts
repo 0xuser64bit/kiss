@@ -69,6 +69,7 @@ export function priceCover(
   const now = clock.chain;
   const refuse = (reason: Refusal) => ({ ok: false as const, reason });
   if (sigma === undefined || !tick) return refuse('unsupported_feed');
+  if (tick.expo !== request.expo) return refuse('unsupported_feed');
   if (clock.machine - tick.publishTime > policy.maxPriceAgeSecs) return refuse('stale_price');
   if (tick.price <= 0n || tick.conf * 10_000n > BigInt(policy.maxConfBps) * tick.price) {
     return refuse('wide_confidence');
@@ -76,7 +77,6 @@ export function priceCover(
   // Windows open at the cluster's now + the delay, but Pyth stamps in real time: with more lag than
   // the delay, a price published before the fill would count inside the window (SECURITY.md).
   if (clock.machine - clock.chain > policy.startDelaySecs) return refuse('clock_lag');
-  if (tick.expo !== request.expo) return refuse('unsupported_feed');
 
   const spot = fixedToNumber(tick.price, tick.expo);
   const barrier = fixedToNumber(request.barrier, request.expo);

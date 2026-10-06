@@ -125,6 +125,19 @@ describe('maker policy (PRICING.md §3–4)', () => {
     expect(price({}, { publishTime: NOW - 11 })).toEqual({ ok: false, reason: 'stale_price' });
   });
 
+  it('checks the feed before staleness, confidence and clock lag', () => {
+    const wrongExpo = { ...tick, expo: -6, publishTime: NOW - 1_000 };
+    expect(priceCover(p1, wrongExpo, 0.6, 10n ** 12n, policy, CLOCK)).toEqual({
+      ok: false,
+      reason: 'unsupported_feed',
+    });
+    const lagging = { chain: NOW - 30, machine: NOW };
+    expect(priceCover(p1, wrongExpo, 0.6, 10n ** 12n, policy, lagging)).toEqual({
+      ok: false,
+      reason: 'unsupported_feed',
+    });
+  });
+
   it('quotes up covers', () => {
     const r = price({ direction: 'up', barrier: 21_800_000_000n });
     expect(r.ok).toBe(true);
