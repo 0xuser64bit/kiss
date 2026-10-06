@@ -130,6 +130,18 @@ routes) and drove the system on a local validator or devnet. The program's instr
 findings in any review; `close_cover` was mutation-tested when it was added (removing either guard
 fails a test). Open items: A3-7 (Low).
 
+### Review 6, 6 Oct 2026: from `3b53fa5` (`77a955c`..`b889820`)
+
+| ID | Severity | Area | Finding | Fix |
+|---|---|---|---|---|
+| A6-1 | Medium | program | `max_payout` had no upper bound: an admin value above 2^53 breaks the float64-exact premium math | `77a955c`: `max_payout ≤ 10M USDC`, in the spec and in `check_config` |
+| A6-2 | Low | program | The Ed25519 parser accepted trailing bytes; a 228/230-byte message mislabelled its error | `77a955c`: exactly 341 bytes; `InvalidEd25519Instruction` |
+| A6-3 | Low | jupiter | A borrow-rate snapshot above the current rate, or `maxLeverage` 0, showed a wrong liquidation price | `f2cda01`: fail closed with `RangeError` |
+| A6-4 | Low | maker | An expo mismatch was checked after staleness/lag; payouts above i64 were 400 instead of `payout_too_large` | `c25c119`: feed first; payouts parse as u64 |
+| A6-5 | Low | sdk | `verifyQuote` accepted any `0 < premium < payout` on any window | `1790761`: barrier, minimum payout and window bounds |
+| A6-6 | Low | web | `/api/price` had no throttle; the cover lookup navigated on raw input; unknown feeds read as SOL | `677c9b3`: throttle, validated lookup, `marketOf` returns undefined |
+| A6-7 | Low | keeper | The push-feed race was matched by one inline regex; the sweep backlog never surfaced in `ops status` | `b889820`: `isProofRace`, backlog in `ops status` with an hour threshold |
+
 ### Review 5, 3 Oct 2026: from `2be18d1`, and everything it touched
 
 | ID | Severity | Area | Finding | Fix |
