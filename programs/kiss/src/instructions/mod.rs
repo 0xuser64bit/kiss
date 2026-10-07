@@ -27,8 +27,7 @@ pub(crate) fn check_config(
     grace_secs: u32,
 ) -> Result<()> {
     require!(
-        max_payout >= MIN_PAYOUT
-            && max_payout <= MAX_PAYOUT_MAX
+        (MIN_PAYOUT..=MAX_PAYOUT_MAX).contains(&max_payout)
             && (MAX_CONF_BPS_MIN..=MAX_CONF_BPS_MAX).contains(&max_conf_bps)
             && start_delay_secs <= START_DELAY_SECS_MAX
             && (GRACE_SECS_MIN..=GRACE_SECS_MAX).contains(&grace_secs),
