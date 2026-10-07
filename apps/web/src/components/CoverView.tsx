@@ -61,7 +61,9 @@ function Cover({ address }: { address: PublicKey }) {
   const prices = usePoll(loadPrices, 2_000, 'prices');
   // No account: its buyer may have closed it (ADR 0017); its transactions still tell it all.
   const history = usePoll(
-    cover.data === null ? () => loadCoverHistory(readConnection, address) : null,
+    cover.data === null
+      ? () => loadCoverHistory(readConnection, address, DEPLOYMENT.programId)
+      : null,
     600_000,
     `history:${address.toBase58()}:${cover.data === null}`,
   );

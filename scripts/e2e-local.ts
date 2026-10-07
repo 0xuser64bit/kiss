@@ -30,7 +30,7 @@ import {
   type VerifiedQuote,
   verifyQuote,
 } from '@kiss/sdk';
-import { type Connection, Ed25519Program, Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js';
+import { type Connection, Keypair, LAMPORTS_PER_SOL } from '@solana/web3.js';
 import { askMakers, fund, send, solvency, tokenBalance, usd, waitFor } from './lib.ts';
 import { type Stack, startStack, USDC } from './local-stack.ts';
 import { deposit, setPaused, withdraw } from './ops.ts';
@@ -305,9 +305,11 @@ async function main() {
     txs.push({
       signature,
       logs: tx.meta.logMessages,
-      ed25519: tx.transaction.message.compiledInstructions
-        .filter((ix) => keys.get(ix.programIdIndex)?.equals(Ed25519Program.programId))
-        .map((ix) => ix.data),
+      instructions: tx.transaction.message.compiledInstructions.map((ix) => ({
+        programId: keys.get(ix.programIdIndex),
+        accounts: ix.accountKeyIndexes.map((i) => keys.get(i)),
+        data: ix.data,
+      })),
     });
   }
   const rebuilt = coverFromTransactions(cover2, txs)?.cover;

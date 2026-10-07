@@ -10,11 +10,12 @@ import {
   feedSymbol,
   fixedToNumber,
   type PriceTick,
+  programLogs,
   proofDeadline,
   provesTouch,
   toHex,
 } from '@kiss/sdk';
-import { type Connection, Ed25519Program, type PublicKey } from '@solana/web3.js';
+import type { Connection, PublicKey } from '@solana/web3.js';
 
 export const feedName = (feedId: string): FeedSymbol | 'unknown feed' =>
   feedSymbol(feedId) ?? 'unknown feed';
@@ -68,7 +69,13 @@ export async function findProof(
       maxSupportedTransactionVersion: 0,
       commitment: 'confirmed',
     });
-    if (!tx?.meta?.logMessages?.some((l) => l.includes(needle))) continue;
+    if (
+      !tx?.meta?.logMessages ||
+      !programLogs(tx.meta.logMessages, programId).some((l) =>
+        l.startsWith(`Program log: ${needle} `),
+      )
+    )
+      continue;
     const keys = tx.transaction.message.getAccountKeys({
       accountKeysFromLookups: tx.meta.loadedAddresses,
     });
@@ -92,6 +99,7 @@ export async function findProof(
 export async function loadCoverHistory(
   connection: Connection,
   cover: PublicKey,
+  programId: PublicKey,
 ): Promise<CoverHistory | null> {
   const signatures = await connection.getSignaturesForAddress(cover, { limit: 25 }, 'confirmed');
   const txs: CoverTransaction[] = [];
@@ -108,10 +116,12 @@ export async function loadCoverHistory(
     txs.push({
       signature: s.signature,
       logs: tx.meta.logMessages,
-      ed25519: tx.transaction.message.compiledInstructions
-        .filter((ix) => keys.get(ix.programIdIndex)?.equals(Ed25519Program.programId))
-        .map((ix) => ix.data),
+      instructions: tx.transaction.message.compiledInstructions.map((ix) => ({
+        programId: keys.get(ix.programIdIndex),
+        accounts: ix.accountKeyIndexes.map((i) => keys.get(i)),
+        data: ix.data,
+      })),
     });
   }
-  return coverFromTransactions(cover, txs);
+  return coverFromTransactions(cover, txs, programId);
 }

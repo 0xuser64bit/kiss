@@ -127,7 +127,9 @@ After `window_end + grace`, anyone, usually the keeper, calls `settle_expired`, 
 Once a cover is Tripped or Expired and its proof deadline has passed, its buyer can close it and take
 the rent back (`close_cover`, ADR 0017). Its page still opens afterwards: the SDK rebuilds the cover
 from its transactions, the terms from the fill's signed quote and the outcome from the program's
-log lines.
+log lines. Readers attribute logs through the runtime's invocation stack, excluding other
+programs and CPI callees. The quote comes from the Ed25519 instruction directly before that
+address's `fill_quote`, with its signer and Cover PDA checked.
 
 ## 3. Environments
 
