@@ -6,6 +6,7 @@ import {
   type ConfigAccount,
   confirmSignature,
   coverPda,
+  decodeTokenAccount,
   FEEDS,
   fetchConfig,
   fillInstructions,
@@ -158,6 +159,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const [offers, setOffers] = useState<Offer[]>();
   const [asking, setAsking] = useState<{ answered: number; total: number } | null>(null);
   const [purchase, setPurchase] = useState<Purchase>({ state: 'idle' });
+  const buying = useRef(false);
 
   const position = positions.data?.find((p) => p.address === positionAddress);
   const spot = prices.data?.[market];
@@ -236,7 +238,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
     terms.current += 1;
     setOffers(undefined);
     setAsking(null);
-    setPurchase((p) => (p.state === 'done' ? p : { state: 'idle' }));
+    setPurchase((p) => (p.state === 'failed' ? { state: 'idle' } : p));
   }, [market, direction, triggerInput, windowKey, payoutInput, walletKey]);
 
   // Makers by URL (for refusals and timeouts) and by key (for signed offers), from their /health.
@@ -276,6 +278,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
     MAKER_URLS.length > 0;
 
   const ask = useCallback(async () => {
+    if (buying.current) return;
     if (!wallet.publicKey) {
       window.dispatchEvent(new Event('kiss:connect'));
       return;
@@ -284,7 +287,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
     setAsking({ answered: 0, total: MAKER_URLS.length });
     setOffers(undefined);
     setPurchase({ state: 'idle' });
-    const asked = terms.current;
+    const asked = ++terms.current;
     const request: QuoteRequest = {
       buyer: wallet.publicKey.toBase58(),
       feedId: FEEDS[`${market}/USD`],
@@ -381,15 +384,14 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const buy = useCallback(
     async (offer: Offer) => {
       const verified = offer.verified;
-      if (!verified || !wallet.publicKey || !wallet.sendTransaction) return;
+      if (buying.current || !verified || !wallet.publicKey || !wallet.sendTransaction) return;
+      buying.current = true;
       const { quote, message, signature } = verified;
       try {
         setPurchase({ state: 'checking', maker: offer.name });
         const ata = associatedTokenAddress(wallet.publicKey, DEPLOYMENT.usdcMint);
-        const held = await connection
-          .getTokenAccountBalance(ata, 'confirmed')
-          .then((r) => BigInt(r.value.amount))
-          .catch(() => 0n);
+        const info = await connection.getAccountInfo(ata, 'confirmed');
+        const held = info ? decodeTokenAccount(info.data).amount : 0n;
         if (held < quote.premium) {
           setPurchase({
             state: 'failed',
@@ -440,6 +442,8 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
         balance.refresh();
       } catch (e) {
         setPurchase({ state: 'failed', message: explainFailure(e) });
+      } finally {
+        buying.current = false;
       }
     },
     [connection, wallet, balance.refresh],

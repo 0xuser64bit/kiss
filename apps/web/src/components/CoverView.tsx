@@ -83,7 +83,10 @@ function Cover({ address }: { address: PublicKey }) {
     `proof:${address.toBase58()}:${c?.status}`,
   );
 
-  if ((cover.loading || (cover.data === null && history.loading)) && !c) {
+  if (
+    (cover.loading || (cover.data === null && history.data === undefined && !history.error)) &&
+    !c
+  ) {
     return (
       <div className={`frame page ${styles.loading}`}>
         <h1 className="visually-hidden">Cover {short(address, 6)}</h1>
@@ -93,13 +96,14 @@ function Cover({ address }: { address: PublicKey }) {
   }
   if (!c) {
     // A read that failed says so; only a read that found nothing says there is no cover.
+    const error = cover.error ?? history.error;
     return (
       <div className="frame page">
         <h1 className="visually-hidden">Cover {short(address, 6)}</h1>
         <p className="notice" data-tone="warn">
-          {cover.error ? (
+          {error ? (
             <>
-              <strong>Couldn’t read this cover from {CLUSTER} yet.</strong> {cover.error}
+              <strong>Couldn’t read this cover from {CLUSTER} yet.</strong> {error}
             </>
           ) : (
             <>

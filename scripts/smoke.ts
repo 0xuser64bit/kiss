@@ -180,6 +180,23 @@ try {
   );
   step(`offers: ${offers.join(' | ')}`);
   await click('buy the best offer', /Buy for [\d.]+/);
+  // Editing the next cover must not retire a fill already being signed or confirmed.
+  await until(
+    'purchase progress',
+    `/Checking your USDC balance|Approve the transaction|Confirming on|Cover armed\\./.test(document.body.innerText)`,
+  );
+  await run(`(() => {
+    const input = document.querySelector('#payout');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '11');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await sleep(250);
+  if (
+    !(await run<boolean>(
+      `/Checking your USDC balance|Approve the transaction|Confirming on|Cover armed\\./.test(document.body.innerText)`,
+    ))
+  )
+    throw new Error('editing terms hid an active purchase');
   await until('the cover armed', `document.body.innerText.includes('Cover armed.')`, 90_000);
   const cover = await run<string>(
     `[...document.querySelectorAll('a')].find((a) => /Watch your cover/.test(a.textContent))?.getAttribute('href')`,

@@ -64,6 +64,7 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 | S27 | The server's keyed mainnet RPC quota spent by a spray of wallet addresses to `/api/positions` | A 5 s cache per wallet; each uncached read takes a per-client token (only behind a proxy that appends `X-Forwarded-For`, `WEB_TRUST_PROXY=true`), a global token (burst 30, 5 a second) and one of 8 in-flight slots, or gets 429 | `apps/web` | `apps/web/test/throttle.test.ts` |
 | S28 | The test faucet abused: a spray of wallets drains its SOL float, or it runs where money is real | Off unless the server holds `FAUCET_KEYPAIR`; off in a mainnet build, and sends only to a cluster whose genesis hash is devnet's, or a validator on the same machine; hands out nothing unless its key is the deployment mint's authority; tops a wallet up only while it holds under half a grant; per client two grants per 10 minutes (behind a trusted proxy), globally a burst of 5 then one per 30 s. Its key holds only a test mint's authority and a small SOL float, which is the ceiling on what a spray of fresh wallets can take; `FAUCET_SOL=0` stops SOL grants | `apps/web` | `apps/web/test/faucet.test.ts` |
 | S29 | The browser's RPC relay (`/api/rpc/<cluster>`) used to spend the server's keyed RPC quota | Only the methods the app sends; `getProgramAccounts` for the Kiss program only; no batches; identical reads within a second share one upstream call; per-client and global limits; the key never in a response or a log | `apps/web` | `apps/web/test/relay.test.ts` |
+| S30 | Another program spoofs a cover's history or proof receipt with matching log text | Accept logs only while Kiss is executing, excluding CPI callees; reconstruct terms from the local Ed25519 instruction immediately before the matching Kiss fill, bound to the program, maker and cover PDA | `packages/sdk/src/history.ts`, `apps/web/src/lib/covers.ts` | `packages/sdk/test/history.test.ts` |
 
 ## Key custody
 
@@ -124,11 +125,29 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 
 ## Review history
 
-Internal reviews, newest first. Each read the money path end to end (the program, the quote codec
-and Ed25519 handling, the SDK's quote verification, the makers, the keeper, the web app's server
-routes) and drove the system on a local validator or devnet. The program's instructions have had no
-findings in any review; `close_cover` was mutation-tested when it was added (removing either guard
-fails a test). Open items: A3-7 (Low).
+Internal reviews, newest first. Scope and verification are recorded below; these do not replace an
+independent audit. `close_cover` was mutation-tested when it was added (removing either guard fails
+a test). Open items: A3-7 (Low).
+
+### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
+
+Read the program's instructions, quote and Ed25519 handling, SDK, maker, keeper and web money
+paths. Reproduced the findings with failing tests and browser checks against a local mock RPC;
+also checked a real closed devnet cover read-only. No deployment or fund transfer was performed.
+
+| ID | Severity | Area | Finding | Fix |
+|---|---|---|---|---|
+| A7-1 | Medium | sdk | A failed final status read, an evicted recent status, or a processed transaction could report expiry for a fill that later confirmed | `27993ab`: search transaction history at expiry; keep polling unknown and processed statuses |
+| A7-2 | Medium | keeper | Deduplicating push feeds by publish time prevented retrying the same valid proof after a transient failure, or reconsidering it for a newly observed cover | `870c649`: reconsider every poll; retain the existing per-cover backoff and in-flight guard |
+| A7-3 | Medium | sdk/web | Foreign program logs could spoof an outcome; an unrelated Ed25519 instruction could supply the wrong historical terms | `0b7044d`: execution-stack log attribution and the immediately preceding, locally bound signed quote (S30) |
+| A7-4 | Medium | web | Editing terms during signing or confirmation hid the active purchase and allowed another quote race and fill | Preserve active purchase state; synchronously guard buys and quote requests; retire older quote races |
+| A7-5 | Low | web | Failed balance reads became zero balances; failed closed-cover history reads became “No cover” | Distinguish missing accounts from RPC errors; wait for the first history read |
+
+Verification: 175 TypeScript tests, 12 Rust unit tests and 90 LiteSVM tests, including the unchanged
+12,800-step invariant test; lint, types, clippy, rustfmt and secret scans. Browser checks reproduced
+the purchase-edit race before the fix, then confirmed one simulated send and a receipt with the
+original signed terms; checked the history-outage message and a 375 px layout. The smoke script
+now checks edits during a purchase; a new live purchase and validator end-to-end run were not run.
 
 ### Review 6, 6 Oct 2026: from `3b53fa5` (`77a955c`..`b889820`)
 
