@@ -89,7 +89,6 @@ export function startKeeper(c: KeeperConfig) {
   const armed = new Map<string, Watched>();
   const announced = new Map<string, { w: Watched; at: number }>();
   const inFlight = new Set<string>();
-  const lastPublish = new Map<string, number>();
   // Both start at launch, so a keeper that never reads anything turns unhealthy after a minute.
   let lastTickAt = Date.now();
   let lastCycleAt = Date.now();
@@ -339,8 +338,8 @@ export function startKeeper(c: KeeperConfig) {
   // subscription hears each update as the cluster confirms it; the poll is the fallback for a
   // dropped socket, and what keeps /health current while a feed is still (devnet: ~5 minutes).
   const onPushTick = async (tick: PriceTick) => {
-    if ((lastPublish.get(tick.feedId) ?? 0) >= tick.publishTime) return;
-    lastPublish.set(tick.feedId, tick.publishTime);
+    // The account is still a valid proof on later polls. Retry after a failure or a late cover
+    // notification; inFlight and the per-cover backoff already prevent duplicate submissions.
     await onTick(tick, { account: pushFeedAddress(tick.feedId) });
   };
   const unwatch = watchPushFeeds(c.connection, c.feeds, (tick) => void onPushTick(tick));
