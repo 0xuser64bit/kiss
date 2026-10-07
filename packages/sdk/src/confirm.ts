@@ -14,25 +14,36 @@ export async function confirmSignature(
   lastValidBlockHeight: number,
   { everyMs = 1_000 }: { everyMs?: number } = {},
 ): Promise<void> {
-  const look = async () => {
+  const look = async (searchTransactionHistory = false) => {
     const status = await connection
-      .getSignatureStatuses([signature])
+      .getSignatureStatuses([signature], { searchTransactionHistory })
       .then((r) => r.value[0])
-      .catch(() => null);
+      .catch(() => undefined);
+    if (status === undefined) return undefined;
+    if (status === null) return false;
     if (status?.err) {
       throw Object.assign(
         new Error(`transaction ${signature} failed: ${JSON.stringify(status.err)}`),
         { error: status.err as TransactionError },
       );
     }
-    return status?.confirmationStatus === 'confirmed' || status?.confirmationStatus === 'finalized';
+    if (status.confirmationStatus === 'confirmed' || status.confirmationStatus === 'finalized') {
+      return true;
+    }
+    // Already processed: its execution may still reach the requested commitment.
+    return undefined;
   };
   for (;;) {
     if (await look()) return;
     const height = await connection.getBlockHeight('confirmed').catch(() => undefined);
     if (height !== undefined && height > lastValidBlockHeight) {
-      if (await look()) return; // it may have landed just as the blockhash expired
-      throw new Error(`transaction ${signature} expired before it was confirmed`);
+      // A confirmed transaction may have left the recent-status cache. A failed read says
+      // nothing about its outcome: keep polling rather than telling a charged buyer to retry.
+      const final = await look(true);
+      if (final) return;
+      if (final === false) {
+        throw new Error(`transaction ${signature} expired before it was confirmed`);
+      }
     }
     await new Promise((r) => setTimeout(r, everyMs));
   }

@@ -50,4 +50,36 @@ describe('confirmSignature', () => {
     const late = scripted([null, { confirmationStatus: 'finalized', err: null }], [201]);
     await expect(confirmSignature(late, 'sig', 200, opts)).resolves.toBeUndefined();
   });
+
+  it('does not mistake a failed final status read for an expired transaction', async () => {
+    const c = scripted([null, throttled, { confirmationStatus: 'confirmed', err: null }], [201]);
+    await expect(confirmSignature(c, 'sig', 200, opts)).resolves.toBeUndefined();
+  });
+
+  it('keeps waiting for a transaction already processed when its blockhash expires', async () => {
+    const c = scripted(
+      [
+        null,
+        { confirmationStatus: 'processed', err: null },
+        { confirmationStatus: 'confirmed', err: null },
+      ],
+      [201],
+    );
+    await expect(confirmSignature(c, 'sig', 200, opts)).resolves.toBeUndefined();
+  });
+
+  it('searches history before declaring a transaction expired', async () => {
+    const c = {
+      getSignatureStatuses: async (
+        _signatures: string[],
+        config?: { searchTransactionHistory: boolean },
+      ) => ({
+        value: [
+          config?.searchTransactionHistory ? { confirmationStatus: 'finalized', err: null } : null,
+        ],
+      }),
+      getBlockHeight: async () => 201,
+    } as unknown as Connection;
+    await expect(confirmSignature(c, 'sig', 200, opts)).resolves.toBeUndefined();
+  });
 });
