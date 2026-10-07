@@ -6,6 +6,7 @@
 
 mod harness;
 
+mod aliasing;
 mod close_cover;
 mod fill_quote;
 mod initialize;
