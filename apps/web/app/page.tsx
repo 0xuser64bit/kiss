@@ -226,7 +226,7 @@ export default function Home() {
         <div className="frame">
           <div className={styles.sectionHead}>
             <h2 id="solana-title" className={styles.title}>
-              Why it can only be built on Solana
+              Why Solana fits this cover
             </h2>
           </div>
           <div className={styles.reasons}>
@@ -245,7 +245,7 @@ export default function Home() {
               </p>
             </div>
             <div>
-              <h3>Sub-cent transactions</h3>
+              <h3>A contract for your trade</h3>
               <p>
                 Every trader gets a contract with their own trigger and window, instead of a shared
                 market with a handful of strikes.
@@ -254,8 +254,8 @@ export default function Home() {
             <div>
               <h3>Positions in the open</h3>
               <p>
-                Jupiter Perps positions are public accounts, so Kiss reads your liquidation price
-                straight from chain. Read-only, always.
+                Kiss reads public Jupiter Perps positions from mainnet and computes an estimated
+                liquidation price. Borrow fees move it over time. Read-only, always.
               </p>
             </div>
           </div>

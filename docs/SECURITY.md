@@ -142,11 +142,13 @@ also checked a real closed devnet cover read-only. No deployment or fund transfe
 | A7-3 | Medium | sdk/web | Foreign program logs could spoof an outcome; an unrelated Ed25519 instruction could supply the wrong historical terms | `0b7044d`: execution-stack log attribution and the immediately preceding, locally bound signed quote (S30) |
 | A7-4 | Medium | web | Editing terms during signing or confirmation hid the active purchase and allowed another quote race and fill | Preserve active purchase state; synchronously guard buys and quote requests; retire older quote races |
 | A7-5 | Low | web | Failed balance reads became zero balances; failed closed-cover history reads became “No cover” | Distinguish missing accounts from RPC errors; wait for the first history read |
+| A7-6 | Low | web | The cover lookup overflowed a 375 px screen and placed invalid-address feedback beside the fields | Bound header actions to the frame; put lookup errors on their own grid row |
 
 Verification: 175 TypeScript tests, 12 Rust unit tests and 90 LiteSVM tests, including the unchanged
 12,800-step invariant test; lint, types, clippy, rustfmt and secret scans. Browser checks reproduced
 the purchase-edit race before the fix, then confirmed one simulated send and a receipt with the
-original signed terms; checked the history-outage message and a 375 px layout. The smoke script
+original signed terms; checked the history-outage message and primary pages at phone, tablet and
+desktop widths. The invalid-address form stays within 375 px and its error spans the form. The smoke script
 now checks edits during a purchase; a new live purchase and validator end-to-end run were not run.
 
 ### Review 6, 6 Oct 2026: from `3b53fa5` (`77a955c`..`b889820`)
