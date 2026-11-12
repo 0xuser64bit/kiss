@@ -96,7 +96,8 @@ built into an image.
    --project kiss` at the root; `deploy/vercel-env.sh https://<services host>` sets the production
    environment (the makers under that host; the Pyth key, a keyed RPC URL and the faucet's key as
    sensitive values); then `vercel deploy --prod`. `.vercelignore` keeps `.env`, `.keys/` and build
-   output out of the upload.
+   output out of the upload. `deploy/vercel-env.sh` sets `NEXT_PUBLIC_SOLANA_CLUSTER`; a production
+   build that sets a custom program, mint or RPC without it refuses to build (SECURITY.md S31).
 3. **Check it.** `pnpm ops status` with `MAKER_URLS` and `KEEPER_URL` pointing at the hosted
    services, then `pnpm smoke https://<site>`: a real purchase through the site in headless Chrome.
 

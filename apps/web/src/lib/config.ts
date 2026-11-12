@@ -2,8 +2,9 @@
 // none of them may hold a secret (ADR 0011).
 import { KISS_PROGRAM_ID } from '@kiss/sdk';
 import { PublicKey } from '@solana/web3.js';
+import { type Cluster, parseCluster } from './cluster.ts';
 
-export type Cluster = 'devnet' | 'localnet' | 'mainnet';
+export type { Cluster } from './cluster.ts';
 
 function key(value: string | undefined, fallback: string): PublicKey {
   try {
@@ -13,9 +14,9 @@ function key(value: string | undefined, fallback: string): PublicKey {
   }
 }
 
-const cluster = process.env.NEXT_PUBLIC_SOLANA_CLUSTER?.trim();
-export const CLUSTER: Cluster =
-  cluster === 'localnet' || cluster === 'mainnet' ? cluster : 'devnet';
+// next.config.ts refuses an unknown or missing cluster on a custom production build; the browser
+// bundle keeps the public devnet default for a build with no deployment overrides.
+export const CLUSTER: Cluster = parseCluster(process.env.NEXT_PUBLIC_SOLANA_CLUSTER) ?? 'devnet';
 /** The cover cluster's public RPC: key-free, for subscriptions, and for reads when no relay runs. */
 export const PUBLIC_RPC_URL =
   process.env.NEXT_PUBLIC_SOLANA_RPC_URL?.trim() || 'https://api.devnet.solana.com';

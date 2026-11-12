@@ -65,6 +65,7 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 | S28 | The test faucet abused: a spray of wallets drains its SOL float, or it runs where money is real | Off unless the server holds `FAUCET_KEYPAIR`; off in a mainnet build, and sends only to a cluster whose genesis hash is devnet's, or a validator on the same machine; hands out nothing unless its key is the deployment mint's authority; tops a wallet up only while it holds under half a grant; per client two grants per 10 minutes (behind a trusted proxy), globally a burst of 5 then one per 30 s. Its key holds only a test mint's authority and a small SOL float, which is the ceiling on what a spray of fresh wallets can take; `FAUCET_SOL=0` stops SOL grants | `apps/web` | `apps/web/test/faucet.test.ts` |
 | S29 | The browser's RPC relay (`/api/rpc/<cluster>`) used to spend the server's keyed RPC quota | Only the methods the app sends; `getProgramAccounts` for the Kiss program only; no batches; identical reads within a second share one upstream call; per-client and global limits; the key never in a response or a log | `apps/web` | `apps/web/test/relay.test.ts` |
 | S30 | Another program spoofs a cover's history or proof receipt with matching log text | Accept logs only while Kiss is executing, excluding CPI callees; reconstruct terms from the local Ed25519 instruction immediately before the matching Kiss fill, bound to the program, maker and cover PDA | `packages/sdk/src/history.ts`, `apps/web/src/lib/covers.ts` | `packages/sdk/test/history.test.ts` |
+| S31 | A production build renders a custom deployment as the wrong cluster, offering the burner wallet and wrong explorer links | A production build with a custom program, mint or RPC but no `NEXT_PUBLIC_SOLANA_CLUSTER`, or with an unrecognised name, fails in `next.config.ts`; a build with no overrides is the public devnet deployment | `apps/web/next.config.ts`, `apps/web/src/lib/cluster.ts` | `apps/web/test/cluster.test.ts`; `pnpm build:web` |
 
 ## Key custody
 
@@ -127,7 +128,7 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 
 Internal reviews, newest first. Scope and verification are recorded below; these do not replace an
 independent audit. `close_cover` was mutation-tested when it was added (removing either guard fails
-a test). Open items: A3-7 (Low).
+a test). Open items: none.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 
@@ -197,7 +198,7 @@ now checks edits during a purchase; a new live purchase and validator end-to-end
 | A3-4 | Low | web | A spray of fresh addresses could drain the faucet's SOL float | `10a3eef`: bounded; the float is the ceiling |
 | A3-5 | Low | keeper | A refresh from a lagging RPC node dropped covers the subscription had announced | `a23b149` |
 | A3-6 | Low | sdk | `readKeypair` could repeat part of a malformed keypair file in its error | `9ad3ef5` |
-| A3-7 | Low | web | A build without `NEXT_PUBLIC_SOLANA_CLUSTER` is devnet: a mainnet build that forgot it would label itself devnet and offer the burner wallet | Open: set it for any mainnet build |
+| A3-7 | Low | web | A build without `NEXT_PUBLIC_SOLANA_CLUSTER` is devnet: a mainnet build that forgot it would label itself devnet and offer the burner wallet | Fixed (S31): a production build with a custom program, mint or RPC and no cluster, or an unknown cluster name, fails in `next.config.ts` |
 | A3-8 | Medium | ops | `vercel` run from the repository root uploaded the directory, keys included | `7fa4c86`: `.vercelignore` |
 
 ### Review 2, 29 Sep 2026: `419cc2e`..`7686de6`, everything

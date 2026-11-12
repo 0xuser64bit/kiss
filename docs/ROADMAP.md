@@ -57,7 +57,9 @@ and the on-chain evidence):
   solvency, live; social cards and Solana Actions (Blinks) for covers.
 - **Operations**: `pnpm ops` for a deployment, `pnpm e2e:local` for the whole system on an offline
   validator, `pnpm smoke` for a real purchase through a live site, and seven recorded internal
-  security reviews ([SECURITY.md](SECURITY.md) → Review history).
+  security reviews ([SECURITY.md](SECURITY.md) → Review history). A production build refuses a
+  custom deployment that does not name its cluster, so it cannot silently render as devnet
+  ([SECURITY.md](SECURITY.md) S31).
 
 ## Before mainnet
 
@@ -98,5 +100,3 @@ Roughly in order of value:
   volatility ([PRICING.md](PRICING.md)); they're labelled as such, never as a forecast.
 - **The liquidation price is computed**, not read: Jupiter doesn't store it, and borrow fees move it
   over time ([RESEARCH.md](RESEARCH.md) §3).
-- **A build without `NEXT_PUBLIC_SOLANA_CLUSTER` is devnet.** A mainnet build must set it, or it
-  labels itself devnet and offers the burner wallet ([SECURITY.md](SECURITY.md), A3-7).
