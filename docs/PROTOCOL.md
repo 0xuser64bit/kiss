@@ -720,7 +720,11 @@ The normative behaviour of `apps/keeper`.
   checked tick by tick: the part of the window its feed streamed past before the keeper watched the
   cover (a restart, a cover heard of on the next poll), any gap between consecutive Hermes ticks of
   more than one second (a dropped stream), and the seconds after a proof attempt that failed for
-  any reason but `NotArmed`. A background loop takes the unchecked range of the cover with the
+  any reason but `NotArmed`. Each background step also opens newly eligible unobserved seconds
+  through `min(window_end, cluster_now − 5)`, even if Hermes never delivers a first tick or never
+  resumes after a stall. A per-cover frontier distinguishes already opened or checked seconds from
+  this new trailing interval; advancing it never erases an unchecked or failed-proof range.
+  A background loop takes the unchecked range of the cover with the
   nearest proof deadline, fetches every signed update in its first 60 seconds from Benchmarks
   (`GET /v1/updates/price/{from}/{seconds}`, one request, at most one every 1.2 s, inside Pyth's 10
   requests per 10 s), and proves with the first update that trips each cover of that feed, posting

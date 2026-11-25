@@ -128,7 +128,26 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 
 Internal reviews, newest first. Scope and verification are recorded below; these do not replace an
 independent audit. `close_cover` was mutation-tested when it was added (removing either guard fails
-a test). Open items: none.
+a test). Open review-8 candidates are being validated individually; the restart-capacity decision
+is still pending.
+
+### Review 8, 25 Nov 2026: `3f918f2`, full local source review
+
+Reconstructed accounts, authorities, PDAs, value flows and I1–I6, and reviewed the program, SDK,
+maker, keeper, web and operations in separate read-only lanes. This is an internal AI-assisted
+review, not the independent audit required before mainnet. No deploy, fund transfer or push.
+
+| ID | Severity | Area | Finding | Fix |
+|---|---|---|---|---|
+| A8-1 | Medium | keeper | A stalled or never-started Hermes stream left trailing history unopened, so a valid touch could go unproven | This commit: open newly eligible history from the cluster clock; preserve a per-cover frontier and failed-proof ranges |
+
+Verification for A8-1: the no-first-tick and stalled-final-second regressions both failed before
+the fix; also assert retries and that late stream recovery cannot reopen swept history. Passed:
+lint, types, 183 TypeScript tests, Anchor SBPF-v2 build, 12 Rust unit and 96 LiteSVM tests (including
+12,800 invariant steps), clippy, rustfmt and both secret scans. Anchor 1.2.0 uses the locally
+installed Solana build tools 4.4.0, not
+the documented 3.1.14 toolchain. The local program-keypair address mismatch was left unchanged;
+deployed-binary equivalence, live oracle completeness and extension wallets are Not machine-verified.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 

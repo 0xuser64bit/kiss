@@ -146,7 +146,8 @@ describe('the sweep (PROTOCOL.md §9)', () => {
     h.failOnce();
     await h.sweeper.step();
     expect(h.proved).toHaveLength(1);
-    expect(h.sweeper.backlog()).toBe(1); // only 1,010 is left to re-check
+    // The failed second plus the newly eligible trailing history at 1,060..1,095.
+    expect(h.sweeper.backlog()).toBe(37);
     await h.sweeper.step();
     expect(h.fetched.at(-1)).toEqual([1_010, 60]);
     expect(h.proved).toHaveLength(2);

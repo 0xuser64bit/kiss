@@ -63,6 +63,9 @@ export function createSweeper(deps: SweepDeps) {
   const gaps = new Map<string, Range[]>();
   const known = new Set<string>();
   const lastSeen = new Map<string, number>();
+  // Seconds through here have been opened as gaps or checked live/history. The gaps, not this
+  // frontier, say what remains unchecked. It advances without needing another stream callback.
+  const frontier = new Map<string, number>();
   const key = (w: Watched) => w.address.toBase58();
 
   /** Adds `[from, to]`, clipped to the cover's window, to what is unchecked for it. */
@@ -81,6 +84,13 @@ export function createSweeper(deps: SweepDeps) {
       known.add(key(w));
       const seen = lastSeen.get(w.cover.feedId);
       if (seen !== undefined) open(w, Number.NEGATIVE_INFINITY, seen);
+      frontier.set(
+        key(w),
+        Math.max(
+          w.cover.windowStart - 1,
+          Math.min(seen ?? w.cover.windowStart - 1, w.cover.windowEnd),
+        ),
+      );
     },
 
     /** Forgets every cover not in `keys`: proven, settled, or missing from the last read. */
@@ -89,6 +99,7 @@ export function createSweeper(deps: SweepDeps) {
         if (!keys.has(k)) {
           known.delete(k);
           gaps.delete(k);
+          frontier.delete(k);
         }
       }
     },
@@ -107,9 +118,11 @@ export function createSweeper(deps: SweepDeps) {
       const previous = lastSeen.get(feedId);
       if (previous !== undefined && publishTime < previous) return;
       for (const w of skipped) open(w, publishTime, publishTime);
-      if (previous === undefined || publishTime > previous + 1) {
-        const from = previous === undefined ? Number.NEGATIVE_INFINITY : previous + 1;
-        for (const w of watched) if (w.cover.feedId === feedId) open(w, from, publishTime - 1);
+      for (const w of watched) {
+        if (w.cover.feedId !== feedId) continue;
+        const through = frontier.get(key(w)) ?? w.cover.windowStart - 1;
+        open(w, through + 1, publishTime - 1);
+        frontier.set(key(w), Math.max(through, Math.min(publishTime, w.cover.windowEnd)));
       }
       lastSeen.set(feedId, publishTime);
     },
@@ -142,13 +155,19 @@ export function createSweeper(deps: SweepDeps) {
       const armed = [...deps.armed()];
       let next: { w: Watched; from: number; deadline: number } | undefined;
       for (const w of armed) {
-        const first = gaps.get(key(w))?.[0];
-        if (!first) continue;
         const deadline = proofDeadline(w.cover);
         if (now > deadline) {
           gaps.delete(key(w));
           continue;
         }
+        if (known.has(key(w))) {
+          const through = frontier.get(key(w)) ?? w.cover.windowStart - 1;
+          const to = Math.min(horizon, w.cover.windowEnd);
+          open(w, through + 1, to);
+          frontier.set(key(w), Math.max(through, to));
+        }
+        const first = gaps.get(key(w))?.[0];
+        if (!first) continue;
         if (first[0] > horizon) continue;
         if (!next || deadline < next.deadline) next = { w, from: first[0], deadline };
       }
