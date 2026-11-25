@@ -72,31 +72,38 @@ export function programLogs(logs: readonly string[], programId: PublicKey): stri
 
 const field = (line: string, name: string) => line.match(new RegExp(`\\b${name}=(-?\\d+)`))?.[1];
 
-/** The cover at `address` from its transactions, or null when none of them filled it. */
+/**
+ * The latest lifetime at `address`. Successful transactions must be newest-first in total execution
+ * order, including history through its fill. Incomplete/ambiguous reconstruction returns null.
+ */
 export function coverFromTransactions(
   address: PublicKey,
   txs: readonly CoverTransaction[],
   programId: PublicKey = KISS_PROGRAM_ID,
 ): CoverHistory | null {
   const tag = (event: string) => `Program log: ${event} cover=${address.toBase58()}`;
-  const find = (event: string) => {
-    for (const tx of txs) {
-      const line = programLogs(tx.logs, programId).find(
-        (l) => l === tag(event) || l.startsWith(`${tag(event)} `),
+  if (new Set(txs.map((tx) => tx.signature)).size !== txs.length) return null;
+  // Oldest-first events, but retain execution order inside each transaction (close then refill).
+  const events = [...txs].reverse().flatMap((tx) =>
+    programLogs(tx.logs, programId).flatMap((line) => {
+      const event = ['fill', 'tripped', 'expired', 'closed'].find(
+        (e) => line === tag(e) || line.startsWith(`${tag(e)} `),
       );
-      if (line) return { tx, line };
-    }
-    return undefined;
-  };
-  const fill = find('fill');
+      return event ? [{ tx, line, event }] : [];
+    }),
+  );
+  const fill = events.findLast((e) => e.event === 'fill');
   if (!fill) return null;
   const window = fill.line.match(/\bwindow=(-?\d+)\.\.(-?\d+)/);
-  const at = fill.tx.instructions.findIndex(
-    (ix) =>
-      ix.programId?.equals(programId) &&
-      bytesEqual(ix.data.subarray(0, 8), DISCRIMINATORS.fillQuote) &&
-      ix.accounts[3]?.equals(address),
+  const fills = fill.tx.instructions.flatMap((ix, i) =>
+    ix.programId?.equals(programId) &&
+    bytesEqual(ix.data.subarray(0, 8), DISCRIMINATORS.fillQuote) &&
+    ix.accounts[3]?.equals(address)
+      ? [i]
+      : [],
   );
+  if (fills.length !== 1) return null;
+  const at = fills[0] ?? -1;
   const previous = fill.tx.instructions[at - 1];
   const quote = previous?.programId?.equals(Ed25519Program.programId)
     ? signedQuote(previous.data)
@@ -109,9 +116,16 @@ export function coverFromTransactions(
     return null;
   if (Number(window[2]) !== quote.windowEnd) return null;
 
-  const tripped = find('tripped');
-  const expired = find('expired');
-  const closed = find('closed');
+  const lifetime = events.slice(events.indexOf(fill) + 1);
+  const terminal = lifetime.filter((e) => e.event === 'tripped' || e.event === 'expired');
+  const closures = lifetime.filter((e) => e.event === 'closed');
+  const resolution = terminal[0];
+  const closed = closures[0];
+  if (terminal.length > 1 || closures.length > 1) return null;
+  if (closed && (!resolution || lifetime.indexOf(closed) < lifetime.indexOf(resolution)))
+    return null;
+  const tripped = resolution?.event === 'tripped' ? resolution : undefined;
+  const expired = resolution?.event === 'expired' ? resolution : undefined;
   const cover: CoverAccount = {
     maker: quote.maker,
     buyer: quote.buyer,

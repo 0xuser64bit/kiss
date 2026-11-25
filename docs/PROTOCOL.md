@@ -433,6 +433,14 @@ The buyer closes a settled cover and takes its rent back (ADR 0017).
 **Effects.** The account's lamports go to the buyer and its data is cleared (Anchor's `close`). Log:
 `closed cover=<address>`.
 
+**Historical reconstruction.** After closure, a newly maker-signed future quote may reuse the
+same nonce and PDA; it is a different lifetime, not a replay of the expired signed bytes. The SDK
+reconstructs only the latest fill's lifetime from successful transactions supplied newest-first
+in total execution order, preserving log order within each transaction. Earlier trips, expiries
+and closes cannot resolve that fill. Duplicate transactions, conflicting outcomes, a close without
+its terminal event, or ambiguous multiple matching fill instructions fail closed. A reader needs
+history through that latest fill; incomplete or unordered input is not an authenticated receipt.
+
 **Why it is safe.** A Tripped or Expired cover holds no escrow, so I1 is unchanged. After
 `window_end`, `fill_quote` rejects any quote with that `window_end` (`WindowTooShort`, since
 `window_end − (now + start delay) < 60`), so the freed address can't be armed again by the old

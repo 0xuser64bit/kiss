@@ -141,7 +141,8 @@ review, not the independent audit required before mainnet. No deploy, fund trans
 |---|---|---|---|---|
 | A8-1 | Medium | keeper | A stalled or never-started Hermes stream left trailing history unopened, so a valid touch could go unproven | `79784da`: open newly eligible history from the cluster clock; preserve a per-cover frontier and failed-proof ranges |
 | A8-3 | Medium | keeper | Deadline-unaware proof backoff could suppress every remaining retry after a transient error | `f1eb01f`: cap rest one second before the cluster proof deadline, retaining in-flight protection |
-| A8-4 | Medium | sdk/keeper | Malformed HTTP-200 history was converted to empty updates and retired unchecked time | This commit: reject invalid/missing fields, feeds, scalar domains and binary encoding; keep the gap for recovery |
+| A8-4 | Medium | sdk/keeper | Malformed HTTP-200 history was converted to empty updates and retired unchecked time | `46f5d68`: reject invalid/missing fields, feeds, scalar domains and binary encoding; keep the gap for recovery |
+| A8-5 | Medium | sdk | Reconstruction combined authentic terms and outcomes from different lifetimes at a reused Cover PDA | This commit: select the latest ordered fill and restrict terminal/close events to that lifetime; reject ambiguity |
 
 Verification for A8-1: the no-first-tick and stalled-final-second regressions both failed before
 the fix; also assert retries and that late stream recovery cannot reopen swept history. Passed:
@@ -162,6 +163,13 @@ Schema checks preserve integer boundaries and require every requested feed; synt
 these tests do not establish receiver cryptography. Provider completeness, sparse intervals and
 sub-second retention remain Not machine-verified. Full checks passed with 211 TypeScript tests,
 12 Rust unit and 96 LiteSVM tests, unchanged invariant steps and both secret scans.
+
+A8-5: failing signed-lifetime regressions cover old-trip/new-expiry, newest Armed, and a close
+followed by refill in the same transaction. Also check old-expiry/new-trip, incomplete/conflicting
+outcomes and duplicate transactions. The input contract requires newest-first total execution
+order and history through the latest fill; unavailable/paginated RPC history and CPI fills remain
+limitations, not fabricated receipts. Full checks passed with 216 TypeScript tests, 12 Rust unit
+and 96 LiteSVM tests, unchanged invariant steps and both secret scans.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 

@@ -1,12 +1,14 @@
 import { Ed25519Program, Keypair, type TransactionInstruction } from '@solana/web3.js';
 import { describe, expect, it } from 'vitest';
 import {
+  closeCoverIx,
   coverFromTransactions,
   coverPda,
   encodeQuote,
   fillQuoteIx,
   KISS_PROGRAM_ID,
   programLogs,
+  type Quote,
 } from '../src/index.ts';
 import { ed25519Signer } from '../src/node.ts';
 import { GOLDEN_QUOTE, MAKER } from './helpers.ts';
@@ -60,7 +62,123 @@ const close = {
   instructions: [],
 };
 
+const nextQuote: Quote = {
+  ...quote,
+  buyer: Keypair.generate().publicKey,
+  payout: 200_000_000n,
+  windowEnd: quote.windowEnd + 86_400,
+  validUntil: quote.windowEnd + 86_400 - 590,
+};
+function filled(terms: Quote) {
+  const message = encodeQuote(terms);
+  return {
+    signature: 'next-fill',
+    logs: logsFrom(KISS_PROGRAM_ID.toBase58(), [
+      `Program log: fill cover=${address} maker=${terms.maker} buyer=${terms.buyer} payout=${terms.payout} premium=${terms.premium} window=${terms.windowEnd - 600}..${terms.windowEnd}`,
+    ]),
+    instructions: [
+      instruction(
+        Ed25519Program.createInstructionWithPublicKey({
+          publicKey: MAKER.publicKey.toBytes(),
+          message,
+          signature: ed25519Signer(MAKER).sign(message),
+        }),
+      ),
+      instruction(
+        fillQuoteIx(
+          { programId: KISS_PROGRAM_ID, usdcMint: terms.usdcMint },
+          terms.buyer,
+          Keypair.generate().publicKey,
+          terms.maker,
+          terms.nonce,
+        ),
+      ),
+    ],
+  };
+}
+
+const nextFill = filled(nextQuote);
+const nextExpiry = {
+  signature: 'next-expiry',
+  logs: logsFrom(KISS_PROGRAM_ID.toBase58(), [`Program log: expired cover=${address}`]),
+  instructions: [],
+};
+const nextClose = { ...close, signature: 'next-close' };
+
 describe('a closed cover, rebuilt from its transactions (ADR 0017)', () => {
+  it('never lets an old trip resolve a newly signed lifetime at the same PDA', () => {
+    const history = coverFromTransactions(address, [
+      nextClose,
+      nextExpiry,
+      nextFill,
+      close,
+      trip,
+      fill,
+    ]);
+    expect(history).toMatchObject({
+      fill: 'next-fill',
+      settle: 'next-expiry',
+      close: 'next-close',
+      cover: { status: 'expired', payout: nextQuote.payout, tripPrice: 0n, tripPublishTime: 0 },
+    });
+    expect(history?.cover.buyer.equals(nextQuote.buyer)).toBe(true);
+    expect(history?.proof).toBeUndefined();
+  });
+
+  it('keeps the newest armed lifetime separate from earlier closures and outcomes', () => {
+    const history = coverFromTransactions(address, [nextFill, close, trip, fill]);
+    expect(history).toMatchObject({ fill: 'next-fill', cover: { status: 'armed' } });
+    expect(history?.proof).toBeUndefined();
+    expect(history?.settle).toBeUndefined();
+    expect(history?.close).toBeUndefined();
+  });
+
+  it('does not attach an old expiry to the newest tripped lifetime or require older pages', () => {
+    const nextTrip = {
+      ...trip,
+      signature: 'next-proof',
+      logs: logsFrom(KISS_PROGRAM_ID.toBase58(), [
+        `Program log: tripped cover=${address} price=18310000000 conf=900000 expo=-8 publish_time=${nextQuote.windowEnd - 590}`,
+      ]),
+    };
+    const oldExpiry = { ...nextExpiry, signature: 'old-expiry' };
+    for (const txs of [
+      [nextClose, nextTrip, nextFill, close, oldExpiry, fill],
+      [nextClose, nextTrip, nextFill],
+    ]) {
+      const history = coverFromTransactions(address, txs);
+      expect(history).toMatchObject({
+        fill: 'next-fill',
+        proof: 'next-proof',
+        close: 'next-close',
+      });
+      expect(history?.cover.status).toBe('tripped');
+      expect(history?.cover.tripPublishTime).toBe(nextQuote.windowEnd - 590);
+      expect(history?.settle).toBeUndefined();
+    }
+  });
+
+  it('respects close-before-refill ordering within one transaction', () => {
+    const refill = {
+      ...nextFill,
+      logs: [...close.logs, ...nextFill.logs],
+      instructions: [
+        instruction(closeCoverIx(KISS_PROGRAM_ID, address, quote.buyer)),
+        ...nextFill.instructions,
+      ],
+    };
+    const history = coverFromTransactions(address, [refill, trip, fill]);
+    expect(history).toMatchObject({ fill: 'next-fill', cover: { status: 'armed' } });
+    expect(history?.close).toBeUndefined();
+    expect(history?.proof).toBeUndefined();
+  });
+
+  it('rejects ambiguous or incomplete terminal histories rather than combining them', () => {
+    expect(coverFromTransactions(address, [nextExpiry, trip, fill])).toBeNull();
+    expect(coverFromTransactions(address, [close, fill])).toBeNull(); // terminal event missing
+    expect(coverFromTransactions(address, [trip, fill, fill])).toBeNull(); // duplicate transaction
+  });
+
   it('takes the terms from the signed quote and the outcome from the logs', () => {
     const history = coverFromTransactions(address, [close, trip, fill]);
     expect(history).not.toBeNull();
@@ -99,7 +217,7 @@ describe('a closed cover, rebuilt from its transactions (ADR 0017)', () => {
       ]),
       instructions: [],
     };
-    expect(coverFromTransactions(address, [fill, expired])?.cover.status).toBe('expired');
+    expect(coverFromTransactions(address, [expired, fill])?.cover.status).toBe('expired');
     const other = Keypair.generate().publicKey;
     expect(coverFromTransactions(other, [fill, trip])).toBeNull();
     expect(
