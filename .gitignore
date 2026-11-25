@@ -12,6 +12,7 @@ target/
 .anchor/
 test-ledger/
 .surfpool/
+.state/
 
 # secrets: never commit. Use .env.example as the template.
 .env

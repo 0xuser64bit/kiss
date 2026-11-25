@@ -23,6 +23,9 @@ COPY packages/pricing/src packages/pricing/src
 COPY apps/maker/src apps/maker/src
 COPY apps/keeper/src apps/keeper/src
 
+# Docker initializes a fresh named keeper volume from this writable nonroot directory.
+RUN mkdir -p /app/.state/keeper && chown -R node:node /app/.state && chmod 700 /app/.state/keeper
+
 ENV NODE_ENV=production
 USER node
 CMD ["node", "apps/maker/src/main.ts"]

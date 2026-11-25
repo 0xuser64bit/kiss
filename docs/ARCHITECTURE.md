@@ -52,11 +52,13 @@ flowchart LR
 | Pricing | Touch probability, premium, delta, EWMA σ | None | None | `packages/pricing` |
 | Jupiter reader | Position PDAs, decoding, liquidation price | None | None | `packages/jupiter` |
 | Maker ×2 | Price a request, sign the quote | Latest prices in memory | Maker authority key | `apps/maker` |
-| Keeper | Watch armed covers, prove touches (live, and from history with the sweep), settle expiries, "prove it yourself" CLI | Watch list in memory | Fee-payer key, Pyth key | `apps/keeper` |
+| Keeper | Watch armed covers, prove touches (live, and from history with the sweep), settle expiries, "prove it yourself" CLI | Chain-derived watches; durable coverage snapshot + invalidation journal | Fee-payer key, Pyth key | `apps/keeper` |
 | Web | Landing, ticket, quote race, covers, proof cards, makers, ledger, Blinks | None (wallet + chain) | Server side only: Pyth key, keyed RPC URLs, faucet key | `apps/web` |
 
-The chain is the database (ADR 0010). Every service can restart at any time and rebuild from chain
-reads and the price stream.
+The chain remains the money database. Makers rebuild from chain and prices (ADR 0010). The keeper
+also preserves lifetime-bound coverage in a persistent single-writer volume (ADR 0018), because
+replaying an entire long window on restart can exceed its grace period. Coverage is never authority
+or a terminal receipt; cold/lost-state or overloaded recovery remains best-effort.
 
 ## 2. Flows
 
@@ -111,6 +113,9 @@ fails harmlessly and the next tick is tried (PROTOCOL.md §9).
 With a Pyth key the keeper also sweeps: for every armed cover it keeps the seconds of the window it
 hasn't checked tick by tick (a restart, a dropped stream, a proof that failed) and re-checks them from
 Pyth Benchmarks, proving with the signed update it finds (PROTOCOL.md §9).
+Snapshots retain checked progress and old gaps; a durable journal reopens late/pending-proof
+seconds before asynchronous IO, including those in queued snapshots. The last five seconds are
+replayed. Health exposes persistence freshness and cumulative recovery work against deadlines.
 
 "Prove it yourself" is the same flow started from the CLI: `node apps/keeper/src/cli.ts prove
 --cover <address>` with `--at <unix>` (one historical update), `--scan` (search the window so far)
@@ -169,6 +174,9 @@ flowchart TB
 
 - **Health.** Each service exposes `/health` (through Caddy: `/maker-a/health`, `/maker-b/health`,
   `/keeper/health`); `pnpm ops status` reads them all, with I1 and the faucet's float.
+- **Keeper storage.** Compose mounts `keeper-state` at `/app/.state/keeper`, writable by the
+  nonroot node user. Redeploy preserves it; no shared writers or volume deletion while covers are
+  armed. Checksums detect corruption, not a malicious host. Storage/capacity failures answer 503.
 - **Secrets.** On the VM, one mode-600 env file per service; on Vercel, sensitive environment values.
   Never in the repository or an image. The names are in [`.env.example`](../.env.example).
 

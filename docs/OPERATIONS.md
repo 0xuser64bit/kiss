@@ -125,8 +125,45 @@ It exits non-zero when something needs attention:
 | faucet | Its SOL float above 0.2 SOL (with `FAUCET_KEYPAIR` set) | Top it up |
 
 The keeper's `/health` also reports `sweep.backlogSecs` (seconds of armed windows not yet checked;
-it should drain to 0) and `lastProof.origin` (`live` or `history`). A Pyth key that lapses takes the
-keeper back to the keyless push feeds, which on devnet move only every ~5 minutes.
+it should drain to 0) and `lastProof.origin` (`live` or `history`). A lapsed Pyth key makes the
+keeper's Hermes/sweep unavailable; keyless push-feed polling continues, but is not complete
+historical coverage and on devnet moves only every ~5 minutes.
+
+### Keeper coverage and recovery
+
+With Benchmarks, provision `KEEPER_STATE_DIR` **before accepting fills**. Local default:
+`.state/keeper`; Compose mounts the persistent `keeper-state` volume at `/app/.state/keeper`,
+prepared for the image's nonroot user. Redeploy preserves it. One writer per directory/volume;
+independent keepers need independent storage. Never run `docker compose down -v`, delete the
+directory, or copy it across deployments while covers are armed. For reset/forked local validators
+use a fresh directory, even if genesis and accounts repeat. State is ignored in git/image uploads.
+
+`sweep.persistence` reports checkpoint age, restored count and generic storage errors;
+`sweep.recovery` reports conservative request count, cumulative seconds and at-risk cover count.
+Health returns 503 before persistence initializes, on corruption/IO/size failures, after ten seconds
+without a successful save, or when recovery cannot fit a deadline. `expiredUncheckedSecs` counts
+unknown time dropped past deadlines in this process; it is not a payout/coverage receipt. Proving
+and settlement continue best-effort while unhealthy. Genesis-read failure permits no restoration;
+fix the RPC and restart. Missing first-run state is normal, but a cold long-window replay may not
+fit grace. An invalid file requires full recovery, not restoration of fabricated empty gaps.
+
+Default envelope: 60 seconds additional outage, its extra history, 15 seconds per fetch plus
+1.2-second spacing, and **60 seconds per cover** for serial proof/submission/confirmation work in
+deadline order (busy covers included). Estimates use durable coverage plus newer unknown time,
+not unsaved progress; peers are counted separately. `KEEPER_OUTAGE_RESERVE_SECS` (0..86,400) and
+`KEEPER_PROOF_RESERVE_SECS` (1..3,600) configure assumptions, not guarantees. Confirm storage
+fsync latency, provider completeness/quota on the shared IP, confirmation latency, fees and load;
+enforce admission elsewhere or enlarge grace when necessary. Permissionless fills cannot be
+refused by this keeper. Cold/lost-state recovery, long outages, oracle omissions, reorgs and blocked
+proofs can still lose a touch. The accepted-input durability boundary is successful fsync; process
+loss before recording input or persistence failure is outside crash recovery assurances.
+
+Snapshots and journals are strict checksummed JSON, at most 16 MiB each, with 10,000 covers,
+100,000 ranges and 100,000 journal records. Excess fails visibly without evicting unknown ranges.
+Checksums detect accidental corruption, not a malicious host. No money status, keys or RPC URLs
+are persisted. Graceful SIGTERM/SIGINT awaits saves and attempts one final conservative checkpoint;
+SIGKILL depends on the prior checkpoint and journal. No new deployment was performed to validate
+these storage/health changes.
 
 ## End-to-end checks
 

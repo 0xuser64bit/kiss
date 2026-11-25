@@ -44,4 +44,9 @@ services:
     environment:
       KEEPER_PORT: "8790"
       KEEPER_POLL_MS: "15000"
+      KEEPER_STATE_DIR: /app/.state/keeper
+    volumes: ["keeper-state:/app/.state/keeper"]
     ports: ["127.0.0.1:18790:8790"]
+
+volumes:
+  keeper-state:

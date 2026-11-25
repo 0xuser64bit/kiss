@@ -32,7 +32,10 @@ MAKER_MAX_PAYOUT_USDC=${MAKER_MAX_PAYOUT_USDC:-1000}"
 put() { remote "umask 077; cat > ~/kiss/deploy/vm/$1.env"; }
 printf '%s\n%s\nMAKER_KEYPAIR=%s\n' "$shared" "$maker" "$(cat .keys/maker-a.json)" | put maker-a
 printf '%s\n%s\nMAKER_KEYPAIR=%s\n' "$shared" "$maker" "$(cat .keys/maker-b.json)" | put maker-b
-printf '%s\nKEEPER_KEYPAIR=%s\n' "$shared" "$(cat .keys/keeper.json)" | put keeper
+keeper="KEEPER_OUTAGE_RESERVE_SECS=${KEEPER_OUTAGE_RESERVE_SECS:-60}
+KEEPER_PROOF_RESERVE_SECS=${KEEPER_PROOF_RESERVE_SECS:-60}
+PYTH_BENCHMARKS_URL=${PYTH_BENCHMARKS_URL:-https://benchmarks.pyth.network}"
+printf '%s\n%s\nKEEPER_KEYPAIR=%s\n' "$shared" "$keeper" "$(cat .keys/keeper.json)" | put keeper
 
 echo "▸ build and start (docker compose)"
 start_services

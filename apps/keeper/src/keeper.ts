@@ -1,5 +1,5 @@
 // The keeper loop (PROTOCOL.md §9): watch armed covers, prove touches from each new price update,
-// settle expiries, and check solvency. Stateless (ADR 0010): everything rebuilds from chain.
+// settle expiries, and check solvency. Chain is authoritative; coverage is durable (ADR 0018).
 import {
   benchmarksRange,
   CLOCK_SYSVAR,
@@ -23,6 +23,8 @@ import {
 import type { Logger } from '@kiss/sdk/node';
 import type { Connection, Keypair, PublicKey } from '@solana/web3.js';
 import { proofInstructions, send, settleInstructions } from './chain.ts';
+import type { CoverageStore } from './checkpoint.ts';
+import { coverLifetime } from './coverage.ts';
 import {
   coversToSettle,
   coversTrippedBy,
@@ -33,6 +35,7 @@ import {
   type Watched,
 } from './plan.ts';
 import { postAndProve, receiverFor } from './pyth-post.ts';
+import { type RecoveryLimits, recoveryBudget } from './recovery.ts';
 import { createSweeper } from './sweep.ts';
 
 /** Below this the keeper warns every cycle; below NO_FEES_SOL it can't prove, and /health says so. */
@@ -57,6 +60,8 @@ export interface KeeperConfig {
   hermes?: Hermes;
   /** Benchmarks, with the same key: turns on the sweep (PROTOCOL.md §9). */
   benchmarks?: Hermes;
+  coverage?: CoverageStore;
+  recoveryLimits?: RecoveryLimits;
   log: Logger;
 }
 
@@ -81,17 +86,25 @@ export interface KeeperHealth {
   feeBalanceSol: number | null;
   priceSource: 'hermes' | 'push-feed';
   /** Unchecked seconds across armed covers; null without a Pyth key (no sweep). */
-  sweep: { backlogSecs: number } | null;
+  sweep: {
+    backlogSecs: number;
+    expiredUncheckedSecs: number;
+    persistence: ReturnType<CoverageStore['health']>;
+    recovery: ReturnType<typeof recoveryBudget>;
+  } | null;
 }
 
 export function startKeeper(c: KeeperConfig) {
   // Deadlines are judged by the cluster's clock, as the program judges them; this machine's clock
   // can drift from it. The offset is refreshed every cycle.
   let clockOffset = 0;
+  let clockReady = false;
   const now = () => Math.floor(Date.now() / 1000) + clockOffset;
   const armed = new Map<string, Watched>();
   const announced = new Map<string, { w: Watched; at: number }>();
   const inFlight = new Set<string>();
+  const lifetimeKey = (w: Watched) => `${w.address.toBase58()}:${coverLifetime(w)}`;
+  const abort = new AbortController();
   // Both start at launch, so a keeper that never reads anything turns unhealthy after a minute.
   let lastTickAt = Date.now();
   let lastCycleAt = Date.now();
@@ -115,16 +128,6 @@ export function startKeeper(c: KeeperConfig) {
 
   async function refresh() {
     const covers = await fetchCovers(c.connection, c.deployment.programId, { status: 'armed' });
-    armed.clear();
-    for (const { address, cover } of covers) armed.set(address.toBase58(), { address, cover });
-    // A cover the subscription announced can be missing from a lagging node's answer: keep it.
-    for (const [key, { w, at }] of announced) {
-      if (Date.now() - at > 60_000) announced.delete(key);
-      else if (!armed.has(key)) armed.set(key, w);
-    }
-    for (const w of armed.values()) sweeper?.watch(w);
-    sweeper?.retain(new Set(armed.keys()));
-    health.watched = armed.size;
     // One read for the clock, the vault and the keeper's own balance; the makers beside it.
     // SECURITY.md, operational checks: vault ≥ Σ free + Σ armed payouts (≥: anyone can send USDC in).
     const [[clock, vaultInfo, self], makers] = await Promise.all([
@@ -137,6 +140,19 @@ export function startKeeper(c: KeeperConfig) {
     ]);
     if (!clock) throw new Error('no Clock sysvar');
     clockOffset = decodeClock(clock.data) - Math.floor(Date.now() / 1000);
+    clockReady = true;
+    armed.clear();
+    for (const { address, cover } of covers) armed.set(address.toBase58(), { address, cover });
+    // A lagging answer can omit an announcement or contain its prior same-PDA lifetime.
+    // A refill follows terminal close, so its window starts after the prior window ended.
+    for (const [key, { w, at }] of announced) {
+      const polled = armed.get(key);
+      if (Date.now() - at > 60_000) announced.delete(key);
+      else if (!polled || w.cover.windowStart > polled.cover.windowStart) armed.set(key, w);
+    }
+    for (const w of armed.values()) sweeper?.watch(w);
+    sweeper?.retain(new Set(armed.keys()));
+    health.watched = armed.size;
     const vault = vaultInfo ? decodeTokenAccount(vaultInfo.data).amount : 0n;
     health.feeBalanceSol = (self?.lamports ?? 0) / 1e9;
     if (health.feeBalanceSol < LOW_FEES_SOL) {
@@ -154,10 +170,12 @@ export function startKeeper(c: KeeperConfig) {
 
   function forget(covers: readonly Watched[]) {
     for (const w of covers) {
+      const current = armed.get(w.address.toBase58());
+      if (current && lifetimeKey(current) !== lifetimeKey(w)) continue;
       armed.delete(w.address.toBase58());
       announced.delete(w.address.toBase58());
-      inFlight.delete(w.address.toBase58());
-      resting.delete(w.address.toBase58());
+      inFlight.delete(lifetimeKey(w));
+      resting.delete(lifetimeKey(w));
     }
     sweeper?.retain(new Set(armed.keys()));
     health.watched = armed.size;
@@ -168,23 +186,21 @@ export function startKeeper(c: KeeperConfig) {
   const latestRetryAt = (w: Watched) =>
     (proofDeadline(w.cover) - clockOffset) * 1_000 - RETRY_MARGIN_MS;
   const busy = (w: Watched) => {
-    const key = w.address.toBase58();
+    const key = lifetimeKey(w);
     // Re-evaluate the cap after clock refreshes too: an old rest cannot hide the last opportunity.
     return (
       inFlight.has(key) || Math.min(resting.get(key)?.until ?? 0, latestRetryAt(w)) > Date.now()
     );
   };
   const rest = (w: Watched) => {
-    const key = w.address.toBase58();
+    const key = lifetimeKey(w);
     const wait = Math.min((resting.get(key)?.wait ?? BACKOFF_MS / 2) * 2, BACKOFF_CAP_MS);
     resting.set(key, { until: Math.min(Date.now() + wait, latestRetryAt(w)), wait });
   };
 
   async function settleDue() {
-    const due = coversToSettle(armed.values(), now()).filter(
-      (w) => !inFlight.has(w.address.toBase58()),
-    );
-    for (const w of due) inFlight.add(w.address.toBase58());
+    const due = coversToSettle(armed.values(), now()).filter((w) => !inFlight.has(lifetimeKey(w)));
+    for (const w of due) inFlight.add(lifetimeKey(w));
     try {
       await sendInBatches(
         due,
@@ -207,7 +223,7 @@ export function startKeeper(c: KeeperConfig) {
         },
       );
     } finally {
-      for (const w of due) inFlight.delete(w.address.toBase58());
+      for (const w of due) inFlight.delete(lifetimeKey(w));
     }
   }
 
@@ -223,7 +239,7 @@ export function startKeeper(c: KeeperConfig) {
     origin: 'live' | 'history',
   ): Promise<Watched[]> {
     const failed: Watched[] = [];
-    for (const w of covers) inFlight.add(w.address.toBase58());
+    for (const w of covers) inFlight.add(lifetimeKey(w));
     const send1 = async (group: Watched[]) => {
       const keys = group.map((w) => w.address.toBase58());
       let signatures: string[];
@@ -279,32 +295,37 @@ export function startKeeper(c: KeeperConfig) {
         });
       });
     } finally {
-      for (const w of covers) inFlight.delete(w.address.toBase58());
+      for (const w of covers) inFlight.delete(lifetimeKey(w));
     }
     return failed;
   }
 
   /** Proves every cover `tick` trips, with the account at `priceUpdate` or by posting `data`. */
   async function onTick(tick: PriceTick, source: { account: PublicKey } | { data: string[] }) {
+    if (!clockReady || abort.signal.aborted) return;
     const tripped = coversTrippedBy(tick, armed.values(), now()).filter((w) => !busy(w));
     if (tripped.length === 0) return;
+    // Push-feed proofs also reopen durable coverage before their account/proof IO starts.
+    sweeper?.onFailedProof(tripped, tick.publishTime);
     const failed = await prove(tick, source, tripped, 'live');
     sweeper?.onFailedProof(failed, tick.publishTime);
   }
 
-  // The sweep (PROTOCOL.md §9): with a Pyth key, every second of every armed window is checked,
-  // live or afterwards from Benchmarks, so a restart or a dropped stream can't cost a payout.
+  // Durable progress limits short-restart replay; cold/overloaded recovery is still best-effort.
   const benchmarks = c.benchmarks;
   const sweeper = benchmarks
     ? createSweeper({
         fetchRange: (feedId, from, seconds) => benchmarksRange(benchmarks, [feedId], from, seconds),
         prove: async (update, tick, covers) => {
+          if (abort.signal.aborted) return covers;
           const ready = covers.filter((w) => !busy(w));
           const failed = await prove(tick, { data: update.data }, ready, 'history');
           return [...failed, ...covers.filter((w) => !ready.includes(w))];
         },
         armed: () => [...armed.values()].filter((w) => !busy(w)),
         now,
+        restore: c.coverage?.restore,
+        invalidate: c.coverage?.invalidate,
       })
     : undefined;
 
@@ -316,11 +337,13 @@ export function startKeeper(c: KeeperConfig) {
     ({ accountId, accountInfo }) => {
       try {
         const cover = decodeCover(accountInfo.data);
-        if (cover.status !== 'armed' || armed.has(accountId.toBase58())) return;
+        if (abort.signal.aborted || cover.status !== 'armed') return;
         const w = { address: accountId, cover };
+        const previous = armed.get(accountId.toBase58());
+        if (previous && coverLifetime(previous) === coverLifetime(w)) return;
         armed.set(accountId.toBase58(), w);
         announced.set(accountId.toBase58(), { w, at: Date.now() });
-        sweeper?.watch(w);
+        if (clockReady) sweeper?.watch(w);
         health.watched = armed.size;
       } catch (e) {
         c.log.warn('cover_notification', { message: (e as Error).message });
@@ -330,16 +353,23 @@ export function startKeeper(c: KeeperConfig) {
   );
 
   const timers: NodeJS.Timeout[] = [];
-  const abort = new AbortController();
-  const loop = async () => {
+  let cycle: Promise<void> | undefined;
+  const cycleOnce = async () => {
     try {
       await refresh();
-      await settleDue();
+      if (!abort.signal.aborted) await settleDue();
     } catch (e) {
       fail('cycle_failed', e);
     }
   };
-  void loop();
+  const loop = () => {
+    if (!cycle && !abort.signal.aborted)
+      cycle = cycleOnce().finally(() => {
+        cycle = undefined;
+      });
+    return cycle;
+  };
+  const initialCycle = loop();
   timers.push(setInterval(loop, c.pollMs));
 
   // Push feeds on the program's cluster: keyless, and a valid proof account whenever they trip. A
@@ -361,7 +391,7 @@ export function startKeeper(c: KeeperConfig) {
       c.log.warn('push_feed', { message: (e as Error).message });
     }
   };
-  void pollPush();
+  void initialCycle?.then(pollPush);
   timers.push(setInterval(pollPush, c.pushPollMs));
 
   // Hermes, when there is an API key: every ~400 ms tick, proven with that exact signed update.
@@ -372,12 +402,17 @@ export function startKeeper(c: KeeperConfig) {
       (update: HermesUpdate) => {
         lastTickAt = Date.now();
         for (const tick of update.ticks) {
+          if (!clockReady || abort.signal.aborted) continue;
           // Covers mid-proof or resting skip this tick: it stays unchecked for them.
           const skipped = [...armed.values()].filter(
             (w) => w.cover.feedId === tick.feedId && busy(w),
           );
+          const crossings = coversTrippedBy(tick, armed.values(), now());
+          sweeper?.onLiveTick(tick.feedId, tick.publishTime, armed.values(), [
+            ...skipped,
+            ...crossings,
+          ]);
           void onTick(tick, { data: update.data });
-          sweeper?.onLiveTick(tick.feedId, tick.publishTime, armed.values(), skipped);
         }
       },
       (e) => c.log.warn('hermes', { message: e.message }),
@@ -390,38 +425,72 @@ export function startKeeper(c: KeeperConfig) {
   const sweep = async () => {
     let worked = false;
     try {
-      worked = (await sweeper?.step()) ?? false;
+      worked = clockReady ? ((await sweeper?.step()) ?? false) : false;
     } catch (e) {
       c.log.warn('sweep', { message: (e as Error).message });
     }
     if (!abort.signal.aborted) sweepTimer = setTimeout(sweep, worked ? 1_200 : 5_000);
   };
   if (sweeper) sweepTimer = setTimeout(sweep, 5_000);
+  const save = async () => {
+    if (clockReady && sweeper && c.coverage) await c.coverage.save(sweeper.snapshot(), now());
+  };
+  if (sweeper) {
+    void initialCycle?.then(save);
+    timers.push(
+      setInterval(() => {
+        void save();
+      }, 5_000),
+    );
+  }
 
   return {
     /** Unhealthy when insolvent, or when prices or chain reads have failed for a minute. */
     health(): KeeperHealth {
       const lastTickAgeMs = Date.now() - lastTickAt;
       const lastCycleAgeMs = Date.now() - lastCycleAt;
+      const persistence = c.coverage?.health(now()) ?? {
+        ok: false,
+        ageSecs: null,
+        restored: 0,
+        error: 'coverage persistence unavailable',
+      };
+      const recovery = recoveryBudget(
+        armed.values(),
+        c.coverage?.durable ?? (() => undefined),
+        sweeper?.snapshot() ?? [],
+        now(),
+        c.recoveryLimits,
+      );
       const ok =
         health.solvent !== false &&
         lastTickAgeMs < 60_000 &&
         lastCycleAgeMs < 60_000 &&
-        (health.feeBalanceSol ?? 1) >= NO_FEES_SOL;
+        (health.feeBalanceSol ?? 1) >= NO_FEES_SOL &&
+        (!sweeper || (clockReady && persistence.ok && recovery.atRisk === 0));
       return {
         ...health,
         ok,
         lastTickAgeMs,
         lastCycleAgeMs,
-        sweep: sweeper ? { backlogSecs: sweeper.backlog() } : null,
+        sweep: sweeper
+          ? {
+              backlogSecs: sweeper.backlog(),
+              expiredUncheckedSecs: sweeper.expiredUncheckedSecs(),
+              persistence,
+              recovery,
+            }
+          : null,
       };
     },
-    stop() {
+    async stop() {
       abort.abort();
       unwatch();
-      void c.connection.removeProgramAccountChangeListener(subscription);
+      await c.connection.removeProgramAccountChangeListener(subscription);
       for (const t of timers) clearInterval(t);
       clearTimeout(sweepTimer);
+      await cycle;
+      await save();
     },
   };
 }

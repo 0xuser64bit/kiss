@@ -16,7 +16,7 @@ Run from the repository root.
 | Rust lint | `cargo clippy --workspace --all-targets -- -D warnings` |
 | Rust format | `cargo fmt --all --check` |
 | Secrets, history | `gitleaks git . --redact` |
-| Secrets, uncommitted | `gitleaks git . --redact --pre-commit` |
+| Secrets, staged diff | `gitleaks git . --redact --pre-commit --staged` |
 
 Report a table with each step, its result, test counts (passed, failed, skipped) and the first error of any failure.
 

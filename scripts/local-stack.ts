@@ -250,6 +250,7 @@ export async function startStack(
       KEEPER_KEYPAIR: writeKeypair(o.dir, 'keeper', keeper),
       KEEPER_POLL_MS: String(o.keeperPollMs),
       KEEPER_PUSH_POLL_MS: String(o.pushPollMs),
+      KEEPER_STATE_DIR: join(o.dir, 'keeper-state'),
     });
     for (const port of o.makerPorts) {
       await waitFor(

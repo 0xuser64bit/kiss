@@ -701,7 +701,8 @@ free balance hasn't been read yet, or the cluster clock lags by more than the st
 The normative behaviour of `apps/keeper`.
 
 - **Watch.** Every `KEEPER_POLL_MS`, `getProgramAccounts(program)` with the Armed-cover filters (§3.4).
-  Keep an in-memory map. Rebuild it from chain on restart; no database (ADR 0010). Also subscribe to
+  Keep an in-memory map. Rebuild watches and money state from chain on restart; coverage alone is
+  durable (ADR 0018, superseding that part of ADR 0010). Also subscribe to
   program-account changes with the same filters, so a cover is watched from its fill rather than
   from the next poll: a touch in its first seconds is proven too.
 - **Clock.** Judge windows and deadlines by the cluster's `Clock` sysvar, as the program does, not
@@ -726,7 +727,7 @@ The normative behaviour of `apps/keeper`.
   deadline on the cluster clock; during that final second a cover is not held back by rest,
   although in-flight proofs are still excluded. This reserves a retry opportunity, not a guarantee
   of network confirmation. Settlements batch the same way.
-- **Sweep** (with an API key). Every second of a cover's window is checked against Pyth's signed
+- **Sweep** (with an API key). Attempt to check every second of a cover's window against Pyth's signed
   prices, live or afterwards. The keeper keeps, per armed cover, the publish-time ranges it hasn't
   checked tick by tick: the part of the window its feed streamed past before the keeper watched the
   cover (a restart, a cover heard of on the next poll), any gap between consecutive Hermes ticks of
@@ -747,6 +748,30 @@ The normative behaviour of `apps/keeper`.
   of provider completeness; the receiver and program still verify every submitted proof.
   A successfully checked non-crossing span retires those seconds only; failed proof seconds stay
   queued. Only a proof that landed, or `NotArmed`, retires all of a cover's ranges.
+- **Durable coverage** (with Benchmarks). Save the frontier and unchecked ranges every 5 seconds
+  in `KEEPER_STATE_DIR`, bound to the RPC genesis hash, program, mint and every immutable cover
+  field. Restore only against a fresh Armed account and initialized cluster clock; never restore
+  terminal status or create watches from disk. Changed lifetimes, scope mismatches, clock rollback
+  and invalid state require full recovery. Retain expired uncertainty while its Armed lifetime is
+  watched, so a running clock adjustment cannot recertify it as checked. Persist no checked second
+  newer than `cluster_now − 5`.
+  Retain absent unexpired records for lagging chain reads. Before proof I/O, crossing, skipped and
+  late/out-of-order ticks reopen unchecked seconds in a fsynced invalidation journal. These must
+  survive both durable and pending snapshot replacements; older fetch/proof completion cannot
+  erase concurrent invalidations. The input durability boundary is successful fsync, not callback
+  entry. Snapshots and journal use bounded strict checksummed data and atomic fsynced replacement;
+  a failed save never claims durable progress. Limits: 16 MiB each, 10,000 covers, 100,000 snapshot
+  ranges and 100,000 journal records. Never evict unknown coverage to meet a limit. One trusted
+  writer/directory; corrupt or unavailable storage fails health while proving continues best-effort.
+- **Recovery envelope.** Estimate restart work from the last durable coverage plus newer gaps,
+  including busy covers, unsaved/replayed tail and 60 seconds of additional outage within each
+  window. Sum `ceil(range_seconds / 60)` per range, conservatively counting peers separately. In
+  deadline order accumulate request time (15 seconds + 1.2-second spacing per request) and a
+  60-second proof reserve for every cover in the prefix; add the additional outage elapsed once.
+  Outage/proof reserves are configurable bounded integers. Report at-risk covers when the prefix
+  exceeds remaining deadline time. This is alerting, not admission or a confirmation guarantee:
+  cold starts, lost volumes, long outages, provider omissions, excessive load or blocked proofs
+  can still lose a touch. Expired unknown coverage is reported separately, never called checked.
 - **Settle.** For covers with now > `window_end + grace` + 5 s, send `settle_expired` in batches.
 - **CLI**, "prove it yourself": `node apps/keeper/src/cli.ts prove --cover <address> --at <unix> [--dry-run]`.
   It fetches the first signed Hermes update at or after `--at`, checks it with `prove_touch`'s
@@ -761,7 +786,11 @@ The normative behaviour of `apps/keeper`.
   covers; null without a key), the last proof (with `origin` live or history), the last settlement, the last error, the solvency check
   (`vault ≥ Σ free + Σ armed payouts`) and the keeper's own SOL (`feeBalanceSol`), which pays every
   proof's and settlement's fee. It warns in the logs below 0.05 SOL, and answers 503 if solvency
-  fails, if either age passes a minute, or below 0.01 SOL. The vault and the accounts are read in separate calls, so a proof landing between them
+  fails, if either age passes a minute, or below 0.01 SOL. With Benchmarks it also answers 503
+  before persistence is ready, on persistence errors, a save more than 10 seconds old, or any
+  recovery-at-risk cover; report checkpoint freshness, restored count and budget assumptions.
+  Graceful shutdown stops new work, awaits queued saves and attempts a final conservative save.
+  The vault and the accounts are read in separate calls, so a proof landing between them
   looks like a shortfall once: solvency fails only on a shortfall seen in two consecutive cycles.
 
 ---

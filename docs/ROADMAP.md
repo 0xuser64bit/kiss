@@ -50,6 +50,8 @@ and the on-chain evidence):
 - **Two makers** with different volatility models, serving signed quotes over HTTP.
 - **The keeper**: proves touches from Pyth's live stream, sweeps Pyth's signed history for any
   second it didn't check live, settles expiries, and has a CLI that proves any cover by hand.
+  Local remediation now preserves coverage across short restarts and reports recovery-capacity
+  shortfalls (ADR 0018); this change has not been deployed to the running devnet services.
 - **Markets**: SOL/USD, ETH/USD and BTC/USD, the three Jupiter Perps trades.
 - **The web app**: the chance of liquidation for any Jupiter Perps position (read from mainnet) or
   any trigger; the quote race and a one-transaction buy; each cover's live chart and proof card;
@@ -73,8 +75,10 @@ In order. Each is a precondition for real money, not a nice-to-have.
 3. **Upgrade authority.** Move it, and the Config admin, to a Squads multisig with a timelock
    ([ADR 0012](adr/0012-admin-powers.md)); publish a verifiable build.
 4. **Oracle access for the life of every cover.** The keeper's real-time proofs and its sweep need a
-   Pyth API key. Without one it falls back to the keyless push feeds, which can miss a touch that
-   lasts less than one update ([SECURITY.md](SECURITY.md)).
+    Pyth API key. Without one it falls back to the keyless push feeds, which can miss a touch that
+    lasts less than one update ([SECURITY.md](SECURITY.md)). Provision durable keeper storage and
+    validate recovery capacity, filesystem durability and provider throughput before accepting
+    covers; a lost volume or over-budget recovery can still miss the proof deadline (ADR 0018).
 5. **A capped canary.** Deploy with Circle USDC and a low `max_payout`, buy and resolve real covers,
    then raise the cap ([ADR 0009](adr/0009-networks.md)).
 6. **An indexer.** The ledger and the makers' history read every cover account; at mainnet volume

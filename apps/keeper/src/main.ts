@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import { BENCHMARKS_URL, FEEDS } from '@kiss/sdk';
 import { env, envNumber, logger, readKeypair } from '@kiss/sdk/node';
 import { Connection, PublicKey } from '@solana/web3.js';
+import { type CoverageStore, createCoverageStore } from './checkpoint.ts';
 import { startKeeper } from './keeper.ts';
 
 // RPC URLs can hold a provider's key, and error messages quote them.
@@ -13,17 +14,42 @@ const log = logger('keeper', [
   process.env.PYTH_API_KEY,
 ]);
 // A library can leave a rejected promise unhandled (web3.js's confirmTransaction does on one RPC
-// error, and the Pyth receiver's sendAll uses it), and Node would exit. The keeper holds nothing it
-// doesn't rebuild from chain on its next cycle (ADR 0010), so it logs and keeps proving.
+// error, and the Pyth receiver's sendAll uses it), and Node would exit. Coverage cannot be rebuilt
+// from chain alone (ADR 0018); checkpoint health exposes failures.
+// Continue best-effort proving, never turn a rejected promise into acknowledged coverage.
 process.on('unhandledRejection', (e) =>
   log.error('unhandled_rejection', { message: (e as Error)?.message ?? String(e) }),
 );
 const apiKey = process.env.PYTH_API_KEY?.trim();
+const connection = new Connection(
+  env('SOLANA_RPC_URL', 'https://api.devnet.solana.com'),
+  'confirmed',
+);
+const deployment = {
+  programId: new PublicKey(env('KISS_PROGRAM_ID')),
+  usdcMint: new PublicKey(env('USDC_MINT')),
+};
+let coverage: CoverageStore | undefined;
+if (apiKey) {
+  try {
+    const genesis = await connection.getGenesisHash();
+    coverage = createCoverageStore(env('KEEPER_STATE_DIR', '.state/keeper'), {
+      genesis,
+      programId: deployment.programId.toBase58(),
+      usdcMint: deployment.usdcMint.toBase58(),
+    });
+  } catch (e) {
+    log.error('coverage_initialization', { message: (e as Error).message });
+    // No guessed cluster identity: /health503 and best-effort proving until an operator restarts.
+  }
+}
 const keeper = startKeeper({
-  connection: new Connection(env('SOLANA_RPC_URL', 'https://api.devnet.solana.com'), 'confirmed'),
-  deployment: {
-    programId: new PublicKey(env('KISS_PROGRAM_ID')),
-    usdcMint: new PublicKey(env('USDC_MINT')),
+  connection,
+  deployment,
+  coverage,
+  recoveryLimits: {
+    outageSecs: envNumber('KEEPER_OUTAGE_RESERVE_SECS', 60, 0, 86_400),
+    proofSecs: envNumber('KEEPER_PROOF_RESERVE_SECS', 60, 1, 3_600),
   },
   keypair: readKeypair(env('KEEPER_KEYPAIR', '.keys/keeper.json')),
   feeds: Object.values(FEEDS),
@@ -58,8 +84,8 @@ server.listen(port, () =>
     priceSource: keeper.health().priceSource,
   }),
 );
-const stop = () => {
-  keeper.stop();
+const stop = async () => {
+  await keeper.stop();
   server.close(() => process.exit(0));
 };
 process.on('SIGTERM', stop);

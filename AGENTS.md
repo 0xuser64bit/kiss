@@ -46,7 +46,7 @@ pnpm dev:web          # apps/web on :3000
 pnpm build:web        # next build
 pnpm audit --prod     # fails on any advisory not assessed in pnpm-workspace.yaml (SECURITY.md S26)
 gitleaks git . --redact              # secret scan over the history (before every push)
-gitleaks git . --redact --pre-commit # secret scan over uncommitted changes
+gitleaks git . --redact --pre-commit --staged # scan the staged diff; history scan covers commits
 ```
 
 `pnpm e2e:devnet` runs against a live deployment's services (OPERATIONS.md → End-to-end checks):
@@ -149,7 +149,8 @@ These conventions are ADR 0001's.
 - **Amounts.** Token amounts are `bigint` in code and decimal strings in JSON.
 - **Tests.** Golden vectors are asserted at the tolerances PRICING.md states. Use fast-check for
   properties.
-- **Services.** Stateless and restart-safe (ADR 0010). They log JSON lines and expose `/health`.
+- **Services.** Makers are stateless (ADR 0010); keeper coverage is durable and recovery bounded
+  (ADR 0018, PROTOCOL.md §9). They log JSON lines and expose `/health`.
 
 ### Web (`apps/web`)
 

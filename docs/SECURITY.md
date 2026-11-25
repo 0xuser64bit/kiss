@@ -67,7 +67,8 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 | S30 | Another program spoofs a cover's history or proof receipt with matching log text | Accept logs only while Kiss is executing, excluding CPI callees; reconstruct terms from the local Ed25519 instruction immediately before the matching Kiss fill, bound to the program, maker and cover PDA | `packages/sdk/src/history.ts`, `apps/web/src/lib/covers.ts` | `packages/sdk/test/history.test.ts` |
 | S31 | A production build renders a custom deployment as the wrong cluster, offering the burner wallet and wrong explorer links | A production build with a custom program, mint or RPC but no `NEXT_PUBLIC_SOLANA_CLUSTER`, or with an unrecognised name, fails in `next.config.ts`; a build with no overrides is the public devnet deployment | `apps/web/next.config.ts`, `apps/web/src/lib/cluster.ts` | `apps/web/test/cluster.test.ts`; `pnpm build:web` |
 | S32 | Public metadata and social cards bypass the RPC relay's quota controls | The shared server cover reader admits at most 4 reads in flight and a burst of 12, refilling 2 per second; identical pending reads coalesce and hits/misses cache for 5 s in a map capped at 1,000 addresses. These are per-instance limits, not an aggregate hosting quota | `apps/web/src/server/cover.ts` | `apps/web/test/server-cover.test.ts` |
-| S33 | Address-mention spam hides a receipt, or unavailable transactions produce a false reconstruction | Paginate newest-first in 25-mention pages, stopping at the latest fill; at most 200 mentions per attempt. A missing transaction, incomplete lifetime, repeated page or ambiguous same-slot event order reports unavailable, not missing. Proof links use that same lifetime and match the displayed cover | `apps/web/src/lib/covers.ts` | `apps/web/test/cover-history.test.ts`, `cover-view.test.ts` |
+| S33 | Address-mention spam hides a receipt, or unavailable transactions produce a false reconstruction | Paginate newest-first in 25-mention pages, stopping at the latest fill; at most 200 mentions per attempt. A missing transaction, incomplete lifetime, repeated page or ambiguous same-slot event order reports unavailable, not missing. Proof links use that same lifetime and match the displayed cover; complete transaction logs remain an assumption under review | `apps/web/src/lib/covers.ts` | `apps/web/test/cover-history.test.ts`, `cover-view.test.ts` |
+| S34 | A short keeper restart exhausts grace replaying already checked long windows | Persist scoped/lifetime-bound conservative coverage and a fsynced invalidation journal, including pending-snapshot and late-tick invalidations; fail health on storage errors/staleness or infeasible cumulative restart work | `apps/keeper/src/{checkpoint,sweep,recovery,keeper}.ts` | `apps/keeper/test/{checkpoint,checkpoint-recovery,sweep-coverage,recovery,keeper-coverage}.test.ts` |
 
 ## Key custody
 
@@ -92,9 +93,13 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
   or the cover's page); the grace period is 10 minutes by default. Keyless, it sees only the
   cluster's sponsored push feed: every ~5 s on mainnet but ~5 minutes on devnet, where a briefer
   touch can go unproven. With a Pyth API key it sees every Hermes tick, and its sweep re-checks
-  from Pyth's signed history every second it didn't check live (a restart, a dropped stream, a
-  proof that failed to land), so only a keeper down for the whole grace period, or Pyth's history
-  being unavailable, can still lose a touch. Anyone can find and prove a touch from history with
+   from Pyth's signed history time it didn't check live (a restart, a dropped stream, a proof that
+   failed to land). Durable coverage bounds short-restart replay, not all recovery: cold/lost-state
+   starts, long outages, excessive concurrent windows, storage/IO errors, provider omissions,
+   reorgs, insufficient fees and blocked proof confirmation can still lose a touch. Health exposes
+   conservative deadline-ordered restart work and checkpoint freshness (PROTOCOL §9); permissionless
+   fills are not admitted by that budget. Accepted-input crash durability begins at successful
+   journal fsync, not callback entry. Anyone can find and prove a touch from history with
   `cli.ts prove --scan`.
 - **Tick granularity.** Only published Pyth aggregate ticks count. An exchange wick between ticks
   doesn't.
@@ -130,8 +135,8 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 
 Internal reviews, newest first. Scope and verification are recorded below; these do not replace an
 independent audit. `close_cover` was mutation-tested when it was added (removing either guard fails
-a test). Open review-8 candidates are being validated individually; the restart-capacity decision
-is still pending.
+a test). Review-8 residual candidates are being validated individually. Durable keeper coverage
+was approved; its implementation verification is in progress.
 
 ### Review 8, 25 Nov 2026: `3f918f2`, full local source review
 
@@ -142,12 +147,13 @@ review, not the independent audit required before mainnet. No deploy, fund trans
 | ID | Severity | Area | Finding | Fix |
 |---|---|---|---|---|
 | A8-1 | Medium | keeper | A stalled or never-started Hermes stream left trailing history unopened, so a valid touch could go unproven | `79784da`: open newly eligible history from the cluster clock; preserve a per-cover frontier and failed-proof ranges |
+| A8-2 | Medium | keeper | A short restart replayed already checked long windows and exhausted default grace before a valid touch | Durable coverage + invalidation journal and cumulative recovery-capacity health (S34, ADR 0018) |
 | A8-3 | Medium | keeper | Deadline-unaware proof backoff could suppress every remaining retry after a transient error | `f1eb01f`: cap rest one second before the cluster proof deadline, retaining in-flight protection |
 | A8-4 | Medium | sdk/keeper | Malformed HTTP-200 history was converted to empty updates and retired unchecked time | `46f5d68`: reject invalid/missing fields, feeds, scalar domains and binary encoding; keep the gap for recovery |
 | A8-5 | Medium | sdk | Reconstruction combined authentic terms and outcomes from different lifetimes at a reused Cover PDA | `bd3f878`: select the latest ordered fill and restrict terminal/close events to that lifetime; reject ambiguity |
 | A8-6 | Medium | ops | Rollout reported success after a failed Compose start or exhausted unhealthy-service checks | `7427aaf`: preserve Compose's exit status and fail on bounded health-check exhaustion |
 | A8-7 | Medium | web | Public cover metadata and image reads bypassed keyed-RPC admission controls | `1ec8961`: guard the shared reader, coalesce pending reads and bound hit/miss caching (S32) |
-| A8-8 | Medium | web | Unrelated address mentions pushed fills/proofs past a 25-transaction lookup, hiding closed receipts | This commit: paginate through at most 200 mentions, stop at the latest fill and distinguish incomplete history from missing; bind proof links to that lifetime |
+| A8-8 | Medium | web | Unrelated address mentions pushed fills/proofs past a 25-transaction lookup, hiding closed receipts | `b3434d6`: paginate through at most 200 mentions, stop at the latest fill and distinguish incomplete history from missing; bind proof links to that lifetime |
 
 Verification for A8-1: the no-first-tick and stalled-final-second regressions both failed before
 the fix; also assert retries and that late stream recovery cannot reopen swept history. Passed:
@@ -199,6 +205,21 @@ unavailable, while exhausted unrelated history reports missing. No page errors o
 LiteSVM check executed 25 successful System transfers with an unrelated readonly cover account,
 both before and after its buyer closed it; the cover was unchanged. Actual RPC address-index
 population, transaction-v1 decoding and intra-slot total-order recovery are Not machine-verified.
+
+A8-2: the baseline one-day restart missed a final-minute touch under default grace; durable
+recovery now pays in the local synthetic-history regression without replaying the whole day.
+Real temporary-file tests cover strict bounded codecs, corrupt/missing journals, queued captures,
+absent-record invalidation, fsync/rename/pruning failures and scope/lifetime binding. Fresh read-only
+review found skipped-prefix loss, expiry/clock-rollback loss and quadratic health work; lead
+regressions reproduced each before the fix. A delayed old poll also overwrote a newer same-PDA
+refill; its failing runtime regression now preserves the newer window. The bounded-state health
+probe fell from 3.78 seconds before indexing to below its 500 ms regression limit locally.
+Full checks passed with 296 TypeScript tests, 12 Rust unit and 96 LiteSVM tests (unchanged 12,800
+invariant steps), lint, types, clippy and rustfmt; secret scans are recorded with the commit.
+Compose YAML and Bash syntax were checked, not executed. Actual deployment volume ownership,
+power-loss/fsync semantics, live provider completeness/shared quotas and confirmation throughput
+remain Not machine-verified. Persistence failures and outages outside the reported envelope remain
+best-effort, not a payout guarantee; shutdown does not await every already-running proof.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 
