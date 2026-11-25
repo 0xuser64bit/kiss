@@ -70,6 +70,58 @@ export function programLogs(logs: readonly string[], programId: PublicKey): stri
   return own;
 }
 
+/**
+ * Attributed logs, or null when successful history is demonstrably incomplete. A target lifecycle
+ * instruction cannot be discarded as an unrelated mention merely because its event was omitted.
+ * This checks supplied evidence, not RPC/provider completeness or cryptographic authenticity.
+ */
+export function coverTransactionLogs(
+  address: PublicKey,
+  tx: CoverTransaction,
+  programId: PublicKey = KISS_PROGRAM_ID,
+): string[] | null {
+  if (!tx.logs.length || tx.logs.includes('Log truncated')) return null;
+  const stack: string[] = [];
+  for (const line of tx.logs) {
+    const invoke = line.match(/^Program (\w+) invoke \[(\d+)\]$/);
+    const exit = line.match(/^Program (\w+) (?:success|failed:.*)$/);
+    if (invoke?.[1]) {
+      if (Number(invoke[2]) !== stack.length + 1) return null;
+      stack.push(invoke[1]);
+    } else if (exit?.[1]) {
+      if (stack.pop() !== exit[1]) return null;
+    }
+  }
+  if (stack.length) return null;
+  const own = programLogs(tx.logs, programId);
+  const lifecycle = [
+    ['fill', DISCRIMINATORS.fillQuote, 3],
+    ['tripped', DISCRIMINATORS.proveTouch, 0],
+    ['expired', DISCRIMINATORS.settleExpired, 0],
+    ['closed', DISCRIMINATORS.closeCover, 1],
+  ] as const;
+  let cursor = 0;
+  for (const ix of tx.instructions) {
+    if (!ix.programId) return null;
+    if (!ix.programId.equals(programId)) continue;
+    const required = lifecycle.find(([, discriminator]) =>
+      bytesEqual(ix.data.subarray(0, 8), discriminator),
+    );
+    if (!required) continue;
+    const [event, , coverIndex] = required;
+    const target = ix.accounts[coverIndex];
+    if (!target) return null;
+    if (!target.equals(address)) continue;
+    const tag = `Program log: ${event} cover=${address.toBase58()}`;
+    const at = own.findIndex(
+      (line, i) => i >= cursor && (line === tag || line.startsWith(`${tag} `)),
+    );
+    if (at < 0) return null;
+    cursor = at + 1;
+  }
+  return own;
+}
+
 const field = (line: string, name: string) => line.match(new RegExp(`\\b${name}=(-?\\d+)`))?.[1];
 
 /**
@@ -83,9 +135,11 @@ export function coverFromTransactions(
 ): CoverHistory | null {
   const tag = (event: string) => `Program log: ${event} cover=${address.toBase58()}`;
   if (new Set(txs.map((tx) => tx.signature)).size !== txs.length) return null;
+  const attributed = txs.map((tx) => ({ tx, logs: coverTransactionLogs(address, tx, programId) }));
+  if (attributed.some(({ logs }) => logs === null)) return null;
   // Oldest-first events, but retain execution order inside each transaction (close then refill).
-  const events = [...txs].reverse().flatMap((tx) =>
-    programLogs(tx.logs, programId).flatMap((line) => {
+  const events = attributed.reverse().flatMap(({ tx, logs }) =>
+    (logs ?? []).flatMap((line) => {
       const event = ['fill', 'tripped', 'expired', 'closed'].find(
         (e) => line === tag(e) || line.startsWith(`${tag(e)} `),
       );

@@ -67,7 +67,7 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 | S30 | Another program spoofs a cover's history or proof receipt with matching log text | Accept logs only while Kiss is executing, excluding CPI callees; reconstruct terms from the local Ed25519 instruction immediately before the matching Kiss fill, bound to the program, maker and cover PDA | `packages/sdk/src/history.ts`, `apps/web/src/lib/covers.ts` | `packages/sdk/test/history.test.ts` |
 | S31 | A production build renders a custom deployment as the wrong cluster, offering the burner wallet and wrong explorer links | A production build with a custom program, mint or RPC but no `NEXT_PUBLIC_SOLANA_CLUSTER`, or with an unrecognised name, fails in `next.config.ts`; a build with no overrides is the public devnet deployment | `apps/web/next.config.ts`, `apps/web/src/lib/cluster.ts` | `apps/web/test/cluster.test.ts`; `pnpm build:web` |
 | S32 | Public metadata and social cards bypass the RPC relay's quota controls | The shared server cover reader admits at most 4 reads in flight and a burst of 12, refilling 2 per second; identical pending reads coalesce and hits/misses cache for 5 s in a map capped at 1,000 addresses. These are per-instance limits, not an aggregate hosting quota | `apps/web/src/server/cover.ts` | `apps/web/test/server-cover.test.ts` |
-| S33 | Address-mention spam hides a receipt, or unavailable transactions produce a false reconstruction | Paginate newest-first in 25-mention pages, stopping at the latest fill; at most 200 mentions per attempt. A missing transaction, incomplete lifetime, repeated page or ambiguous same-slot event order reports unavailable, not missing. Proof links use that same lifetime and match the displayed cover; complete transaction logs remain an assumption under review | `apps/web/src/lib/covers.ts` | `apps/web/test/cover-history.test.ts`, `cover-view.test.ts` |
+| S33 | Address-mention spam hides a receipt, or unavailable transactions/logs produce a false reconstruction | Paginate newest-first in 25-mention pages, stopping at the latest fill; at most 200 mentions per attempt. Missing transactions, truncated/unbalanced logs, target lifecycle instructions without matching events, incomplete lifetimes, repeated pages and ambiguous same-slot order fail unavailable. Proof links use that lifetime and match the displayed cover; RPC completeness remains a trust assumption | `packages/sdk/src/history.ts`, `apps/web/src/lib/covers.ts` | `packages/sdk/test/history.test.ts`, `apps/web/test/cover-history.test.ts`, `cover-view.test.ts` |
 | S34 | A short keeper restart exhausts grace replaying already checked long windows | Persist scoped/lifetime-bound conservative coverage and a fsynced invalidation journal, including pending-snapshot and late-tick invalidations; fail health on storage errors/staleness or infeasible cumulative restart work | `apps/keeper/src/{checkpoint,sweep,recovery,keeper}.ts` | `apps/keeper/test/{checkpoint,checkpoint-recovery,sweep-coverage,recovery,keeper-coverage}.test.ts` |
 
 ## Key custody
@@ -135,8 +135,8 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 
 Internal reviews, newest first. Scope and verification are recorded below; these do not replace an
 independent audit. `close_cover` was mutation-tested when it was added (removing either guard fails
-a test). Review-8 residual candidates are being validated individually. Durable keeper coverage
-was approved; its implementation verification is in progress.
+a test). Review 8's nine confirmed findings have separate local remediation commits. Unverified
+operational hypotheses and hardening observations remain; none of these changes was deployed.
 
 ### Review 8, 25 Nov 2026: `3f918f2`, full local source review
 
@@ -147,13 +147,14 @@ review, not the independent audit required before mainnet. No deploy, fund trans
 | ID | Severity | Area | Finding | Fix |
 |---|---|---|---|---|
 | A8-1 | Medium | keeper | A stalled or never-started Hermes stream left trailing history unopened, so a valid touch could go unproven | `79784da`: open newly eligible history from the cluster clock; preserve a per-cover frontier and failed-proof ranges |
-| A8-2 | Medium | keeper | A short restart replayed already checked long windows and exhausted default grace before a valid touch | Durable coverage + invalidation journal and cumulative recovery-capacity health (S34, ADR 0018) |
+| A8-2 | Medium | keeper | A short restart replayed already checked long windows and exhausted default grace before a valid touch | `dc75b78`: durable coverage + invalidation journal and cumulative recovery-capacity health (S34, ADR 0018) |
 | A8-3 | Medium | keeper | Deadline-unaware proof backoff could suppress every remaining retry after a transient error | `f1eb01f`: cap rest one second before the cluster proof deadline, retaining in-flight protection |
 | A8-4 | Medium | sdk/keeper | Malformed HTTP-200 history was converted to empty updates and retired unchecked time | `46f5d68`: reject invalid/missing fields, feeds, scalar domains and binary encoding; keep the gap for recovery |
 | A8-5 | Medium | sdk | Reconstruction combined authentic terms and outcomes from different lifetimes at a reused Cover PDA | `bd3f878`: select the latest ordered fill and restrict terminal/close events to that lifetime; reject ambiguity |
 | A8-6 | Medium | ops | Rollout reported success after a failed Compose start or exhausted unhealthy-service checks | `7427aaf`: preserve Compose's exit status and fail on bounded health-check exhaustion |
 | A8-7 | Medium | web | Public cover metadata and image reads bypassed keyed-RPC admission controls | `1ec8961`: guard the shared reader, coalesce pending reads and bound hit/miss caching (S32) |
 | A8-8 | Medium | web | Unrelated address mentions pushed fills/proofs past a 25-transaction lookup, hiding closed receipts | `b3434d6`: paginate through at most 200 mentions, stop at the latest fill and distinguish incomplete history from missing; bind proof links to that lifetime |
+| A8-9 | Medium | sdk/web | Truncated successful transaction logs hid the newest lifecycle, returning an older paid receipt or falsely missing cover | Reject incomplete execution logs at both history boundaries; decode target lifecycle instructions before discarding mentions and require matching attributed events (S33) |
 
 Verification for A8-1: the no-first-tick and stalled-final-second regressions both failed before
 the fix; also assert retries and that late stream recovery cannot reopen swept history. Passed:
@@ -220,6 +221,37 @@ Compose YAML and Bash syntax were checked, not executed. Actual deployment volum
 power-loss/fsync semantics, live provider completeness/shared quotas and confirmation throughput
 remain Not machine-verified. Persistence failures and outages outside the reported envelope remain
 best-effort, not a payout guarantee; shutdown does not await every already-running proof.
+
+A8-9: actual SDK and web-loader fixtures reproduced an old 100-USDC paid receipt/proof instead of
+a newer expired 200-USDC lifetime; all-truncated history falsely returned missing. Ten failing
+regressions now pass, covering truncation markers, unfinished invocations and successful lifecycle
+instructions without their attributed events. Additional guards cover empty logs, mismatched
+invocation depth/exits, unresolved instruction identities, unrelated covers and complete combined
+expiry/close execution. Full checks passed with 319 TypeScript tests, 12 Rust unit and 96 LiteSVM
+tests, unchanged invariant steps, lint, types, clippy and rustfmt. Offline
+Chromium checks confirmed unavailable (never missing/paid/proven) for truncated history, the correct
+200-USDC expiry with complete logs, and the existing paid receipt/proof as a positive control;
+no page or console errors in the final run. An initial fixture CORS error and incorrect heading
+selector were corrected before that run. Actual validator log-exhaustion execution, deployed log
+limits, RPC completeness and transaction-v1 decoding remain Not machine-verified. No on-chain
+payout, quote-authentication or vault-drain bypass was established.
+
+Remaining review observations are not confirmed exploits: maker chain-cache freshness, explicit
+direct-versus-CPI fill policy, aggregate new-cover exposure limits, unassigned vault donations,
+artifact digest pinning and bounded memory during keeper persistence failure merit follow-up.
+The durable-storage change runs the services image as nonroot; other container hardening and actual
+volume ownership remain unverified. Wrong-cluster operator guards, existing secret-file modes,
+Vercel upload exclusions, live parsed-price sanitation/retention and delayed confirmation need
+separate evidence. No production exploit, leaked credential or unauthorized payout was established
+from these hypotheses, and no payout/exit restriction was added to make an audit checklist pass.
+
+Review-wide evidence: baseline verification passed 180 TypeScript, 12 Rust unit and 96 LiteSVM
+tests. An isolated expanded invariant run exercised 51,200 steps; removing a terminal-state guard
+was detected. The original program was rebuilt after the mutation experiment and its normal suite
+passed. The final finding verification retains the unchanged 12,800-step invariant test. Checklist
+verdicts include unresolved operational and provider assumptions; they are not formal proof or a
+mainnet deployment approval. CLI installation and an earlier Anchor IDL build contacted dependency
+services; vulnerability validation used only repository/local fixture infrastructure.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 

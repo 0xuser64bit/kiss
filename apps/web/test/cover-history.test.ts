@@ -1,10 +1,12 @@
 import {
+  closeCoverIx,
   coverPda,
   encodeQuote,
   fillQuoteIx,
   KISS_PROGRAM_ID,
   proveTouchIx,
   type Quote,
+  settleExpiredIx,
 } from '@kiss/sdk';
 import { ed25519Signer } from '@kiss/sdk/node';
 import {
@@ -209,4 +211,114 @@ it('fails promptly when a page repeats instead of advancing its cursor', async (
     /history.*order/i,
   );
   expect(r.signatures).toHaveBeenCalledTimes(2);
+});
+
+const later = {
+  ...quote,
+  payout: 200_000_000n,
+  windowEnd: quote.windowEnd + 86_400,
+  validUntil: quote.validUntil + 86_400,
+};
+const laterFill = record(
+  'later-fill',
+  `fill cover=${address} window=${start + 86_400}..${later.windowEnd}`,
+  4,
+  makeFillIxs(later),
+);
+const laterExpiry = record('later-expiry', `expired cover=${address}`, 5, [
+  settleExpiredIx(KISS_PROGRAM_ID, address, quote.maker),
+]);
+const laterClose = record('later-close', `closed cover=${address}`, 6, [
+  closeCoverIx(KISS_PROGRAM_ID, address, quote.buyer),
+]);
+
+it.each([
+  ['marker', ['Log truncated']],
+  [
+    'missing lifecycle evidence',
+    [`Program ${KISS_PROGRAM_ID} invoke [1]`, `Program ${KISS_PROGRAM_ID} success`],
+  ],
+  ['unfinished invocation', [`Program ${KISS_PROGRAM_ID} invoke [1]`]],
+])(
+  'reports unavailable, not an old paid receipt/proof or missing cover, for %s',
+  async (_name, logs) => {
+    const hidden = [laterClose, laterExpiry, laterFill].map((r) => ({
+      ...r,
+      response: { ...r.response, meta: { ...r.response.meta, logMessages: logs } },
+    }));
+    for (const records of [hidden, [...hidden, close, proof, fill]]) {
+      const r = rpc(records);
+      await expect(loadCoverHistory(r.connection, address, KISS_PROGRAM_ID)).rejects.toThrow(
+        /history.*(unavailable|incomplete)/i,
+      );
+      await expect(findProof(r.connection, KISS_PROGRAM_ID, address)).rejects.toThrow(
+        /history.*(unavailable|incomplete)/i,
+      );
+    }
+  },
+);
+
+it('rejects a hidden latest fill even when subsequent terminal logs are complete', async () => {
+  const hidden = {
+    ...laterFill,
+    response: {
+      ...laterFill.response,
+      meta: { ...laterFill.response.meta, logMessages: ['Log truncated'] },
+    },
+  };
+  const r = rpc([laterClose, laterExpiry, hidden, close, proof, fill]);
+  await expect(loadCoverHistory(r.connection, address, KISS_PROGRAM_ID)).rejects.toThrow(
+    /history.*(unavailable|incomplete)/i,
+  );
+});
+
+it('never falls back to the old paid receipt/proof when all newer logs were truncated', async () => {
+  const hidden = [laterClose, laterExpiry, laterFill].map((r) => ({
+    ...r,
+    response: { ...r.response, meta: { ...r.response.meta, logMessages: ['Log truncated'] } },
+  }));
+  const r = rpc([...hidden, close, proof, fill]);
+  await expect(loadCoverHistory(r.connection, address, KISS_PROGRAM_ID)).rejects.toThrow(
+    /history.*(unavailable|incomplete)/i,
+  );
+  await expect(findProof(r.connection, KISS_PROGRAM_ID, address)).rejects.toThrow(
+    /history.*(unavailable|incomplete)/i,
+  );
+});
+
+it.each([proof, laterExpiry, laterClose])(
+  'does not skip an isolated successful $signature instruction without its lifecycle event',
+  async (terminal) => {
+    const hidden = {
+      ...terminal,
+      response: {
+        ...terminal.response,
+        meta: {
+          ...terminal.response.meta,
+          logMessages: [
+            `Program ${KISS_PROGRAM_ID} invoke [1]`,
+            `Program ${KISS_PROGRAM_ID} success`,
+          ],
+        },
+      },
+    };
+    const r = rpc([hidden, fill]);
+    await expect(loadCoverHistory(r.connection, address, KISS_PROGRAM_ID)).rejects.toThrow(
+      /history.*(unavailable|incomplete)/i,
+    );
+    await expect(findProof(r.connection, KISS_PROGRAM_ID, address)).rejects.toThrow(
+      /history.*(unavailable|incomplete)/i,
+    );
+  },
+);
+
+it('keeps a complete later expired receipt separate from the old paid lifetime', async () => {
+  const r = rpc([laterClose, laterExpiry, laterFill, close, proof, fill]);
+  expect(await loadCoverHistory(r.connection, address, KISS_PROGRAM_ID)).toMatchObject({
+    fill: 'later-fill',
+    settle: 'later-expiry',
+    close: 'later-close',
+    cover: { payout: 200_000_000n, status: 'expired' },
+  });
+  expect(await findProof(r.connection, KISS_PROGRAM_ID, address)).toBeNull();
 });

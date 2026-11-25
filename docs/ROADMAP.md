@@ -58,7 +58,7 @@ and the on-chain evidence):
   "prove it yourself"; closing a settled cover to reclaim its rent; a public ledger; the makers'
   solvency, live; social cards and Solana Actions (Blinks) for covers.
 - **Operations**: `pnpm ops` for a deployment, `pnpm e2e:local` for the whole system on an offline
-  validator, `pnpm smoke` for a real purchase through a live site, and seven recorded internal
+  validator, `pnpm smoke` for a real purchase through a live site, and eight recorded internal
   security reviews ([SECURITY.md](SECURITY.md) → Review history). A production build refuses a
   custom deployment that does not name its cluster, so it cannot silently render as devnet
   ([SECURITY.md](SECURITY.md) S31).

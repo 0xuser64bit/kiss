@@ -5,12 +5,12 @@ import {
   type CoverHistory,
   type CoverTransaction,
   coverFromTransactions,
+  coverTransactionLogs,
   DISCRIMINATORS,
   type FeedSymbol,
   feedSymbol,
   fixedToNumber,
   type PriceTick,
-  programLogs,
   proofDeadline,
   provesTouch,
   toHex,
@@ -133,14 +133,7 @@ async function readLifetime(
       });
       if (!tx?.meta?.logMessages || tx.meta.err || tx.slot !== s.slot)
         throw new Error('Cover history unavailable: a transaction could not be read.');
-      const logs = programLogs(tx.meta.logMessages, programId);
-      const matches = (event: string) =>
-        logs.some((line) => line === tag(event) || line.startsWith(`${tag(event)} `));
-      if (!['fill', 'tripped', 'expired', 'closed'].some(matches)) continue;
-      // RPC signatures do not establish intra-slot execution order. Fail closed on tied events.
-      if (s.slot === eventSlot)
-        throw new Error('Cover history order is ambiguous within one slot.');
-      eventSlot = s.slot;
+      // Decode before filtering: omitted lifecycle logs are unavailable evidence, not noise.
       const keys = tx.transaction.message.getAccountKeys({
         accountKeysFromLookups: tx.meta.loadedAddresses,
       });
@@ -149,7 +142,21 @@ async function readLifetime(
         accounts: ix.accountKeyIndexes.map((i) => keys.get(i)),
         data: ix.data,
       }));
-      txs.push({ signature: s.signature, logs: tx.meta.logMessages, instructions });
+      const record: CoverTransaction = {
+        signature: s.signature,
+        logs: tx.meta.logMessages,
+        instructions,
+      };
+      const logs = coverTransactionLogs(cover, record, programId);
+      if (!logs) throw new Error('Cover history unavailable: incomplete transaction logs.');
+      const matches = (event: string) =>
+        logs.some((line) => line === tag(event) || line.startsWith(`${tag(event)} `));
+      if (!['fill', 'tripped', 'expired', 'closed'].some(matches)) continue;
+      // RPC signatures do not establish intra-slot execution order. Fail closed on tied events.
+      if (s.slot === eventSlot)
+        throw new Error('Cover history order is ambiguous within one slot.');
+      eventSlot = s.slot;
+      txs.push(record);
       if (matches('tripped')) {
         const updates = instructions.filter(
           (ix) =>

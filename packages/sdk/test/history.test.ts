@@ -4,11 +4,14 @@ import {
   closeCoverIx,
   coverFromTransactions,
   coverPda,
+  coverTransactionLogs,
   encodeQuote,
   fillQuoteIx,
   KISS_PROGRAM_ID,
   programLogs,
+  proveTouchIx,
   type Quote,
+  settleExpiredIx,
 } from '../src/index.ts';
 import { ed25519Signer } from '../src/node.ts';
 import { GOLDEN_QUOTE, MAKER } from './helpers.ts';
@@ -106,6 +109,94 @@ const nextExpiry = {
 const nextClose = { ...close, signature: 'next-close' };
 
 describe('a closed cover, rebuilt from its transactions (ADR 0017)', () => {
+  it.each([
+    ['runtime marker', [...logsFrom(Keypair.generate().publicKey.toBase58(), []), 'Log truncated']],
+    ['missing lifecycle logs', logsFrom(Keypair.generate().publicKey.toBase58(), [])],
+    ['unfinished invocation', [`Program ${KISS_PROGRAM_ID} invoke [1]`]],
+  ])('never returns an older paid receipt after a latest fill with %s', (_name, logs) => {
+    const latest = { ...nextFill, logs };
+    for (const txs of [[latest], [latest, close, trip, fill]]) {
+      expect(coverFromTransactions(address, txs)).toBeNull();
+    }
+  });
+
+  it('rejects empty logs and a truncation marker even after visible lifecycle events', () => {
+    for (const logs of [[], [...nextFill.logs, 'Log truncated']]) {
+      expect(coverFromTransactions(address, [{ ...nextFill, logs }])).toBeNull();
+    }
+  });
+
+  it.each([
+    ['missing exit', nextFill.logs.slice(0, -1)],
+    ['wrong exit', [...nextFill.logs.slice(0, -1), `Program ${quote.buyer} success`]],
+    ['wrong depth', [`Program ${KISS_PROGRAM_ID} invoke [2]`, ...nextFill.logs.slice(1)]],
+    ['exit without invocation', nextFill.logs.slice(1)],
+  ])('fails unavailable for %s rather than trusting a visible fill', (_name, logs) => {
+    expect(coverFromTransactions(address, [{ ...nextFill, logs }])).toBeNull();
+  });
+
+  it('keeps complete lifecycle activity for another cover unrelated', () => {
+    const other = coverPda(KISS_PROGRAM_ID, quote.maker, quote.nonce + 1n);
+    const otherClose = {
+      signature: 'other-close',
+      instructions: [instruction(closeCoverIx(KISS_PROGRAM_ID, other, quote.buyer))],
+      logs: logsFrom(KISS_PROGRAM_ID.toBase58(), [`Program log: closed cover=${other}`]),
+    };
+    expect(coverTransactionLogs(address, otherClose)).toEqual([
+      `Program log: closed cover=${other}`,
+    ]);
+    expect(coverFromTransactions(address, [otherClose, nextFill])?.cover.status).toBe('armed');
+  });
+
+  it('rejects unresolved instruction identities before treating a mention as unrelated', () => {
+    for (const ix of [
+      { ...fillInstruction, programId: undefined },
+      { ...fillInstruction, accounts: [] },
+    ]) {
+      expect(coverTransactionLogs(address, { ...nextFill, instructions: [ix] })).toBeNull();
+    }
+  });
+
+  it('accepts complete expiry and close instructions in execution order within one transaction', () => {
+    const terminal = {
+      signature: 'expiry-close',
+      logs: [...nextExpiry.logs, ...nextClose.logs],
+      instructions: [
+        instruction(settleExpiredIx(KISS_PROGRAM_ID, address, nextQuote.maker)),
+        instruction(closeCoverIx(KISS_PROGRAM_ID, address, nextQuote.buyer)),
+      ],
+    };
+    expect(coverFromTransactions(address, [terminal, nextFill, close, trip, fill])).toMatchObject({
+      fill: 'next-fill',
+      settle: 'expiry-close',
+      close: 'expiry-close',
+      cover: { status: 'expired', payout: 200_000_000n },
+    });
+  });
+
+  it.each(['tripped', 'expired', 'closed'] as const)(
+    'does not call a lifetime Armed/resolved when its successful %s instruction lacks logs',
+    (event) => {
+      const ix =
+        event === 'closed'
+          ? closeCoverIx(KISS_PROGRAM_ID, address, nextQuote.buyer)
+          : event === 'expired'
+            ? settleExpiredIx(KISS_PROGRAM_ID, address, nextQuote.maker)
+            : proveTouchIx(
+                { programId: KISS_PROGRAM_ID, usdcMint: quote.usdcMint },
+                address,
+                Keypair.generate().publicKey,
+                Keypair.generate().publicKey,
+              );
+      const missing = {
+        signature: 'missing-terminal',
+        instructions: [instruction(ix)],
+        logs: logsFrom(KISS_PROGRAM_ID.toBase58(), []),
+      };
+      expect(coverFromTransactions(address, [missing, nextFill, close, trip, fill])).toBeNull();
+    },
+  );
+
   it('never lets an old trip resolve a newly signed lifetime at the same PDA', () => {
     const history = coverFromTransactions(address, [
       nextClose,
