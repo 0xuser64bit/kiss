@@ -714,7 +714,10 @@ The normative behaviour of `apps/keeper`.
   instruction fails the whole transaction, so a failed batch is retried one cover at a time: a cover
   someone else already proved must not cost the others in its batch their proof. A failure because
   a cover is no longer Armed is normal: drop it. Other failures are retried on the next update until
-  `window_end + grace`. Settlements batch the same way.
+  `window_end + grace`. Exponential proof backoff is capped at one second before the proof
+  deadline on the cluster clock; during that final second a cover is not held back by rest,
+  although in-flight proofs are still excluded. This reserves a retry opportunity, not a guarantee
+  of network confirmation. Settlements batch the same way.
 - **Sweep** (with an API key). Every second of a cover's window is checked against Pyth's signed
   prices, live or afterwards. The keeper keeps, per armed cover, the publish-time ranges it hasn't
   checked tick by tick: the part of the window its feed streamed past before the keeper watched the

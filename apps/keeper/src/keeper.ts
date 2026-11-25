@@ -13,6 +13,7 @@ import {
   type Hermes,
   type HermesUpdate,
   type PriceTick,
+  proofDeadline,
   pushFeedAddress,
   readPushFeeds,
   streamHermes,
@@ -41,6 +42,8 @@ const NO_FEES_SOL = 0.01;
  * (a frozen USDC account, an empty fee wallet) doesn't cost a post on every Hermes tick. */
 const BACKOFF_MS = 5_000;
 const BACKOFF_CAP_MS = 600_000;
+/** Keep rest from consuming the last retry opportunity; confirmation can still take longer. */
+const RETRY_MARGIN_MS = 1_000;
 
 export interface KeeperConfig {
   connection: Connection;
@@ -162,14 +165,19 @@ export function startKeeper(c: KeeperConfig) {
 
   // Covers resting after a failed proof, until the time in `until`.
   const resting = new Map<string, { until: number; wait: number }>();
+  const latestRetryAt = (w: Watched) =>
+    (proofDeadline(w.cover) - clockOffset) * 1_000 - RETRY_MARGIN_MS;
   const busy = (w: Watched) => {
     const key = w.address.toBase58();
-    return inFlight.has(key) || (resting.get(key)?.until ?? 0) > Date.now();
+    // Re-evaluate the cap after clock refreshes too: an old rest cannot hide the last opportunity.
+    return (
+      inFlight.has(key) || Math.min(resting.get(key)?.until ?? 0, latestRetryAt(w)) > Date.now()
+    );
   };
   const rest = (w: Watched) => {
     const key = w.address.toBase58();
     const wait = Math.min((resting.get(key)?.wait ?? BACKOFF_MS / 2) * 2, BACKOFF_CAP_MS);
-    resting.set(key, { until: Date.now() + wait, wait });
+    resting.set(key, { until: Math.min(Date.now() + wait, latestRetryAt(w)), wait });
   };
 
   async function settleDue() {

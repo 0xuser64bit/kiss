@@ -139,7 +139,8 @@ review, not the independent audit required before mainnet. No deploy, fund trans
 
 | ID | Severity | Area | Finding | Fix |
 |---|---|---|---|---|
-| A8-1 | Medium | keeper | A stalled or never-started Hermes stream left trailing history unopened, so a valid touch could go unproven | This commit: open newly eligible history from the cluster clock; preserve a per-cover frontier and failed-proof ranges |
+| A8-1 | Medium | keeper | A stalled or never-started Hermes stream left trailing history unopened, so a valid touch could go unproven | `79784da`: open newly eligible history from the cluster clock; preserve a per-cover frontier and failed-proof ranges |
+| A8-3 | Medium | keeper | Deadline-unaware proof backoff could suppress every remaining retry after a transient error | This commit: cap rest one second before the cluster proof deadline, retaining in-flight protection |
 
 Verification for A8-1: the no-first-tick and stalled-final-second regressions both failed before
 the fix; also assert retries and that late stream recovery cannot reopen swept history. Passed:
@@ -148,6 +149,12 @@ lint, types, 183 TypeScript tests, Anchor SBPF-v2 build, 12 Rust unit and 96 Lit
 installed Solana build tools 4.4.0, not
 the documented 3.1.14 toolchain. The local program-keypair address mismatch was left unchanged;
 deployed-binary equivalence, live oracle completeness and extension wallets are Not machine-verified.
+
+A8-3 regressions reproduce a transient error two seconds before the deadline with both positive
+and negative machine/cluster offsets; normal five-second rest still applies with ample slack.
+The one-second retry margin is scheduling protection, not a promise that a transaction will land.
+Verification for A8-3: full checks passed with 186 TypeScript tests, 12 Rust unit and 96 LiteSVM
+tests, unchanged 12,800 invariant steps, lint, types, clippy, rustfmt and history/staged secret scans.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 

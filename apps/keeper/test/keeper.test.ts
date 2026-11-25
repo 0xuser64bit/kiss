@@ -26,9 +26,14 @@ vi.mock('../src/chain.ts', async (original) => ({
   send: vi.fn(),
 }));
 
-it('retries a still-valid push-feed proof after a transient failure without waiting for a new price', async () => {
+it.each([
+  { wallNow: 1_500, chainNow: 1_500, retryMs: 5_000, failures: 1 },
+  { wallNow: 1_500, chainNow: 2_598, retryMs: 1_000, failures: 1 },
+  { wallNow: 2_599, chainNow: 2_598, retryMs: 1_000, failures: 1 },
+  { wallNow: 2_599, chainNow: 2_598, retryMs: 1_000, failures: 2 },
+])('retries with cluster deadline slack', async ({ wallNow, chainNow, retryMs, failures }) => {
   vi.useFakeTimers();
-  vi.setSystemTime(1_500_000);
+  vi.setSystemTime(wallNow * 1_000);
   const keypair = Keypair.generate();
   const address = Keypair.generate().publicKey;
   const cover: CoverAccount = {
@@ -61,9 +66,13 @@ it('retries a still-valid push-feed proof after a transient failure without wait
   vi.mocked(fetchCovers).mockResolvedValue([{ address, cover }]);
   vi.mocked(fetchMakers).mockResolvedValue([]);
   vi.mocked(readPushFeeds).mockResolvedValue(new Map([[tick.feedId, tick]]));
-  vi.mocked(send).mockRejectedValueOnce(new Error('RPC unavailable')).mockResolvedValue('proof');
+  let attempts = 0;
+  vi.mocked(send).mockImplementation(async () => {
+    if (++attempts <= failures) throw new Error('RPC unavailable');
+    return 'proof';
+  });
   const clock = Buffer.alloc(40);
-  clock.writeBigInt64LE(1_500n, 32);
+  clock.writeBigInt64LE(BigInt(chainNow), 32);
   const vault = Buffer.alloc(165);
   vault.writeBigUInt64LE(cover.payout, 64);
   const connection = {
@@ -95,14 +104,19 @@ it('retries a still-valid push-feed proof after a transient failure without wait
     await vi.advanceTimersByTimeAsync(0);
     expect(send).toHaveBeenCalledTimes(1);
     expect(keeper.health().watched).toBe(1);
-    await vi.advanceTimersByTimeAsync(4_000);
-    expect(send).toHaveBeenCalledTimes(1); // The failure backoff still applies.
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(retryMs - 1);
+    expect(send).toHaveBeenCalledTimes(1); // Normal backoff, capped before the cluster deadline.
+    await vi.advanceTimersByTimeAsync(1);
     expect(send).toHaveBeenCalledTimes(2);
+    if (failures === 2) {
+      expect(keeper.health().lastProof).toBeNull();
+      await vi.advanceTimersByTimeAsync(1_000); // exact inclusive cluster deadline
+      expect(send).toHaveBeenCalledTimes(3);
+    }
     expect(keeper.health().lastProof?.signature).toBe('proof');
     expect(keeper.health().watched).toBe(0);
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(send).toHaveBeenCalledTimes(2); // A paid cover is never submitted again.
+    expect(send).toHaveBeenCalledTimes(failures + 1); // A paid cover is never submitted again.
   } finally {
     keeper.stop();
     vi.useRealTimers();
