@@ -66,6 +66,7 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 | S29 | The browser's RPC relay (`/api/rpc/<cluster>`) used to spend the server's keyed RPC quota | Only the methods the app sends; `getProgramAccounts` for the Kiss program only; no batches; identical reads within a second share one upstream call; per-client and global limits; the key never in a response or a log | `apps/web` | `apps/web/test/relay.test.ts` |
 | S30 | Another program spoofs a cover's history or proof receipt with matching log text | Accept logs only while Kiss is executing, excluding CPI callees; reconstruct terms from the local Ed25519 instruction immediately before the matching Kiss fill, bound to the program, maker and cover PDA | `packages/sdk/src/history.ts`, `apps/web/src/lib/covers.ts` | `packages/sdk/test/history.test.ts` |
 | S31 | A production build renders a custom deployment as the wrong cluster, offering the burner wallet and wrong explorer links | A production build with a custom program, mint or RPC but no `NEXT_PUBLIC_SOLANA_CLUSTER`, or with an unrecognised name, fails in `next.config.ts`; a build with no overrides is the public devnet deployment | `apps/web/next.config.ts`, `apps/web/src/lib/cluster.ts` | `apps/web/test/cluster.test.ts`; `pnpm build:web` |
+| S32 | Public metadata and social cards bypass the RPC relay's quota controls | The shared server cover reader admits at most 4 reads in flight and a burst of 12, refilling 2 per second; identical pending reads coalesce and hits/misses cache for 5 s in a map capped at 1,000 addresses. These are per-instance limits, not an aggregate hosting quota | `apps/web/src/server/cover.ts` | `apps/web/test/server-cover.test.ts` |
 
 ## Key custody
 
@@ -143,7 +144,8 @@ review, not the independent audit required before mainnet. No deploy, fund trans
 | A8-3 | Medium | keeper | Deadline-unaware proof backoff could suppress every remaining retry after a transient error | `f1eb01f`: cap rest one second before the cluster proof deadline, retaining in-flight protection |
 | A8-4 | Medium | sdk/keeper | Malformed HTTP-200 history was converted to empty updates and retired unchecked time | `46f5d68`: reject invalid/missing fields, feeds, scalar domains and binary encoding; keep the gap for recovery |
 | A8-5 | Medium | sdk | Reconstruction combined authentic terms and outcomes from different lifetimes at a reused Cover PDA | `bd3f878`: select the latest ordered fill and restrict terminal/close events to that lifetime; reject ambiguity |
-| A8-6 | Medium | ops | Rollout reported success after a failed Compose start or exhausted unhealthy-service checks | This commit: preserve Compose's exit status and fail on bounded health-check exhaustion |
+| A8-6 | Medium | ops | Rollout reported success after a failed Compose start or exhausted unhealthy-service checks | `7427aaf`: preserve Compose's exit status and fail on bounded health-check exhaustion |
+| A8-7 | Medium | web | Public cover metadata and image reads bypassed keyed-RPC admission controls | This commit: guard the shared reader, coalesce pending reads and bound hit/miss caching (S32) |
 
 Verification for A8-1: the no-first-tick and stalled-final-second regressions both failed before
 the fix; also assert retries and that late stream recovery cannot reopen swept history. Passed:
@@ -177,6 +179,13 @@ probes at `bd3f878`; no settings, keypair, SSH, Docker or network was used. Regr
 cover a transport failure after HTTP 200 and each service failing independently. Full checks
 passed with 224 TypeScript tests, 12 Rust unit and 96 LiteSVM tests, unchanged invariant steps,
 both secret scans and shell syntax checks. Live rollout/revision attestation is Not machine-verified.
+
+A8-7: the local mocked-RPC regression admitted 100 distinct concurrent reads and 20 identical
+reads before the fix, versus 4 and 1 after. Also check sequential token exhaustion/refill, the
+5-second TTL, malformed input and failure recovery. Full checks passed with 228 TypeScript tests,
+12 Rust unit and 96 LiteSVM tests, unchanged invariant steps and both secret scans. Browser checks
+against a local fixture RPC confirmed the generic metadata title and both PNG social endpoints;
+an initial fixture CORS error was corrected for the page check. No public RPC was exercised.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 
