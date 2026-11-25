@@ -3,7 +3,7 @@ import { BENCHMARKS_URL, benchmarksRange, FEEDS } from '../src/index.ts';
 
 // The shape Benchmarks answered with on 3 Oct 2026 (RESEARCH.md §1), the signed bytes shortened.
 const entry = (publishTime: number, price: string) => ({
-  binary: { encoding: 'base64', data: [`UE5BVQ${publishTime}`] },
+  binary: { encoding: 'base64', data: [btoa(`PNAU${publishTime}`)] },
   parsed: [
     {
       id: FEEDS['SOL/USD'].slice(2),
@@ -44,7 +44,7 @@ describe('Benchmarks (PROTOCOL.md §9, sweep)', () => {
       expo: -8,
       publishTime: 1_791_036_094,
     });
-    expect(updates[0]?.data).toEqual(['UE5BVQ1791036094']);
+    expect(updates[0]?.data).toEqual(entry(1_791_036_094, '11943000000').binary.data);
   });
 
   it('refuses intervals Benchmarks does not serve, and surfaces HTTP errors', async () => {
@@ -57,5 +57,85 @@ describe('Benchmarks (PROTOCOL.md §9, sweep)', () => {
       await expect(benchmarksRange(b, [FEEDS['SOL/USD']], 1, seconds)).rejects.toThrow(RangeError);
     }
     await expect(benchmarksRange(b, [FEEDS['SOL/USD']], 1, 60)).rejects.toThrow('HTTP 401');
+  });
+
+  const valid = entry(1_010, '11943000000');
+  const price = valid.parsed[0]?.price;
+  const malformed: Array<[string, unknown]> = [
+    ['missing fields', [{}]],
+    ['null entry', [null]],
+    ['empty answer', []],
+    ['missing prices', [{ binary: valid.binary }]],
+    ['empty prices', [{ ...valid, parsed: [] }]],
+    ['missing binary', [{ parsed: valid.parsed }]],
+    ['empty binary', [{ ...valid, binary: { encoding: 'base64', data: [] } }]],
+    ['wrong encoding', [{ ...valid, binary: { ...valid.binary, encoding: 'hex' } }]],
+    ['bad base64', [{ ...valid, binary: { encoding: 'base64', data: ['!'] } }]],
+    ['empty bytes', [{ ...valid, binary: { encoding: 'base64', data: [''] } }]],
+    ['wrong feed', [{ ...valid, parsed: [{ id: FEEDS['BTC/USD'], price }] }]],
+    ['duplicate feed', [{ ...valid, parsed: [...valid.parsed, ...valid.parsed] }]],
+    ...[
+      { price: '0' },
+      { price: '9223372036854775808' },
+      { price: 11943000000 },
+      { conf: '-1' },
+      { conf: '18446744073709551616' },
+      { conf: '1.5' },
+      { expo: -8.5 },
+      { expo: 2147483648 },
+      { publish_time: '1010' },
+      { publish_time: 1010.5 },
+      { publish_time: Number.MAX_SAFE_INTEGER + 1 },
+    ].map((over): [string, unknown] => [
+      'invalid scalar',
+      [{ ...valid, parsed: [{ id: FEEDS['SOL/USD'], price: { ...price, ...over } }] }],
+    ]),
+  ];
+  it.each(malformed)('rejects malformed history: %s', async (_name, body) => {
+    await expect(
+      benchmarksRange(
+        { baseUrl: BENCHMARKS_URL, apiKey: 'test', fetch: async () => Response.json(body) },
+        [FEEDS['SOL/USD']],
+        1_000,
+        60,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('requires every requested feed and accepts exact integer-domain boundaries', async () => {
+    const b = {
+      baseUrl: BENCHMARKS_URL,
+      apiKey: 'test',
+      fetch: async () => Response.json([valid]),
+    };
+    await expect(
+      benchmarksRange(b, [FEEDS['SOL/USD'], FEEDS['BTC/USD']], 1_000, 60),
+    ).rejects.toThrow('malformed update');
+    const boundary = {
+      ...valid,
+      parsed: [
+        {
+          id: FEEDS['SOL/USD'],
+          price: {
+            price: '9223372036854775807',
+            conf: '18446744073709551615',
+            expo: -(2 ** 31),
+            publish_time: Number.MAX_SAFE_INTEGER,
+          },
+        },
+      ],
+    };
+    const [update] = await benchmarksRange(
+      { ...b, fetch: async () => Response.json([boundary]) },
+      [FEEDS['SOL/USD']],
+      1_000,
+      60,
+    );
+    expect(update?.ticks[0]).toMatchObject({
+      price: 9_223_372_036_854_775_807n,
+      conf: 18_446_744_073_709_551_615n,
+      expo: -(2 ** 31),
+      publishTime: Number.MAX_SAFE_INTEGER,
+    });
   });
 });

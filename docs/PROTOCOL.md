@@ -731,8 +731,14 @@ The normative behaviour of `apps/keeper`.
   nearest proof deadline, fetches every signed update in its first 60 seconds from Benchmarks
   (`GET /v1/updates/price/{from}/{seconds}`, one request, at most one every 1.2 s, inside Pyth's 10
   requests per 10 s), and proves with the first update that trips each cover of that feed, posting
-  it like a live one. Seconds less than 5 s old are left to the stream. Only a proof that landed, or
-  `NotArmed`, retires a cover's ranges.
+  it like a live one. Seconds less than 5 s old are left to the stream. A historical response must
+  be a nonempty list of updates, each with exactly the requested feeds, positive i64 prices, u64
+  confidence, i32 exponents, safe-integer publish times and nonempty canonical-base64 binary data
+  labelled `base64`. A malformed or empty response is not evidence of checked time: leave the
+  requested span queued. These are schema checks, not off-chain signature verification or proof
+  of provider completeness; the receiver and program still verify every submitted proof.
+  A successfully checked non-crossing span retires those seconds only; failed proof seconds stay
+  queued. Only a proof that landed, or `NotArmed`, retires all of a cover's ranges.
 - **Settle.** For covers with now > `window_end + grace` + 5 s, send `settle_expired` in batches.
 - **CLI**, "prove it yourself": `node apps/keeper/src/cli.ts prove --cover <address> --at <unix> [--dry-run]`.
   It fetches the first signed Hermes update at or after `--at`, checks it with `prove_touch`'s

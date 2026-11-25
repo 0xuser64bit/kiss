@@ -140,7 +140,8 @@ review, not the independent audit required before mainnet. No deploy, fund trans
 | ID | Severity | Area | Finding | Fix |
 |---|---|---|---|---|
 | A8-1 | Medium | keeper | A stalled or never-started Hermes stream left trailing history unopened, so a valid touch could go unproven | `79784da`: open newly eligible history from the cluster clock; preserve a per-cover frontier and failed-proof ranges |
-| A8-3 | Medium | keeper | Deadline-unaware proof backoff could suppress every remaining retry after a transient error | This commit: cap rest one second before the cluster proof deadline, retaining in-flight protection |
+| A8-3 | Medium | keeper | Deadline-unaware proof backoff could suppress every remaining retry after a transient error | `f1eb01f`: cap rest one second before the cluster proof deadline, retaining in-flight protection |
+| A8-4 | Medium | sdk/keeper | Malformed HTTP-200 history was converted to empty updates and retired unchecked time | This commit: reject invalid/missing fields, feeds, scalar domains and binary encoding; keep the gap for recovery |
 
 Verification for A8-1: the no-first-tick and stalled-final-second regressions both failed before
 the fix; also assert retries and that late stream recovery cannot reopen swept history. Passed:
@@ -155,6 +156,12 @@ and negative machine/cluster offsets; normal five-second rest still applies with
 The one-second retry margin is scheduling protection, not a promise that a transaction will land.
 Verification for A8-3: full checks passed with 186 TypeScript tests, 12 Rust unit and 96 LiteSVM
 tests, unchanged 12,800 invariant steps, lint, types, clippy, rustfmt and history/staged secret scans.
+
+A8-4: malformed-response tests and the HTTP-200 `[{}]` recovery regression failed before the fix.
+Schema checks preserve integer boundaries and require every requested feed; synthetic bytes in
+these tests do not establish receiver cryptography. Provider completeness, sparse intervals and
+sub-second retention remain Not machine-verified. Full checks passed with 211 TypeScript tests,
+12 Rust unit and 96 LiteSVM tests, unchanged invariant steps and both secret scans.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 

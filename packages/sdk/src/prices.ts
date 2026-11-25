@@ -3,6 +3,7 @@
 // - Hermes, which needs `Authorization: Bearer <PYTH_API_KEY>` since 26 Aug 2026, streams every
 //   ~400 ms and serves signed updates by timestamp (RESEARCH.md §1).
 import type { Connection } from '@solana/web3.js';
+import { fromBase64, toBase64 } from './bytes.ts';
 import { decodePriceUpdate, pushFeedAddress, type ReceiverFlavour } from './pyth.ts';
 import { normalizeFeedId } from './quote.ts';
 
@@ -98,6 +99,60 @@ function parseHermes(body: unknown): HermesUpdate {
   };
 }
 
+const record = (value: unknown): Record<string, unknown> | undefined =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
+/** History can retire unchecked time, so missing/invalid fields must fail closed, not become []. */
+function parseHistory(body: unknown, feedIds: ReadonlySet<string>): HermesUpdate {
+  const invalid = () => new Error('Benchmarks: malformed update');
+  const b = record(body);
+  const binary = record(b?.binary);
+  if (
+    !Array.isArray(b?.parsed) ||
+    b.parsed.length === 0 ||
+    binary?.encoding !== 'base64' ||
+    !Array.isArray(binary.data) ||
+    binary.data.length === 0
+  )
+    throw invalid();
+  const data = binary.data.map((text: unknown) => {
+    if (typeof text !== 'string' || text.length === 0) throw invalid();
+    const bytes = fromBase64(text);
+    if (bytes.length === 0 || toBase64(bytes) !== text) throw invalid();
+    return text;
+  });
+  const seen = new Set<string>();
+  const ticks = b.parsed.map((entry: unknown): PriceTick => {
+    const p = record(entry);
+    const price = record(p?.price);
+    if (
+      typeof p?.id !== 'string' ||
+      typeof price?.price !== 'string' ||
+      !/^[1-9]\d{0,18}$/.test(price.price) ||
+      typeof price.conf !== 'string' ||
+      !/^(0|[1-9]\d{0,19})$/.test(price.conf) ||
+      typeof price.expo !== 'number' ||
+      !Number.isInteger(price.expo) ||
+      price.expo < -(2 ** 31) ||
+      price.expo >= 2 ** 31 ||
+      typeof price.publish_time !== 'number' ||
+      !Number.isSafeInteger(price.publish_time)
+    )
+      throw invalid();
+    const feedId = normalizeFeedId(p.id);
+    const amount = BigInt(price.price);
+    const conf = BigInt(price.conf);
+    if (!feedIds.has(feedId) || seen.has(feedId) || amount >= 2n ** 63n || conf >= 2n ** 64n)
+      throw invalid();
+    seen.add(feedId);
+    return { feedId, price: amount, conf, expo: price.expo, publishTime: price.publish_time };
+  });
+  if (seen.size !== feedIds.size) throw invalid();
+  return { ticks, data };
+}
+
 function hermesUrl(h: Hermes, path: string, feedIds: readonly string[]): string {
   const url = new URL(`${h.baseUrl.replace(/\/$/, '')}${path}`);
   for (const id of feedIds) url.searchParams.append('ids[]', normalizeFeedId(id));
@@ -155,8 +210,10 @@ export async function benchmarksRange(
   });
   if (!res.ok) throw new Error(`Benchmarks: HTTP ${res.status}`);
   const body: unknown = await res.json();
-  if (!Array.isArray(body)) throw new Error('Benchmarks: expected a list of updates');
-  const updates = body.map(parseHermes);
+  if (!Array.isArray(body) || body.length === 0)
+    throw new Error('Benchmarks: expected a nonempty list of updates');
+  const ids = new Set(feedIds.map(normalizeFeedId));
+  const updates = body.map((entry: unknown) => parseHistory(entry, ids));
   const at = (u: HermesUpdate) => u.ticks[0]?.publishTime ?? 0;
   return updates.sort((x, y) => at(x) - at(y));
 }
