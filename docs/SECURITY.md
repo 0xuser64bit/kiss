@@ -154,47 +154,51 @@ review, not the independent audit required before mainnet. No deploy, fund trans
 | A8-6 | Medium | ops | Rollout reported success after a failed Compose start or exhausted unhealthy-service checks | `7427aaf`: preserve Compose's exit status and fail on bounded health-check exhaustion |
 | A8-7 | Medium | web | Public cover metadata and image reads bypassed keyed-RPC admission controls | `1ec8961`: guard the shared reader, coalesce pending reads and bound hit/miss caching (S32) |
 | A8-8 | Medium | web | Unrelated address mentions pushed fills/proofs past a 25-transaction lookup, hiding closed receipts | `b3434d6`: paginate through at most 200 mentions, stop at the latest fill and distinguish incomplete history from missing; bind proof links to that lifetime |
-| A8-9 | Medium | sdk/web | Truncated successful transaction logs hid the newest lifecycle, returning an older paid receipt or falsely missing cover | Reject incomplete execution logs at both history boundaries; decode target lifecycle instructions before discarding mentions and require matching attributed events (S33) |
+| A8-9 | Medium | sdk/web | Truncated successful transaction logs hid the newest lifecycle, returning an older paid receipt or falsely missing cover | `4d5a3c9`: reject incomplete execution logs at both history boundaries; decode target lifecycle instructions before discarding mentions and require matching attributed events (S33) |
 
 Verification for A8-1: the no-first-tick and stalled-final-second regressions both failed before
 the fix; also assert retries and that late stream recovery cannot reopen swept history. Passed:
 lint, types, 183 TypeScript tests, Anchor SBPF-v2 build, 12 Rust unit and 96 LiteSVM tests (including
-12,800 invariant steps), clippy, rustfmt and both secret scans. Anchor 1.2.0 uses the locally
-installed Solana build tools 4.4.0, not
-the documented 3.1.14 toolchain. The local program-keypair address mismatch was left unchanged;
-deployed-binary equivalence, live oracle completeness and extension wallets are Not machine-verified.
+12,800 invariant steps), clippy, rustfmt and the history secret scan (staged-scan caveat below).
+Anchor 1.2.0 uses the locally installed Solana build tools 4.4.0, not the documented 3.1.14 toolchain.
+The local program-keypair address mismatch was left unchanged; deployed-binary equivalence, live
+oracle completeness and extension wallets are Not machine-verified.
 
 A8-3 regressions reproduce a transient error two seconds before the deadline with both positive
 and negative machine/cluster offsets; normal five-second rest still applies with ample slack.
 The one-second retry margin is scheduling protection, not a promise that a transaction will land.
 Verification for A8-3: full checks passed with 186 TypeScript tests, 12 Rust unit and 96 LiteSVM
-tests, unchanged 12,800 invariant steps, lint, types, clippy, rustfmt and history/staged secret scans.
+tests, unchanged 12,800 invariant steps, lint, types, clippy, rustfmt and the history secret scan
+(staged-scan caveat below).
 
 A8-4: malformed-response tests and the HTTP-200 `[{}]` recovery regression failed before the fix.
 Schema checks preserve integer boundaries and require every requested feed; synthetic bytes in
 these tests do not establish receiver cryptography. Provider completeness, sparse intervals and
 sub-second retention remain Not machine-verified. Full checks passed with 211 TypeScript tests,
-12 Rust unit and 96 LiteSVM tests, unchanged invariant steps and both secret scans.
+12 Rust unit and 96 LiteSVM tests, unchanged invariant steps and the history secret scan
+(staged-scan caveat below).
 
 A8-5: failing signed-lifetime regressions cover old-trip/new-expiry, newest Armed, and a close
 followed by refill in the same transaction. Also check old-expiry/new-trip, incomplete/conflicting
 outcomes and duplicate transactions. The input contract requires newest-first total execution
 order and history through the latest fill; unavailable/paginated RPC history and CPI fills remain
 limitations, not fabricated receipts. Full checks passed with 216 TypeScript tests, 12 Rust unit
-and 96 LiteSVM tests, unchanged invariant steps and both secret scans.
+and 96 LiteSVM tests, unchanged invariant steps and the history secret scan (staged-scan caveat below).
 
 A8-6: inert local shell stubs reproduced false success for failed Compose, HTTP 503 and timed-out
 probes at `bd3f878`; no settings, keypair, SSH, Docker or network was used. Regression tests also
 cover a transport failure after HTTP 200 and each service failing independently. Full checks
 passed with 224 TypeScript tests, 12 Rust unit and 96 LiteSVM tests, unchanged invariant steps,
-both secret scans and shell syntax checks. Live rollout/revision attestation is Not machine-verified.
+the history secret scan and shell syntax checks (staged-scan caveat below).
+Live rollout/revision attestation is Not machine-verified.
 
 A8-7: the local mocked-RPC regression admitted 100 distinct concurrent reads and 20 identical
 reads before the fix, versus 4 and 1 after. Also check sequential token exhaustion/refill, the
 5-second TTL, malformed input and failure recovery. Full checks passed with 228 TypeScript tests,
-12 Rust unit and 96 LiteSVM tests, unchanged invariant steps and both secret scans. Browser checks
-against a local fixture RPC confirmed the generic metadata title and both PNG social endpoints;
-an initial fixture CORS error was corrected for the page check. No public RPC was exercised.
+12 Rust unit and 96 LiteSVM tests, unchanged invariant steps and the history secret scan
+(staged-scan caveat below). Browser checks against a local fixture RPC confirmed the generic metadata
+title and both PNG social endpoints; an initial fixture CORS error was corrected for the page check.
+No public RPC was exercised.
 
 A8-8: failing regressions reproduced the page-one cutoff, a missing successful transaction being
 silently skipped, and a proof link from an earlier lifetime. The fix also checks the 200-mention
@@ -228,9 +232,10 @@ regressions now pass, covering truncation markers, unfinished invocations and su
 instructions without their attributed events. Additional guards cover empty logs, mismatched
 invocation depth/exits, unresolved instruction identities, unrelated covers and complete combined
 expiry/close execution. Full checks passed with 319 TypeScript tests, 12 Rust unit and 96 LiteSVM
-tests, unchanged invariant steps, lint, types, clippy and rustfmt. Offline
-Chromium checks confirmed unavailable (never missing/paid/proven) for truncated history, the correct
-200-USDC expiry with complete logs, and the existing paid receipt/proof as a positive control;
+tests, unchanged invariant steps, lint, types, clippy, rustfmt and explicit history/staged secret
+scans. Offline Chromium checks confirmed unavailable (never missing/paid/proven) for truncated
+history, the correct 200-USDC expiry with complete logs, and the existing paid receipt/proof as a
+positive control;
 no page or console errors in the final run. An initial fixture CORS error and incorrect heading
 selector were corrected before that run. Actual validator log-exhaustion execution, deployed log
 limits, RPC completeness and transaction-v1 decoding remain Not machine-verified. No on-chain
@@ -252,6 +257,23 @@ passed. The final finding verification retains the unchanged 12,800-step invaria
 verdicts include unresolved operational and provider assumptions; they are not formal proof or a
 mainnet deployment approval. CLI installation and an earlier Anchor IDL build contacted dependency
 services; vulnerability validation used only repository/local fixture infrastructure.
+
+Completion: the nine finding-specific fixes are committed locally through `4d5a3c9`. Private
+reconciliation preserves the original reviewers' verdicts and separately records remediation:
+1,390 unique in-scope checklist items and 140 catalog vector IDs (134 distinct concepts after
+duplicate-pair reconciliation), all with explicit verdicts. PARTIAL and feature/scope exclusions
+remain visible; this is verdict coverage, not that many executed tests or a claim that all controls
+pass. R-01 was independently discovered and lead-validated; its final patch was lead-verified,
+not independently re-reviewed. Detailed evidence remains outside the repository.
+
+Fresh completion checks passed: `pnpm check` (319 TypeScript, 12 Rust unit and 96 LiteSVM tests),
+clippy, rustfmt and an offline-guarded production web build. The host ran Node 26.12.1, not the
+specified Node 24; the web build emitted an engine warning. No deployment equivalence or Node 24
+compatibility is inferred from that build.
+
+Secret-scan correction: early pre-commit scans omitted the installed CLI's explicit `--staged`
+flag and scanned zero bytes. They are not staged-diff verification. Subsequent full-history scans
+covered those commits; WEB-02, A8-2 and A8-9 each passed an explicit staged scan. No push occurred.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 
