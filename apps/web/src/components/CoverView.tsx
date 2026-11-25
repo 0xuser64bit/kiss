@@ -78,9 +78,11 @@ function Cover({ address }: { address: PublicKey }) {
     lastStatus.current = c.status;
   }, [c]);
   const proof = usePoll(
-    c?.status === 'tripped' ? () => findProof(readConnection, DEPLOYMENT.programId, address) : null,
+    c?.status === 'tripped'
+      ? () => findProof(readConnection, DEPLOYMENT.programId, address, c)
+      : null,
     600_000,
-    `proof:${address.toBase58()}:${c?.status}`,
+    `proof:${address.toBase58()}:${c?.status}:${c?.windowStart}:${c?.windowEnd}`,
   );
 
   if (
@@ -200,6 +202,7 @@ function Cover({ address }: { address: PublicKey }) {
               address={address}
               proof={proof.data}
               loading={proof.loading}
+              error={proof.error}
               closed={Boolean(closed)}
             />
           ) : c.status === 'expired' ? (
@@ -407,6 +410,7 @@ function ProofCard(props: {
   address: PublicKey;
   proof: Awaited<ReturnType<typeof findProof>> | undefined;
   loading: boolean;
+  error?: string;
   /** Closed by its buyer: the confidence limit was the Config's at the fill, in no transaction. */
   closed: boolean;
 }) {
@@ -464,7 +468,7 @@ function ProofCard(props: {
             ) : props.loading ? (
               'finding…'
             ) : (
-              'not in recent history'
+              (props.error ?? 'proof history unavailable')
             )}
           </dd>
         </div>

@@ -67,6 +67,7 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 | S30 | Another program spoofs a cover's history or proof receipt with matching log text | Accept logs only while Kiss is executing, excluding CPI callees; reconstruct terms from the local Ed25519 instruction immediately before the matching Kiss fill, bound to the program, maker and cover PDA | `packages/sdk/src/history.ts`, `apps/web/src/lib/covers.ts` | `packages/sdk/test/history.test.ts` |
 | S31 | A production build renders a custom deployment as the wrong cluster, offering the burner wallet and wrong explorer links | A production build with a custom program, mint or RPC but no `NEXT_PUBLIC_SOLANA_CLUSTER`, or with an unrecognised name, fails in `next.config.ts`; a build with no overrides is the public devnet deployment | `apps/web/next.config.ts`, `apps/web/src/lib/cluster.ts` | `apps/web/test/cluster.test.ts`; `pnpm build:web` |
 | S32 | Public metadata and social cards bypass the RPC relay's quota controls | The shared server cover reader admits at most 4 reads in flight and a burst of 12, refilling 2 per second; identical pending reads coalesce and hits/misses cache for 5 s in a map capped at 1,000 addresses. These are per-instance limits, not an aggregate hosting quota | `apps/web/src/server/cover.ts` | `apps/web/test/server-cover.test.ts` |
+| S33 | Address-mention spam hides a receipt, or unavailable transactions produce a false reconstruction | Paginate newest-first in 25-mention pages, stopping at the latest fill; at most 200 mentions per attempt. A missing transaction, incomplete lifetime, repeated page or ambiguous same-slot event order reports unavailable, not missing. Proof links use that same lifetime and match the displayed cover | `apps/web/src/lib/covers.ts` | `apps/web/test/cover-history.test.ts`, `cover-view.test.ts` |
 
 ## Key custody
 
@@ -145,7 +146,8 @@ review, not the independent audit required before mainnet. No deploy, fund trans
 | A8-4 | Medium | sdk/keeper | Malformed HTTP-200 history was converted to empty updates and retired unchecked time | `46f5d68`: reject invalid/missing fields, feeds, scalar domains and binary encoding; keep the gap for recovery |
 | A8-5 | Medium | sdk | Reconstruction combined authentic terms and outcomes from different lifetimes at a reused Cover PDA | `bd3f878`: select the latest ordered fill and restrict terminal/close events to that lifetime; reject ambiguity |
 | A8-6 | Medium | ops | Rollout reported success after a failed Compose start or exhausted unhealthy-service checks | `7427aaf`: preserve Compose's exit status and fail on bounded health-check exhaustion |
-| A8-7 | Medium | web | Public cover metadata and image reads bypassed keyed-RPC admission controls | This commit: guard the shared reader, coalesce pending reads and bound hit/miss caching (S32) |
+| A8-7 | Medium | web | Public cover metadata and image reads bypassed keyed-RPC admission controls | `1ec8961`: guard the shared reader, coalesce pending reads and bound hit/miss caching (S32) |
+| A8-8 | Medium | web | Unrelated address mentions pushed fills/proofs past a 25-transaction lookup, hiding closed receipts | This commit: paginate through at most 200 mentions, stop at the latest fill and distinguish incomplete history from missing; bind proof links to that lifetime |
 
 Verification for A8-1: the no-first-tick and stalled-final-second regressions both failed before
 the fix; also assert retries and that late stream recovery cannot reopen swept history. Passed:
@@ -186,6 +188,17 @@ reads before the fix, versus 4 and 1 after. Also check sequential token exhausti
 12 Rust unit and 96 LiteSVM tests, unchanged invariant steps and both secret scans. Browser checks
 against a local fixture RPC confirmed the generic metadata title and both PNG social endpoints;
 an initial fixture CORS error was corrected for the page check. No public RPC was exercised.
+
+A8-8: failing regressions reproduced the page-one cutoff, a missing successful transaction being
+silently skipped, and a proof link from an earlier lifetime. The fix also checks the 200-mention
+budget, cursor progress, same-slot ambiguity, failed mentions, incomplete lifetimes and matching
+displayed terms. Full checks passed with 238 TypeScript tests, 12 Rust unit and 96 LiteSVM tests,
+unchanged invariant steps and both secret scans. Offline browser checks confirmed a closed receipt
+and its proof behind 25 unrelated mentions; scan exhaustion and a null transaction report
+unavailable, while exhausted unrelated history reports missing. No page errors occurred. A private
+LiteSVM check executed 25 successful System transfers with an unrelated readonly cover account,
+both before and after its buyer closed it; the cover was unchanged. Actual RPC address-index
+population, transaction-v1 decoding and intra-slot total-order recovery are Not machine-verified.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 

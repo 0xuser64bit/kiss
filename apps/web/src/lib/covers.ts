@@ -55,73 +55,125 @@ export interface ProofRecord {
   slot: number;
 }
 
-/** The transaction that proved a tripped cover, found from its own history and log line. */
+/** The latest lifetime's proof, not a proof from an earlier use of this PDA. */
 export async function findProof(
   connection: Connection,
   programId: PublicKey,
   cover: PublicKey,
+  expected?: CoverAccount,
 ): Promise<ProofRecord | null> {
-  const signatures = await connection.getSignaturesForAddress(cover, { limit: 25 }, 'confirmed');
-  const needle = `tripped cover=${cover.toBase58()}`;
-  for (const s of signatures) {
-    if (s.err) continue;
-    const tx = await connection.getTransaction(s.signature, {
-      maxSupportedTransactionVersion: 0,
-      commitment: 'confirmed',
-    });
+  const { history, proof } = await readLifetime(connection, cover, programId);
+  if (expected) {
+    const current = history?.cover;
     if (
-      !tx?.meta?.logMessages ||
-      !programLogs(tx.meta.logMessages, programId).some((l) =>
-        l.startsWith(`Program log: ${needle} `),
-      )
+      !current?.maker.equals(expected.maker) ||
+      !current.buyer.equals(expected.buyer) ||
+      current.nonce !== expected.nonce ||
+      current.windowStart !== expected.windowStart ||
+      current.windowEnd !== expected.windowEnd ||
+      current.feedId !== expected.feedId ||
+      current.direction !== expected.direction ||
+      current.barrier !== expected.barrier ||
+      current.expo !== expected.expo ||
+      current.payout !== expected.payout ||
+      current.premium !== expected.premium ||
+      current.status !== expected.status ||
+      current.tripPrice !== expected.tripPrice ||
+      current.tripConf !== expected.tripConf ||
+      current.tripPublishTime !== expected.tripPublishTime
     )
-      continue;
-    const keys = tx.transaction.message.getAccountKeys({
-      accountKeysFromLookups: tx.meta.loadedAddresses,
-    });
-    const proveTouch = toHex(DISCRIMINATORS.proveTouch);
-    let priceUpdate: string | undefined;
-    for (const ix of tx.transaction.message.compiledInstructions) {
-      const program = keys.get(ix.programIdIndex);
-      if (!program?.equals(programId) || toHex(ix.data.subarray(0, 8)) !== proveTouch) continue;
-      const accounts = ix.accountKeyIndexes.map((i) => keys.get(i)?.toBase58());
-      if (accounts[0] === cover.toBase58()) priceUpdate = accounts[1];
-    }
-    return { signature: s.signature, priceUpdate, slot: s.slot };
+      throw new Error('Cover history unavailable for this lifetime; retry the cover read.');
   }
-  return null;
+  return proof;
 }
 
 /**
  * A cover whose buyer closed it (ADR 0017), rebuilt from its transactions: the fill's signed quote
- * and the program's log lines. Null when its history holds no fill.
+ * and the program's log lines. Null only after exhausting available unrelated history; incomplete
+ * reads and exhausted scan budgets throw, so callers must not present them as a missing cover.
  */
 export async function loadCoverHistory(
   connection: Connection,
   cover: PublicKey,
   programId: PublicKey,
 ): Promise<CoverHistory | null> {
-  const signatures = await connection.getSignaturesForAddress(cover, { limit: 25 }, 'confirmed');
+  return (await readLifetime(connection, cover, programId)).history;
+}
+
+async function readLifetime(
+  connection: Connection,
+  cover: PublicKey,
+  programId: PublicKey,
+): Promise<{ history: CoverHistory | null; proof: ProofRecord | null }> {
+  const pageSize = 25;
+  const maxMentions = 200;
   const txs: CoverTransaction[] = [];
-  for (const s of signatures) {
-    if (s.err) continue;
-    const tx = await connection.getTransaction(s.signature, {
-      maxSupportedTransactionVersion: 0,
-      commitment: 'confirmed',
-    });
-    if (!tx?.meta?.logMessages) continue;
-    const keys = tx.transaction.message.getAccountKeys({
-      accountKeysFromLookups: tx.meta.loadedAddresses,
-    });
-    txs.push({
-      signature: s.signature,
-      logs: tx.meta.logMessages,
-      instructions: tx.transaction.message.compiledInstructions.map((ix) => ({
+  const proofs = new Map<string, ProofRecord>();
+  const seen = new Set<string>();
+  let before: string | undefined;
+  let previousSlot = Infinity;
+  let eventSlot = Infinity;
+  const tag = (event: string) => `Program log: ${event} cover=${cover.toBase58()}`;
+  for (let scanned = 0; scanned < maxMentions; scanned += pageSize) {
+    const signatures = await connection.getSignaturesForAddress(
+      cover,
+      { limit: pageSize, before },
+      'confirmed',
+    );
+    if (signatures.length > pageSize) throw new Error('Cover history unavailable: oversized page.');
+    for (const s of signatures) {
+      if (seen.has(s.signature) || s.slot > previousSlot)
+        throw new Error('Cover history order is incomplete or ambiguous.');
+      seen.add(s.signature);
+      previousSlot = s.slot;
+      if (s.err) continue;
+      const tx = await connection.getTransaction(s.signature, {
+        maxSupportedTransactionVersion: 0,
+        commitment: 'confirmed',
+      });
+      if (!tx?.meta?.logMessages || tx.meta.err || tx.slot !== s.slot)
+        throw new Error('Cover history unavailable: a transaction could not be read.');
+      const logs = programLogs(tx.meta.logMessages, programId);
+      const matches = (event: string) =>
+        logs.some((line) => line === tag(event) || line.startsWith(`${tag(event)} `));
+      if (!['fill', 'tripped', 'expired', 'closed'].some(matches)) continue;
+      // RPC signatures do not establish intra-slot execution order. Fail closed on tied events.
+      if (s.slot === eventSlot)
+        throw new Error('Cover history order is ambiguous within one slot.');
+      eventSlot = s.slot;
+      const keys = tx.transaction.message.getAccountKeys({
+        accountKeysFromLookups: tx.meta.loadedAddresses,
+      });
+      const instructions = tx.transaction.message.compiledInstructions.map((ix) => ({
         programId: keys.get(ix.programIdIndex),
         accounts: ix.accountKeyIndexes.map((i) => keys.get(i)),
         data: ix.data,
-      })),
-    });
+      }));
+      txs.push({ signature: s.signature, logs: tx.meta.logMessages, instructions });
+      if (matches('tripped')) {
+        const updates = instructions.filter(
+          (ix) =>
+            ix.programId?.equals(programId) &&
+            toHex(ix.data.subarray(0, 8)) === toHex(DISCRIMINATORS.proveTouch) &&
+            ix.accounts[0]?.equals(cover),
+        );
+        proofs.set(s.signature, {
+          signature: s.signature,
+          slot: s.slot,
+          priceUpdate: updates.length === 1 ? updates[0]?.accounts[1]?.toBase58() : undefined,
+        });
+      }
+      if (matches('fill')) {
+        const history = coverFromTransactions(cover, txs, programId);
+        if (!history) throw new Error('Cover history incomplete or ambiguous at the latest fill.');
+        return { history, proof: history.proof ? (proofs.get(history.proof) ?? null) : null };
+      }
+    }
+    if (signatures.length < pageSize) {
+      if (txs.length) throw new Error('Cover history incomplete: its latest fill is unavailable.');
+      return { history: null, proof: null };
+    }
+    before = signatures.at(-1)?.signature;
   }
-  return coverFromTransactions(cover, txs, programId);
+  throw new Error('Cover history incomplete: the bounded scan limit was reached.');
 }
