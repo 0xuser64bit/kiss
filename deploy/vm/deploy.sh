@@ -7,6 +7,7 @@
 # settings and key, piped over SSH into mode-600 env files; nothing secret is printed.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+source deploy/vm/rollout.sh
 target="${1:?usage: deploy/vm/deploy.sh user@host [hostname]}"
 ip="${target#*@}"
 host="${2:-${ip//./-}.sslip.io}"
@@ -34,7 +35,7 @@ printf '%s\n%s\nMAKER_KEYPAIR=%s\n' "$shared" "$maker" "$(cat .keys/maker-b.json
 printf '%s\nKEEPER_KEYPAIR=%s\n' "$shared" "$(cat .keys/keeper.json)" | put keeper
 
 echo "▸ build and start (docker compose)"
-remote 'cd ~/kiss && sudo docker compose -f deploy/vm/compose.yml up -d --build 2>&1 | tail -5'
+start_services
 
 echo "▸ Caddy: https://$host"
 block="
@@ -63,12 +64,5 @@ else
 fi"
 
 echo "▸ health, from outside"
-for svc in maker-a maker-b keeper; do
-  for _ in $(seq 1 30); do
-    code=$(curl -s -o /dev/null -w '%{http_code}' "https://$host/$svc/health" || true)
-    [ "$code" = 200 ] && break
-    sleep 2
-  done
-  echo "  https://$host/$svc/health → $code"
-done
+wait_for_health "$host"
 echo "Makers for the web app: https://$host/maker-a,https://$host/maker-b"

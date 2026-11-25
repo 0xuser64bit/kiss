@@ -142,7 +142,8 @@ review, not the independent audit required before mainnet. No deploy, fund trans
 | A8-1 | Medium | keeper | A stalled or never-started Hermes stream left trailing history unopened, so a valid touch could go unproven | `79784da`: open newly eligible history from the cluster clock; preserve a per-cover frontier and failed-proof ranges |
 | A8-3 | Medium | keeper | Deadline-unaware proof backoff could suppress every remaining retry after a transient error | `f1eb01f`: cap rest one second before the cluster proof deadline, retaining in-flight protection |
 | A8-4 | Medium | sdk/keeper | Malformed HTTP-200 history was converted to empty updates and retired unchecked time | `46f5d68`: reject invalid/missing fields, feeds, scalar domains and binary encoding; keep the gap for recovery |
-| A8-5 | Medium | sdk | Reconstruction combined authentic terms and outcomes from different lifetimes at a reused Cover PDA | This commit: select the latest ordered fill and restrict terminal/close events to that lifetime; reject ambiguity |
+| A8-5 | Medium | sdk | Reconstruction combined authentic terms and outcomes from different lifetimes at a reused Cover PDA | `bd3f878`: select the latest ordered fill and restrict terminal/close events to that lifetime; reject ambiguity |
+| A8-6 | Medium | ops | Rollout reported success after a failed Compose start or exhausted unhealthy-service checks | This commit: preserve Compose's exit status and fail on bounded health-check exhaustion |
 
 Verification for A8-1: the no-first-tick and stalled-final-second regressions both failed before
 the fix; also assert retries and that late stream recovery cannot reopen swept history. Passed:
@@ -170,6 +171,12 @@ outcomes and duplicate transactions. The input contract requires newest-first to
 order and history through the latest fill; unavailable/paginated RPC history and CPI fills remain
 limitations, not fabricated receipts. Full checks passed with 216 TypeScript tests, 12 Rust unit
 and 96 LiteSVM tests, unchanged invariant steps and both secret scans.
+
+A8-6: inert local shell stubs reproduced false success for failed Compose, HTTP 503 and timed-out
+probes at `bd3f878`; no settings, keypair, SSH, Docker or network was used. Regression tests also
+cover a transport failure after HTTP 200 and each service failing independently. Full checks
+passed with 224 TypeScript tests, 12 Rust unit and 96 LiteSVM tests, unchanged invariant steps,
+both secret scans and shell syntax checks. Live rollout/revision attestation is Not machine-verified.
 
 ### Review 7, 7 Oct 2026: from `42b2440`, transaction recovery and user journeys
 

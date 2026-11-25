@@ -90,7 +90,9 @@ built into an image.
    VM, starts the three containers (`deploy/vm/compose.yml`, loopback ports only), adds one site
    block to the VM's Caddy (backed up, validated, reloaded gracefully) and checks every `/health`
    from outside. Its hostname is `<ip-with-dashes>.sslip.io` unless you pass one; run it again to
-   deploy a new commit.
+   deploy a new commit. A failed Compose build/start or any service still unhealthy after 30 probes
+   exits nonzero; each probe has a 5-second connection timeout and a 10-second total timeout.
+   Success means these health endpoints responded, not a deployed-revision or program attestation.
 2. **The web app, on Vercel.** `vercel project add kiss`, then `vercel project update kiss
    --root-directory apps/web --node-version 24.x --framework nextjs --yes` and `vercel link --yes
    --project kiss` at the root; `deploy/vercel-env.sh https://<services host>` sets the production
