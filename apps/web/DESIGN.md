@@ -443,7 +443,9 @@ ladder keeps its shape as leverage changes. Spot and liquidation have no Kiss ch
 row shows the model's chance for the chosen window. The trigger row carries the lips, red price and
 red bar. The readout beside it holds the big chance, the model's premium for 100 USDC and the one
 action. The table's caption supplies the same terms to a screen reader; no live region announces
-the price every two seconds.
+the price every two seconds. Loading, empty, failed and retained-stale reads are different states:
+only loading is `aria-busy`, a failed refresh keeps the last numbers under a delayed label, and a
+stale quote link omits the old trigger so the ticket reads a fresh one.
 
 ### The life of a cover strip
 Four numbered moments on one continuous rule: set the line, makers quote, escrow first, touched or
@@ -454,14 +456,16 @@ moment. At tablet width the strip is two by two; on a phone it becomes a vertica
 numbers sitting on the rule.
 
 ### The live vault ledger
-I1 is an equation with a status word, not a decorative gauge: **I1 · exact** when vault equals free
-capital plus escrow to the unit, **I1 · above** when the vault also holds unattributed USDC, and
-**I1 · below** with a warning that a persistent shortfall is unsafe. The reads are not atomic, so a
-transaction landing between them can produce one transient short read; the warning says so. A thin
-composition bar shows the same read: free capital in Bar, escrowed payouts in the armed-state red
-wash, and any unattributed amount in Rung Strong. The segments scale with transforms; the legend
-and the bar's accessible name carry the values. On a phone the equation becomes a three-row ledger,
-with the red operators moved into the row labels.
+I1 is an equation with a status word, not a decorative gauge. The vault, makers and covers are
+sampled separately, so the UI says **sampled**, not atomic: **I1 · balanced sample** when the
+sampled vault equals sampled liabilities, **I1 · above sample** when it also holds unattributed
+USDC, and **I1 · short sample** when it reads below. One short sample explains the tear and waits
+for the next read; two consecutive successful short samples warn the visitor not to buy cover. A
+failed refresh keeps the last sample under **I1 · stale sample**. A thin composition bar shows free
+capital in Bar, escrowed payouts in the armed-state red wash, and any unattributed amount in Rung
+Strong. The segments scale with transforms; the legend and the bar's accessible name carry the
+values. On a phone the equation becomes a three-row ledger, with the actual sampled relation moved
+into the row labels.
 
 ### The pricing surface
 The landing pricing table becomes a log-scale SVG chart: leverage across the bottom, premium for
@@ -534,9 +538,11 @@ inequality has the same units as the cover's limit. Multi-day windows keep their
 transaction link is bound to the same cover lifetime as the receipt; if that history cannot be read,
 the receipt says the transaction is unavailable rather than pairing another lifetime's proof. The
 green checks stamp on once when the receipt reaches the reading position; with reduced motion they
-are simply there, and without JavaScript they are visible from the first paint. The proof transaction
-and the cover link sit at the foot. A tripped cover also shows its window as a bar with the mark where
-the touch landed; a cover that trips while on screen gets an Ok banner with the loader's kiss.
+are simply there, and without JavaScript they are visible from the first paint. A failed refresh
+keeps the last receipt under a stale notice; a failed refresh of an empty result is an error, not a
+claim that no cover has tripped. The proof transaction and the cover link sit at the foot. A
+tripped cover also shows its window as a bar with the mark where the touch landed; a cover that
+trips while on screen gets an Ok banner with the loader's kiss.
 
 ### Notices and pills
 Notices: Panel, Rung Strong border, a bold lead; warn and ok tones tint the border. Pills: a 24 px

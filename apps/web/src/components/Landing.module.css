@@ -114,6 +114,25 @@
   font-size: var(--text-2xs);
 }
 
+.live[data-state="stale"],
+.live[data-state="error"] {
+  color: var(--warn);
+}
+
+.live[data-state="empty"] {
+  color: var(--ink-3);
+}
+
+.live[data-state="stale"] .live-dot,
+.live[data-state="error"] .live-dot {
+  background: var(--warn);
+}
+
+.live[data-state="empty"] .live-dot {
+  background: var(--ink-3);
+  animation: none;
+}
+
 .controls {
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
@@ -343,6 +362,12 @@
   justify-content: space-between;
   gap: var(--space-4);
   min-height: 24px;
+}
+
+.ladderMessage {
+  display: grid;
+  place-items: center;
+  min-height: 280px;
 }
 
 /* The readout: the chance, the sentence, the price of cover and the one action. */
@@ -676,11 +701,13 @@
   background: currentColor;
 }
 
-.invariant[data-state="below"] {
+.invariant[data-state="short"],
+.invariant[data-state="stale"] {
   color: var(--warn);
 }
 
-.invariant[data-state="below"]::before {
+.invariant[data-state="short"]::before,
+.invariant[data-state="stale"]::before {
   border: 1px solid currentColor;
   background: transparent;
 }
@@ -1064,17 +1091,27 @@
     display: none;
   }
 
-  .equation > div:nth-child(3) .eqLabel::before,
-  .equation > div:nth-child(5) .eqLabel::before {
+  .equation[data-relation="="] > div:nth-child(3) .eqLabel::before,
+  .equation[data-relation="≥"] > div:nth-child(3) .eqLabel::before,
+  .equation[data-relation="<"] > div:nth-child(3) .eqLabel::before,
+  .equation[data-relation] > div:nth-child(5) .eqLabel::before {
     color: var(--accent);
     font-family: var(--font-mono);
   }
 
-  .equation > div:nth-child(3) .eqLabel::before {
+  .equation[data-relation="="] > div:nth-child(3) .eqLabel::before {
     content: "= ";
   }
 
-  .equation > div:nth-child(5) .eqLabel::before {
+  .equation[data-relation="≥"] > div:nth-child(3) .eqLabel::before {
+    content: "≥ ";
+  }
+
+  .equation[data-relation="<"] > div:nth-child(3) .eqLabel::before {
+    content: "< ";
+  }
+
+  .equation[data-relation] > div:nth-child(5) .eqLabel::before {
     content: "+ ";
   }
 
@@ -1109,5 +1146,19 @@
 
   .ctas > * {
     width: 100%;
+  }
+
+  .instrumentHead {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+
+  .instrumentHead fieldset {
+    width: 100%;
+  }
+
+  .live {
+    align-self: flex-end;
   }
 }

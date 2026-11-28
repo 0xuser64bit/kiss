@@ -8,6 +8,7 @@ import {
   premiumForChance,
   pricingPoint,
   roundedTrigger,
+  vaultRelation,
 } from '../src/lib/landing.ts';
 
 describe('coverTermsFor', () => {
@@ -99,6 +100,14 @@ describe('confidencePercent', () => {
     expect(formatConfidencePercent(confidencePercent(0n, 100n))).toBe('0.00%');
     expect(confidencePercent(1n, 0n)).toBeUndefined();
     expect(formatConfidencePercent(undefined)).toBe('—');
+  });
+});
+
+describe('vaultRelation', () => {
+  it('reads exact, surplus and short samples without losing the sign', () => {
+    expect(vaultRelation(100n, 100n)).toBe('=');
+    expect(vaultRelation(101n, 100n)).toBe('≥');
+    expect(vaultRelation(99n, 100n)).toBe('<');
   });
 });
 

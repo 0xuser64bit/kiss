@@ -15,6 +15,7 @@ import {
   formatConfidencePercent,
   ladderLevels,
   premiumForChance,
+  vaultRelation,
 } from '@/lib/landing';
 import { latestTripped, loadBook, readConnection } from '@/lib/rpc';
 import { WINDOWS, type WindowKey } from '@/lib/terms';
@@ -37,6 +38,11 @@ export function RiskInstrument() {
 
   const spot = prices.data?.[market];
   const sigma = READOUT_SIGMA[market];
+  const failed = Boolean(prices.error);
+  const empty = prices.data !== undefined && !spot && !failed;
+  const stale = Boolean(spot && failed);
+  const loading = prices.loading && !spot && !failed;
+  const liveState = failed ? (spot ? 'stale' : 'error') : empty ? 'empty' : 'live';
   const terms = spot ? coverTermsFor(spot.price, Number(leverage), side) : undefined;
   const levels =
     spot && terms
@@ -57,7 +63,7 @@ export function RiskInstrument() {
     side: side === 'long' ? 'down' : 'up',
     window: windowKey.replace(' ', ''),
     payout: '100',
-    ...(terms ? { trigger: terms.trigger.toFixed(2) } : {}),
+    ...(terms && !stale ? { trigger: terms.trigger.toFixed(2) } : {}),
   });
   const caption = spot
     ? `${market} at $${price(spot.price)}. A ${leverage}x ${side} liquidates near $${price(
@@ -75,8 +81,15 @@ export function RiskInstrument() {
           options={MARKETS.map((m) => ({ value: m, label: `${m}/USD` }))}
           onChange={setMarket}
         />
-        <span className={styles.live}>
-          <span className="live-dot" aria-hidden="true" /> Pyth, live
+        <span className={styles.live} data-state={liveState}>
+          <span className="live-dot" aria-hidden="true" />
+          {liveState === 'live'
+            ? 'Pyth, live'
+            : liveState === 'stale'
+              ? 'Pyth, delayed'
+              : liveState === 'empty'
+                ? `No ${market} price`
+                : 'Pyth unavailable'}
           {spot ? (
             <time dateTime={new Date(spot.publishTime * 1000).toISOString()}>
               {utc(spot.publishTime)}
@@ -116,91 +129,110 @@ export function RiskInstrument() {
       </div>
 
       <div className={styles.desk}>
-        {spot && levels.length > 0 ? (
-          <figure className={styles.ladderPane}>
-            <table className={styles.ladder}>
-              <caption className="visually-hidden">{caption}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{market}/USD</th>
-                  <th scope="col">Chance · {windowKey}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {levels.map((row) => {
-                  const isSpot = row.kind === 'spot';
-                  const isTrigger = row.kind === 'trigger';
-                  const isLiquidation = row.kind === 'liquidation';
-                  return (
-                    <tr
-                      key={`${row.kind}-${row.price}`}
-                      data-kind={row.kind}
-                      data-trigger={isTrigger || undefined}
-                    >
-                      <th scope="row">
-                        <span className={`mono ${styles.levelPrice}`}>${price(row.price)}</span>
-                        {isSpot ? (
-                          <span className={styles.levelTag}>
-                            <span className="live-dot" aria-hidden="true" /> Spot ±{' '}
-                            {confidence(spot.conf)}
-                          </span>
-                        ) : null}
-                        {isTrigger ? (
-                          <span className={styles.triggerTag}>
-                            <KissMark size={13} /> Trigger
-                            <em>{distance(spot.price, row.price)}</em>
-                          </span>
-                        ) : null}
-                        {isLiquidation ? (
-                          <span className={styles.levelTag}>
-                            Liquidation
-                            <em>{distance(spot.price, row.price)}</em>
-                          </span>
-                        ) : null}
-                        {row.kind === 'level' ? (
-                          <span className={styles.levelTag}>
-                            <em>{distance(spot.price, row.price)}</em>
-                          </span>
-                        ) : null}
-                      </th>
-                      <td>
-                        {isSpot ? <span className={styles.now}>now</span> : null}
-                        {isLiquidation ? <span className={styles.venue}>venue</span> : null}
-                        {row.chance !== undefined ? (
-                          <span className={styles.touch}>
-                            <span className={styles.track}>
-                              <span
-                                className={styles.bar}
-                                style={{ ['--p' as string]: String(Math.min(1, row.chance)) }}
-                              />
+        <div className={styles.ladderPane}>
+          {stale ? (
+            <p className="notice" data-tone="warn">
+              <strong>Showing Pyth’s last successful update.</strong> The latest refresh failed; it
+              retries shortly. The quote link will read a fresh trigger.
+            </p>
+          ) : null}
+          {spot && levels.length > 0 ? (
+            <>
+              <table className={styles.ladder}>
+                <caption className="visually-hidden">{caption}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{market}/USD</th>
+                    <th scope="col">Chance · {windowKey}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {levels.map((row) => {
+                    const isSpot = row.kind === 'spot';
+                    const isTrigger = row.kind === 'trigger';
+                    const isLiquidation = row.kind === 'liquidation';
+                    return (
+                      <tr
+                        key={`${row.kind}-${row.price}`}
+                        data-kind={row.kind}
+                        data-trigger={isTrigger || undefined}
+                      >
+                        <th scope="row">
+                          <span className={`mono ${styles.levelPrice}`}>${price(row.price)}</span>
+                          {isSpot ? (
+                            <span className={styles.levelTag}>
+                              <span className="live-dot" aria-hidden="true" /> Spot ±{' '}
+                              {confidence(spot.conf)}
                             </span>
-                            <span className={`mono ${styles.pct}`}>{percent(row.chance)}</span>
-                          </span>
-                        ) : null}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <figcaption className="source">
-              Rungs at 25, 50 and 75% of the trigger’s distance. Each chance is the model’s, for
-              this window.
-            </figcaption>
-          </figure>
-        ) : (
-          <div className={styles.ladderSkeleton} aria-busy="true">
-            {Array.from({ length: 6 }, (_, i) => (
-              <div key={i}>
-                <span className="skeleton" style={{ width: 64, height: 10 }} />
-                <span
-                  className="skeleton"
-                  style={{ width: `${24 + ((i * 31) % 64)}%`, height: 4 }}
-                />
-              </div>
-            ))}
-          </div>
-        )}
+                          ) : null}
+                          {isTrigger ? (
+                            <span className={styles.triggerTag}>
+                              <KissMark size={13} /> Trigger
+                              <em>{distance(spot.price, row.price)}</em>
+                            </span>
+                          ) : null}
+                          {isLiquidation ? (
+                            <span className={styles.levelTag}>
+                              Liquidation
+                              <em>{distance(spot.price, row.price)}</em>
+                            </span>
+                          ) : null}
+                          {row.kind === 'level' ? (
+                            <span className={styles.levelTag}>
+                              <em>{distance(spot.price, row.price)}</em>
+                            </span>
+                          ) : null}
+                        </th>
+                        <td>
+                          {isSpot ? <span className={styles.now}>now</span> : null}
+                          {isLiquidation ? <span className={styles.venue}>venue</span> : null}
+                          {row.chance !== undefined ? (
+                            <span className={styles.touch}>
+                              <span className={styles.track}>
+                                <span
+                                  className={styles.bar}
+                                  style={{ ['--p' as string]: String(Math.min(1, row.chance)) }}
+                                />
+                              </span>
+                              <span className={`mono ${styles.pct}`}>{percent(row.chance)}</span>
+                            </span>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <p className="source">
+                Rungs at 25, 50 and 75% of the trigger’s distance. Each chance is the model’s, for
+                this window.
+              </p>
+            </>
+          ) : loading ? (
+            <div className={styles.ladderSkeleton} aria-busy="true">
+              {Array.from({ length: 6 }, (_, i) => (
+                <div key={i}>
+                  <span className="skeleton" style={{ width: 64, height: 10 }} />
+                  <span
+                    className="skeleton"
+                    style={{ width: `${24 + ((i * 31) % 64)}%`, height: 4 }}
+                  />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.ladderMessage}>
+              <p className="notice" data-tone={failed ? 'warn' : undefined}>
+                <strong>
+                  {failed ? 'Couldn’t read the live price.' : `No ${market}/USD price yet.`}
+                </strong>{' '}
+                {failed
+                  ? prices.error
+                  : 'The price service returned no price for this market. It retries shortly.'}
+              </p>
+            </div>
+          )}
+        </div>
 
         <aside className={styles.readout} aria-label="The model's readout">
           <p className={styles.chance}>{chance === undefined ? '—' : percent(chance)}</p>
@@ -214,10 +246,18 @@ export function RiskInstrument() {
           </span>
           <p className={`source ${styles.buffer}`}>
             {terms && spot ? (
-              <>
-                A new {leverage}x {side} liquidates near ${price(terms.liquidation)} (
-                {distance(spot.price, terms.liquidation)}); the trigger sits 0.5% before it.
-              </>
+              stale ? (
+                'Showing the last successful price; the latest refresh failed.'
+              ) : (
+                <>
+                  A new {leverage}x {side} liquidates near ${price(terms.liquidation)} (
+                  {distance(spot.price, terms.liquidation)}); the trigger sits 0.5% before it.
+                </>
+              )
+            ) : failed ? (
+              'The live price is unavailable.'
+            ) : empty ? (
+              `No ${market}/USD price is available.`
             ) : (
               'Waiting for the live price.'
             )}
@@ -295,32 +335,47 @@ export function LiveProof() {
         </div>
       );
     }
+    if (latest.loading) {
+      return (
+        <div
+          className={styles.proofCard}
+          ref={receipt}
+          data-ready={ready || undefined}
+          aria-busy="true"
+        >
+          <span className="skeleton" style={{ height: 52, width: '42%' }} />
+          <span className="skeleton" style={{ height: 48, width: '88%' }} />
+          {Array.from({ length: 6 }, (_, i) => (
+            <span
+              key={i}
+              className="skeleton"
+              style={{ height: 22, width: `${64 + (i % 3) * 9}%` }}
+            />
+          ))}
+        </div>
+      );
+    }
     return (
-      <div
-        className={styles.proofCard}
-        ref={receipt}
-        data-ready={ready || undefined}
-        aria-busy="true"
-      >
-        <span className="skeleton" style={{ height: 52, width: '42%' }} />
-        <span className="skeleton" style={{ height: 48, width: '88%' }} />
-        {Array.from({ length: 6 }, (_, i) => (
-          <span
-            key={i}
-            className="skeleton"
-            style={{ height: 22, width: `${64 + (i % 3) * 9}%` }}
-          />
-        ))}
+      <div className={styles.proofCard}>
+        <p className="notice" data-tone="warn">
+          <strong>Couldn’t read the latest proof yet.</strong> It retries shortly.
+        </p>
       </div>
     );
   }
   if (!latest.data) {
     return (
       <div className={styles.proofCard} ref={receipt} data-ready={ready || undefined}>
-        <p className={styles.proofLead}>
-          No cover has tripped on {CLUSTER} yet. When one does, its signed price and the transaction
-          that paid it appear here.
-        </p>
+        {latest.error ? (
+          <p className="notice" data-tone="warn">
+            <strong>Couldn’t refresh the latest proof on {CLUSTER}.</strong> {latest.error}
+          </p>
+        ) : (
+          <p className={styles.proofLead}>
+            No cover has tripped on {CLUSTER} yet. When one does, its signed price and the
+            transaction that paid it appear here.
+          </p>
+        )}
       </div>
     );
   }
@@ -366,6 +421,12 @@ export function LiveProof() {
 
   return (
     <div className={styles.proofCard} ref={receipt} data-ready={ready || undefined}>
+      {latest.error ? (
+        <p className="notice" data-tone="warn">
+          <strong>Showing the last successful proof read.</strong> The latest refresh failed:{' '}
+          {latest.error} It retries shortly.
+        </p>
+      ) : null}
       <header className={styles.proofHead}>
         <div className={styles.paidBlock}>
           <KissMark size={32} />
@@ -432,7 +493,9 @@ export function LiveProof() {
             Proof transaction unavailable{proofError ? `: ${proofError}` : '.'}
           </span>
         )}
-        <span className="source">Read live from {CLUSTER}.</span>
+        <span className="source">
+          {latest.error ? `Last read from ${CLUSTER}; retrying.` : `Read from ${CLUSTER}.`}
+        </span>
       </div>
     </div>
   );
@@ -454,18 +517,35 @@ export function VaultLive() {
     20_000,
     'landing-vault',
   );
+  const [shortSamples, setShortSamples] = useState(0);
   const b = book.data;
+
+  // I1 is a sampled read: the vault, makers and covers are separate RPC calls. Count only
+  // successful samples, and require two short reads before calling the deployment unsafe.
+  useEffect(() => {
+    if (!b) return;
+    setShortSamples((count) => (vaultRelation(b.vault, b.free + b.escrow) === '<' ? count + 1 : 0));
+  }, [b]);
+
   if (!b) {
-    return book.error ? (
+    if (book.error) {
+      return (
+        <p className="notice" data-tone="warn">
+          <strong>Couldn’t read the vault on {CLUSTER}.</strong> {book.error}
+        </p>
+      );
+    }
+    if (book.loading) return <span className="skeleton" style={{ height: 200 }} aria-busy="true" />;
+    return (
       <p className="notice" data-tone="warn">
-        <strong>Couldn’t read the vault on {CLUSTER}.</strong> It retries shortly.
+        <strong>Couldn’t read the vault yet.</strong> It retries shortly.
       </p>
-    ) : (
-      <span className="skeleton" style={{ height: 200 }} />
     );
   }
-  const relation = b.vault === b.free + b.escrow ? '=' : b.vault > b.free + b.escrow ? '≥' : '<';
-  const state = relation === '<' ? 'below' : relation === '≥' ? 'above' : 'exact';
+  const relation = vaultRelation(b.vault, b.free + b.escrow);
+  const state = relation === '<' ? 'short' : relation === '≥' ? 'above' : 'balanced';
+  const stale = Boolean(book.error);
+  const persistentShort = relation === '<' && shortSamples >= 2 && !stale;
   const extra = b.vault > b.free + b.escrow ? b.vault - b.free - b.escrow : 0n;
   const total = Number(b.vault);
   const freePct = total > 0 ? (Number(b.free) / total) * 100 : 0;
@@ -478,14 +558,22 @@ export function VaultLive() {
   }.`;
 
   return (
-    <figure className={styles.vaultLedger} aria-label="The vault, read from chain">
+    <figure className={styles.vaultLedger} aria-label="The vault, sampled from chain">
       <div className={styles.vaultHead}>
-        <span className="source">Read from {CLUSTER}</span>
-        <span className={styles.invariant} data-state={state}>
-          I1 · {state}
+        <span className="source">
+          {stale ? `Last sample from ${CLUSTER}` : `Sampled from ${CLUSTER}`}
+        </span>
+        <span className={styles.invariant} data-state={stale ? 'stale' : state}>
+          I1 · {stale ? 'stale sample' : `${state} sample`}
         </span>
       </div>
-      <div className={styles.equation}>
+      {stale ? (
+        <p className="notice" data-tone="warn">
+          <strong>Showing the last successful vault sample.</strong> The latest refresh failed; it
+          retries shortly.
+        </p>
+      ) : null}
+      <div className={styles.equation} data-relation={relation}>
         <div>
           <span className={styles.eqValue}>{usdc(b.vault)}</span>
           <span className={styles.eqLabel}>in the vault</span>
@@ -505,9 +593,14 @@ export function VaultLive() {
       </div>
       {relation === '<' ? (
         <p className="notice" data-tone="warn">
-          <strong>The vault reads below its liabilities.</strong> These reads aren’t atomic, so a
-          transaction landing between them can show this for one refresh. If it persists, do not buy
-          cover until it is resolved.
+          <strong>
+            {persistentShort
+              ? 'The vault has read below its liabilities twice.'
+              : 'This sample reads below liabilities.'}
+          </strong>{' '}
+          {persistentShort
+            ? 'Do not buy cover until it is resolved.'
+            : 'The vault, makers and covers are read separately, so a transaction between the calls can cause a short sample. The next read rechecks it.'}
         </p>
       ) : (
         <>

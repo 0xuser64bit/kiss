@@ -113,6 +113,13 @@ export function formatConfidencePercent(value: number | undefined): string {
   return `${value < 0.1 ? value.toFixed(4) : value.toFixed(2)}%`;
 }
 
+export type VaultRelation = '=' | '≥' | '<';
+
+/** The relation between one vault sample and the liabilities sampled beside it. */
+export function vaultRelation(vault: bigint, liabilities: bigint): VaultRelation {
+  return vault === liabilities ? '=' : vault > liabilities ? '≥' : '<';
+}
+
 /** One point of the pricing chart: a leverage, its chance of touch and the premium it implies. */
 export function pricingPoint(
   spot: number,

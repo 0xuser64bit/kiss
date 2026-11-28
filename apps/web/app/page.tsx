@@ -113,8 +113,10 @@ export default function Home() {
           <VaultLive />
           <p className={`source ${styles.after}`}>
             USDC on {CLUSTER}
-            {CLUSTER === 'mainnet' ? '' : ' (test USDC)'}. Anyone can send USDC to the vault, so on
-            a live cluster it can only ever read ≥. <Link href="/makers">See each maker</Link>
+            {CLUSTER === 'mainnet' ? '' : ' (test USDC)'}. The vault, makers and covers are sampled
+            separately, so a transaction between reads can briefly tear the equation. Anyone can
+            send USDC to the vault, so a settled snapshot can only read ≥.{' '}
+            <Link href="/makers">See each maker</Link>
           </p>
         </div>
       </section>
