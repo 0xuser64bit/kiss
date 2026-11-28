@@ -456,11 +456,12 @@ numbers sitting on the rule.
 ### The live vault ledger
 I1 is an equation with a status word, not a decorative gauge: **I1 · exact** when vault equals free
 capital plus escrow to the unit, **I1 · above** when the vault also holds unattributed USDC, and
-**I1 · below** with a warning that stops the visitor from buying cover. A thin composition bar
-shows the same read: free capital in Bar, escrowed payouts in the armed-state red wash, and any
-unattributed amount in Rung Strong. The segments scale with transforms; the legend and the bar's
-accessible name carry the values. On a phone the equation becomes a three-row ledger, with the red
-operators moved into the row labels.
+**I1 · below** with a warning that a persistent shortfall is unsafe. The reads are not atomic, so a
+transaction landing between them can produce one transient short read; the warning says so. A thin
+composition bar shows the same read: free capital in Bar, escrowed payouts in the armed-state red
+wash, and any unattributed amount in Rung Strong. The segments scale with transforms; the legend
+and the bar's accessible name carry the values. On a phone the equation becomes a three-row ledger,
+with the red operators moved into the row labels.
 
 ### The pricing surface
 The landing pricing table becomes a log-scale SVG chart: leverage across the bottom, premium for

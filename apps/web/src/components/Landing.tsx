@@ -482,8 +482,9 @@ export function VaultLive() {
       </div>
       {relation === '<' ? (
         <p className="notice" data-tone="warn">
-          <strong>The live read is below the invariant.</strong> Treat this deployment as unsafe and
-          do not buy cover until it is resolved.
+          <strong>The vault reads below its liabilities.</strong> These reads aren’t atomic, so a
+          transaction landing between them can show this for one refresh. If it persists, do not buy
+          cover until it is resolved.
         </p>
       ) : (
         <>
