@@ -26,9 +26,11 @@ test-ledger/
 .DS_Store
 .vercel/
 
-# local tool state: personal Claude Code overrides and design-tool working files
+# local tool state: personal Claude Code overrides, design-tool working files, audit evidence
 .claude/settings.local.json
 .impeccable/
+artifacts/
+.playwright-cli/
 
 # Per-service env files with keys, written on the VM by deploy/vm/deploy.sh
 deploy/vm/*.env
