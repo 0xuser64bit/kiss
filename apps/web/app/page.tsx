@@ -106,9 +106,9 @@ export default function Home() {
             </h2>
             <p className={styles.body}>
               There is no pool, no leverage on covers and no liquidation engine. Every payout is
-              escrowed when the cover is bought, so the vault holds exactly what it owes: read from{' '}
-              {CLUSTER} in your browser right now, and checked after every step of the protocol’s
-              randomized tests.
+              escrowed when the cover is bought, so a consistent snapshot holds at least what it
+              owes. The ledger below is a sampled read from {CLUSTER} in your browser; the
+              protocol’s randomized tests check the same invariant after every step.
             </p>
           </div>
           <VaultLive />
