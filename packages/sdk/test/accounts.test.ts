@@ -1,5 +1,5 @@
-import { Keypair } from '@solana/web3.js';
-import { describe, expect, it } from 'vitest';
+import { Connection, Keypair } from '@solana/web3.js';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ByteWriter,
   COVER_OFFSETS,
@@ -7,6 +7,7 @@ import {
   decodeConfig,
   decodeCover,
   decodeMaker,
+  fetchVaultBalance,
   fromHex,
   proofDeadline,
   toBase58,
@@ -125,5 +126,13 @@ describe('account decoders (PROTOCOL.md §3)', () => {
     expect(toBase58(new Uint8Array(32).fill(0x11))).toBe(
       '29d2S7vB453rNYFdR5Ycwt7y9haRT5fwVwL9zTmBhfV2',
     );
+  });
+});
+
+describe('fetchVaultBalance', () => {
+  it('fails a missing vault instead of reporting a balanced zero', async () => {
+    const connection = new Connection('http://127.0.0.1:8899');
+    vi.spyOn(connection, 'getAccountInfo').mockResolvedValue(null);
+    await expect(fetchVaultBalance(connection, key())).rejects.toThrow(/vault account not found/);
   });
 });

@@ -214,7 +214,8 @@ export async function fetchMakers(
 
 export async function fetchVaultBalance(connection: Connection, programId: PublicKey) {
   const info = await connection.getAccountInfo(vaultPda(programId));
-  return info ? decodeTokenAccount(info.data).amount : 0n;
+  if (!info) throw new Error(`vault account not found for program ${programId.toBase58()}`);
+  return decodeTokenAccount(info.data).amount;
 }
 
 export const CLOCK_SYSVAR = new PublicKey('SysvarC1ock11111111111111111111111111111111');
