@@ -165,6 +165,15 @@ export function LiveProof() {
   );
 
   if (latest.data === undefined) {
+    if (latest.error) {
+      return (
+        <div className={styles.proofCard}>
+          <p className="notice" data-tone="warn">
+            <strong>Couldn’t read the latest proof on {CLUSTER}.</strong> {latest.error}
+          </p>
+        </div>
+      );
+    }
     return (
       <div className={styles.proofCard} aria-busy="true">
         <span className="skeleton" style={{ height: 34, width: '70%' }} />

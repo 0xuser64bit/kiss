@@ -5,12 +5,22 @@ import { PublicKey } from '@solana/web3.js';
 import { CLUSTER, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
 import { coverPrice } from '@/lib/covers';
 import { loadMakerHealth, loadPrices, type Market, marketOf } from '@/lib/data';
-import { price, short, usdc } from '@/lib/format';
+import { hostOf, price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll } from '@/lib/hooks';
 import { loadBook } from '@/lib/rpc';
 import styles from './Makers.module.css';
 import { CoverTable } from './MyCovers';
 import { PageHead } from './PageHead';
+
+/** A maker's key from unvalidated health JSON: a malformed one must not take the page down. */
+function makerKey(raw: string | undefined): PublicKey | undefined {
+  if (!raw) return undefined;
+  try {
+    return new PublicKey(raw);
+  } catch {
+    return undefined;
+  }
+}
 
 export function Makers() {
   const now = useChainNow();
@@ -110,7 +120,7 @@ export function Makers() {
               <tbody>
                 {(health.data ?? MAKER_URLS.map((url) => ({ url, ok: false }) as const)).map(
                   (h) => {
-                    const key = 'maker' in h && h.maker ? new PublicKey(h.maker) : undefined;
+                    const key = makerKey('maker' in h ? h.maker : undefined);
                     const account = key
                       ? book.data?.makers.find((m) => m.authority.equals(key))
                       : undefined;
@@ -151,7 +161,7 @@ export function Makers() {
                       <tr key={h.url}>
                         <th scope="row">
                           <span className={styles.name}>
-                            {'name' in h && h.name ? `Maker ${h.name}` : new URL(h.url).host}
+                            {'name' in h && h.name ? `Maker ${h.name}` : hostOf(h.url)}
                           </span>
                           <span className={`${styles.key} mono`}>
                             {key ? short(key, 6) : h.url}

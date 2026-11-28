@@ -22,7 +22,11 @@ export function WalletButton() {
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
-    const open = () => dialog.current?.showModal();
+    // Two `kiss:connect` events can arrive while the dialog is already open (a button and a
+    // ticket, say); showModal() throws on an open dialog.
+    const open = () => {
+      if (dialog.current && !dialog.current.open) dialog.current.showModal();
+    };
     const failed = (e: Event) => setError((e as CustomEvent<string>).detail);
     window.addEventListener('kiss:connect', open);
     window.addEventListener('kiss:wallet-error', failed);

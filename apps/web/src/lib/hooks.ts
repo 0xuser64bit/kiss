@@ -11,6 +11,8 @@ export function readableError(e: unknown): string {
   const message = (e as Error)?.message || String(e) || 'The request failed.';
   if (/\b429\b|too many requests/i.test(message))
     return `The ${CLUSTER} RPC is rate-limiting this browser for a moment; retrying.`;
+  if (/\b5\d\d\b|service unavailable|bad gateway/i.test(message))
+    return `The ${CLUSTER} RPC is unavailable right now; retrying.`;
   if (/failed to fetch|fetch failed|networkerror|network request failed|timed? ?out/i.test(message))
     return 'The network request failed; retrying.';
   return message.length > 160 ? `${message.slice(0, 157)}…` : message;
