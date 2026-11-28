@@ -106,10 +106,10 @@ export default function Home() {
               A touch is a proof, and the proof pays.
             </h2>
             <p className={styles.body}>
-              No committee and no single exchange’s candle. A cover pays when someone posts a signed
-              Pyth price from inside its window that reaches the trigger. The program checks the
-              signatures, the feed, the time and the price itself, then pays the buyer in the same
-              instruction. This is the latest one, read from chain as you load the page.
+              A touch is a signed Pyth price, not a committee’s vote or an exchange’s candle. Anyone
+              can post it; the program checks it against the cover’s own feed, window, confidence
+              limit and trigger, then pays the buyer in the same instruction. This is the latest
+              one, read from chain as you load the page.
             </p>
           </div>
           <LiveProof />

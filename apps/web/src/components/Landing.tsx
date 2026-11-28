@@ -3,7 +3,7 @@
 // The landing page's live parts: the risk ladder, the latest real payout and the vault.
 // Every number here comes from Pyth, from chain, or from the model, and says which.
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CLUSTER, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
 import { coverPrice, feedName, findProof } from '@/lib/covers';
 import { loadPrices, MARKETS, type Market } from '@/lib/data';
@@ -13,13 +13,14 @@ import { coverTermsFor, ladderLevels, premiumForChance } from '@/lib/landing';
 import { latestTripped, loadBook, readConnection } from '@/lib/rpc';
 import { WINDOWS, type WindowKey } from '@/lib/terms';
 import { KissMark } from './Brand';
-import { ArrowIcon, ExternalIcon } from './Icons';
+import { ArrowIcon, CheckIcon, ExternalIcon } from './Icons';
 import styles from './Landing.module.css';
 import { Segmented } from './Segmented';
 
 const LEVERAGE = ['3', '5', '10', '20'] as const;
 // The hero reads out the windows a position is held over; the ticket also offers 10 minutes.
 const HERO_WINDOWS = ['1 h', '24 h', '3 d', '7 d'] as const satisfies readonly WindowKey[];
+const clock = (unix: number) => utc(unix).slice(0, 8);
 
 export function RiskInstrument() {
   const prices = usePoll(loadPrices, 2_000, 'prices');
@@ -250,6 +251,29 @@ export function LiveProof() {
     120_000,
     'landing-proof',
   );
+  const receipt = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+
+  // The checks stamp on only once, when the receipt reaches the reading position. The motion is
+  // decoration; reduced motion gets the completed receipt immediately.
+  useEffect(() => {
+    const node = receipt.current;
+    if (!node || ready) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setReady(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.isIntersecting) return;
+        setReady(true);
+        observer.disconnect();
+      },
+      { threshold: 0.15 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [ready]);
 
   if (latest.data === undefined) {
     if (latest.error) {
@@ -262,15 +286,27 @@ export function LiveProof() {
       );
     }
     return (
-      <div className={styles.proofCard} aria-busy="true">
-        <span className="skeleton" style={{ height: 34, width: '70%' }} />
-        <span className="skeleton" style={{ height: 120 }} />
+      <div
+        className={styles.proofCard}
+        ref={receipt}
+        data-ready={ready || undefined}
+        aria-busy="true"
+      >
+        <span className="skeleton" style={{ height: 52, width: '42%' }} />
+        <span className="skeleton" style={{ height: 48, width: '88%' }} />
+        {Array.from({ length: 6 }, (_, i) => (
+          <span
+            key={i}
+            className="skeleton"
+            style={{ height: 22, width: `${64 + (i % 3) * 9}%` }}
+          />
+        ))}
       </div>
     );
   }
   if (!latest.data) {
     return (
-      <div className={styles.proofCard}>
+      <div className={styles.proofCard} ref={receipt} data-ready={ready || undefined}>
         <p className={styles.proofLead}>
           No cover has tripped on {CLUSTER} yet. When one does, its signed price and the transaction
           that paid it appear here.
@@ -282,46 +318,81 @@ export function LiveProof() {
   const feed = feedName(c.feedId);
   const tripped = coverPrice(c, c.tripPrice);
   const trigger = coverPrice(c, c.barrier);
+  const conf = coverPrice(c, c.tripConf);
+  const crossed = c.direction === 'down' ? '≤' : '≥';
+  const expo = String(c.expo).replace('-', '−');
+  const checks = [
+    { label: 'Verification level', value: 'Full · Pyth signer quorum' },
+    { label: 'Feed and exponent', value: `${feed} · expo ${expo}` },
+    {
+      label: 'Published in the window',
+      value: `${clock(c.windowStart)} ≤ ${clock(c.tripPublishTime)} ≤ ${clock(c.windowEnd)} UTC`,
+    },
+    {
+      label: 'Confidence inside the limit',
+      value:
+        tripped > 0
+          ? `± ${confidence(conf)} ≤ ${(c.maxConfBps / 100).toFixed(2)}%`
+          : `± ${confidence(conf)}`,
+    },
+    {
+      label: 'Price at or beyond the trigger',
+      value: `$${price(tripped)} ${crossed} $${price(trigger)}`,
+    },
+    {
+      label: 'Submitted before the grace ended',
+      value: `≤ ${clock(c.windowEnd + c.graceSecs)} UTC`,
+    },
+  ];
+
   return (
-    <div className={styles.proofCard}>
+    <div className={styles.proofCard} ref={receipt} data-ready={ready || undefined}>
+      <header className={styles.proofHead}>
+        <div className={styles.paidBlock}>
+          <KissMark size={32} />
+          <div>
+            <span className="status" data-status="tripped">
+              Paid
+            </span>
+            <p className={styles.paidAmount}>
+              {usdc(c.payout)} <span>USDC</span>
+            </p>
+          </div>
+        </div>
+        <div className={styles.proofMeta}>
+          <span>Pyth {feed}</span>
+          <time className="mono" dateTime={new Date(c.tripPublishTime * 1000).toISOString()}>
+            {utc(c.tripPublishTime, true)}
+          </time>
+        </div>
+      </header>
+
       <p className={styles.proofLead}>
         Pyth published {feed} at <span className={styles.red}>${price(tripped)}</span>, at or{' '}
         {c.direction === 'down' ? 'below' : 'above'} a cover’s ${price(trigger)} trigger. The
         program checked that signed price and paid the buyer{' '}
         <span className={styles.paid}>{usdc(c.payout)} USDC</span> in the same instruction.
       </p>
-      <dl className={styles.proofFacts}>
-        <div>
-          <dt>Published by Pyth</dt>
-          <dd className="mono">{utc(c.tripPublishTime, true)}</dd>
-        </div>
-        <div>
-          <dt>Proven price</dt>
-          <dd className="mono">
-            ${price(tripped)} ± {confidence(coverPrice(c, c.tripConf))}
-          </dd>
-        </div>
-        <div>
-          <dt>Trigger</dt>
-          <dd className="mono">
-            {c.direction === 'down' ? '≤' : '≥'} ${price(trigger)}
-          </dd>
-        </div>
-        <div>
-          <dt>Window</dt>
-          <dd className="mono">
-            {utc(c.windowStart)} to {utc(c.windowEnd)}
-          </dd>
-        </div>
-        <div>
-          <dt>Verification</dt>
-          <dd>Full, the Pyth signer quorum</dd>
-        </div>
-        <div>
-          <dt>Paid to the buyer</dt>
-          <dd className="mono">{usdc(c.payout)} USDC</dd>
-        </div>
-      </dl>
+
+      <div className={styles.checksBlock}>
+        <h3 className={styles.checksTitle}>The program checked</h3>
+        <ol className={styles.checks} aria-label="The program's proof checks">
+          {checks.map((check, i) => (
+            <li key={check.label}>
+              <span className={`mono ${styles.checkIndex}`} aria-hidden="true">
+                {String(i + 1).padStart(2, '0')}
+              </span>
+              <span className={styles.checkLabel}>{check.label}</span>
+              <span className={`mono ${styles.checkValue}`}>{check.value}</span>
+              <span className={styles.checkMark} style={{ ['--i' as string]: i }}>
+                <CheckIcon />
+                <span className="visually-hidden">Passed</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
       <div className={styles.proofActions}>
         <Link className="btn" href={`/covers/${address.toBase58()}`}>
           Open the cover

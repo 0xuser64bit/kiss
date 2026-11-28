@@ -484,11 +484,17 @@ land, while the curtain lifts from a third of the way. The word is set at the he
 curtain fades at 2 s. It plays again on the next document load (opening the site, or refreshing).
 In-app navigation does not replay it. None under reduced motion.
 
-### Proof card (signature)
-Panel with a red-tinted border and a faint red corner glow, 20 px corners: a plain-language lead
-(the price Pyth published, the payout in Ok), a hairline grid of facts, the proof transaction and
-the CLI line to check it. A tripped cover also shows its window as a bar with the mark where the
-touch landed; a cover that trips while on screen gets an Ok banner with the loader's kiss.
+### Proof receipt (signature)
+Panel with a red-tinted border and a faint red corner glow, 20 px corners. The header is the payout:
+the lips, a green filled-square **Paid** status, the amount, the Pyth feed and the signed price's
+UTC publish time. A plain-language lead says what crossed. Then six numbered rows read the
+program's own checks — Full verification, feed and exponent, the publish time inside the window,
+confidence inside the cover's limit, the price at or beyond the trigger, and submission before the
+grace deadline. The green checks stamp on once when the receipt reaches the reading position; with
+reduced motion they are simply there, and without JavaScript they are visible from the first
+paint. The proof transaction and the cover link sit at the foot. A tripped cover also shows its
+window as a bar with the mark where the touch landed; a cover that trips while on screen gets an
+Ok banner with the loader's kiss.
 
 ### Notices and pills
 Notices: Panel, Rung Strong border, a bold lead; warn and ok tones tint the border. Pills: a 24 px
