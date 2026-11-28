@@ -217,6 +217,11 @@
     padding-right: var(--space-3);
   }
 
+  /* The third heading is a sentence; on a phone it wraps rather than widening the page. */
+  .bands thead th {
+    white-space: normal;
+  }
+
   .bar {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
