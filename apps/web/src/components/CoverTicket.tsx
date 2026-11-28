@@ -33,10 +33,10 @@ import {
   type Position,
   type Spot,
 } from '@/lib/data';
-import { confidence, distance, percent, price, short, usdc } from '@/lib/format';
+import { confidence, distance, hostOf, percent, price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll, useUsdcBalance } from '@/lib/hooks';
 import { readConnection } from '@/lib/rpc';
-import { type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
+import { choseTerms, type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
 import { KissLoader, KissMark } from './Brand';
 import styles from './CoverTicket.module.css';
 import { ArrowIcon, CheckIcon, CopyIcon, ExternalIcon } from './Icons';
@@ -65,7 +65,7 @@ type Purchase =
   | { state: 'failed'; message: string };
 
 const REFUSALS: Record<string, string> = {
-  unsupported_feed: 'does not quote this market',
+  unsupported_feed: 'has no live price for this market',
   barrier_crossed: 'the trigger is already crossed',
   too_close: 'the trigger is too close to spot',
   window_out_of_range: 'the window is outside its range',
@@ -147,8 +147,9 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const health = usePoll(() => loadMakerHealth(MAKER_URLS), 30_000, 'makers');
   const balance = useUsdcBalance(wallet.publicKey);
 
-  // Terms from a link win over the position the wallet holds: the visitor chose them.
-  const linked = useRef(initial.trigger !== undefined);
+  // Terms from a link win over the position the wallet holds: the visitor chose them. A link
+  // that only names a wallet to read still lets that wallet's first position fill the ticket.
+  const linked = useRef(choseTerms(initial));
   const [mode, setMode] = useState<Mode>('manual');
   const [positionAddress, setPositionAddress] = useState<string>();
   const [market, setMarket] = useState<Market>(initial.market ?? 'SOL');
@@ -176,14 +177,19 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   }, [positions.data, positionAddress]);
 
   // A position fixes the market, the direction and a trigger just before its liquidation price.
+  // Only the position's own terms retrigger this: polling returns a new object every 30 s, and
+  // reacting to that would overwrite a trigger the visitor had since edited.
+  const liquidation = position ? Number(position.liquidation) / 1e6 : undefined;
+  const positionSide = position?.side;
+  const positionMarket = position?.market;
   useEffect(() => {
-    if (mode !== 'position' || !position) return;
-    const liquidation = Number(position.liquidation) / 1e6;
-    const { barrier, direction: d } = triggerFor(liquidation, position.side);
-    setMarket(position.market);
+    if (mode !== 'position' || liquidation === undefined || !positionSide || !positionMarket)
+      return;
+    const { barrier, direction: d } = triggerFor(liquidation, positionSide);
+    setMarket(positionMarket);
     setDirection(d);
     setTriggerInput(roundTrigger(barrier, d));
-  }, [mode, position]);
+  }, [mode, positionAddress, liquidation, positionSide, positionMarket]);
 
   // A manual cover starts 5% away from spot on the chosen side.
   useEffect(() => {
@@ -298,7 +304,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
       payout: payoutUnits.toString(),
     };
     const quoteFrom = async (url: string): Promise<Offer> => {
-      const fallbackName = names.get(url) ?? new URL(url).host;
+      const fallbackName = names.get(url) ?? hostOf(url);
       try {
         const res = await fetch(`${url}/quote`, {
           method: 'POST',
@@ -463,6 +469,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
 
   const pickMarket = (m: Market) => {
     if (m === market && mode === 'manual') return;
+    linked.current = true;
     setMode('manual');
     setMarket(m);
     setTriggerInput('');
@@ -508,7 +515,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             <button type="button" className={styles.demo} disabled={!spot} onClick={demo}>
               <KissMark size={18} />
               <span>
-                <b>Watch one pay out:</b> a 0.15% dip over 10 minutes, about a coin flip, proven
+                <b>Watch one pay out:</b> a 0.15% dip over 10 minutes, more often than not, proven
                 while you watch
               </span>
               <ArrowIcon />
@@ -527,8 +534,10 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
               ]}
               onChange={(m) => {
                 setMode(m);
+                // An explicit choice wins over the first position the poll finds; choosing the
+                // position mode again lets it fill from the first one.
+                linked.current = m === 'manual';
                 if (m === 'manual') setTriggerInput('');
-                else linked.current = false;
               }}
             />
             {mode === 'position' ? (
@@ -577,7 +586,10 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                 value={triggerInput}
                 aria-invalid={Boolean(triggerInput) && (!triggerValid || crossed)}
                 aria-describedby="trigger-hint"
-                onChange={(e) => setTriggerInput(e.target.value.trim())}
+                onChange={(e) => {
+                  if (mode === 'manual') linked.current = true;
+                  setTriggerInput(e.target.value.trim());
+                }}
               />
               {spot && triggerValid ? (
                 <span className={styles.suffix} data-crossed={crossed || undefined}>
@@ -712,6 +724,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             windowSecs={windowSecs}
             windowLabel={windowKey}
             onPick={(p, d) => {
+              linked.current = true;
               setDirection(d);
               setTriggerInput(p.toFixed(2));
             }}
