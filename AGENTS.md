@@ -59,7 +59,13 @@ Scripts run with `node --env-file-if-exists=.env <file>.ts`. Node 24 runs TypeSc
 - **Node** 24 (`.nvmrc`) and **pnpm** 11.
 - **Rust** pinned in `rust-toolchain.toml` (1.89.0); **Solana CLI** 3.1 (CI pins 3.1.14).
 - **anchor-cli** 1.2.0 (via avm), which needs rustc ≥ 1.91 to build itself.
-- **Surfpool** 1.2.1 for `e2e:local` and `dev:local`; **gitleaks** 8.x; **python3** only for the
+- **Solana CLI** installs to `~/.local/share/solana/install/active_release/bin`, which interactive
+  shells add to `PATH` but scripts don't: symlink `solana`, `solana-keygen` and `cargo-build-sbf`
+  into `~/.cargo/bin` (the Agave installer's own convention) or a bare `anchor build` dies with
+  `no such command: build-sbf`.
+- **Surfpool** installs with `curl -sL run.surfpool.run/ | bash` into `~/.local/bin`; symlink it
+  beside cargo too. 1.8.0 runs the stack's flags.
+- **Surfpool** for `e2e:local` and `dev:local`; **gitleaks** 8.x; **python3** only for the
   golden-vector provenance scripts.
 - **Keypair files.** Never read or print one. Use `solana-keygen pubkey <path>` to get an address.
 
