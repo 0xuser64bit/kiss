@@ -774,29 +774,17 @@
   background: var(--rung-strong);
 }
 
-/* Why Solana. */
-.reasons {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-5);
+/* The limits: a quiet full-width band between the instrument and the questions. */
+.limitsSection {
+  margin-top: 112px;
+  padding-block: var(--space-8);
+  border-top: 1px solid var(--rung);
+  border-bottom: 1px solid var(--rung);
+  background: var(--ground-2);
 }
 
-.reasons div {
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--rung-strong);
-}
-
-.reasons h3 {
-  font-size: var(--text-lg);
-  font-weight: 600;
-}
-
-.reasons p {
-  color: var(--ink-2);
-  line-height: 1.6;
+.limitsSection .sectionHead {
+  margin-bottom: var(--space-7);
 }
 
 /* Questions. */
@@ -977,6 +965,11 @@
     padding-top: 80px;
   }
 
+  .limitsSection {
+    margin-top: 80px;
+    padding-block: var(--space-7);
+  }
+
   .proofCard {
     padding: var(--space-5);
   }
@@ -1017,10 +1010,6 @@
 
   .proofActions :global(.source) {
     margin-left: 0;
-  }
-
-  .reasons {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .equation {

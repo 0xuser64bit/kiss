@@ -5,6 +5,7 @@ import { LiveProof, RiskInstrument, VaultLive } from '@/components/Landing';
 import styles from '@/components/Landing.module.css';
 import { LatestTouch } from '@/components/LatestTouch';
 import { Lifecycle } from '@/components/Lifecycle';
+import { Limits } from '@/components/Limits';
 import { PricingChart } from '@/components/PricingChart';
 import { CLUSTER } from '@/lib/config';
 
@@ -18,16 +19,8 @@ const FAQ = [
     'The mechanism is a two-sided binary contract on a price event, with a fixed payout and verifiable resolution. Kiss points it at a trader’s own liquidation risk, so the terms are your trigger, window and payout — not a list of strikes.',
   ],
   [
-    'What if nobody proves the touch?',
-    'Kiss’s keeper proves from every Pyth price, and if it missed a moment (a restart, a dropped connection) it checks every second of the window again in Pyth’s signed history. Anyone else can prove too, from the cover’s page or a terminal. A touch that nobody proves before the grace period ends expires to the maker.',
-  ],
-  [
     'Does Kiss touch my perp position?',
     'Never. It only reads your position to suggest a trigger. A payout lands in your wallet as USDC, and what you do with it is yours.',
-  ],
-  [
-    'Why might a cover not match my liquidation exactly?',
-    'Jupiter liquidates on its own oracle; Kiss triggers on Pyth. The default trigger sits 0.5% before your liquidation price to narrow the gap, and the app says so beside the number.',
   ],
   [
     'Is it live?',
@@ -142,43 +135,18 @@ export default function Home() {
         </div>
       </section>
 
-      <section className={styles.section} aria-labelledby="solana-title">
+      <section id="limits" className={styles.limitsSection} aria-labelledby="limits-title">
         <div className="frame">
           <div className={styles.sectionHead}>
-            <h2 id="solana-title" className={styles.title}>
-              Why Solana fits this cover
+            <h2 id="limits-title" className={styles.title}>
+              What Kiss can’t promise
             </h2>
+            <p className={styles.body}>
+              The contract is exact. The world around it isn’t. These are the three gaps that matter
+              most.
+            </p>
           </div>
-          <div className={styles.reasons}>
-            <div>
-              <h3>Pyth’s pull oracle</h3>
-              <p>
-                Any signed price from inside the window can be posted and verified on-chain, so a
-                touch is a proof that anyone can submit and anyone can re-run.
-              </p>
-            </div>
-            <div>
-              <h3>Quotes verified in the fill</h3>
-              <p>
-                The Ed25519 precompile and instruction introspection let the program verify a
-                maker’s off-chain quote in the very transaction that fills it. RFQ, fully on-chain.
-              </p>
-            </div>
-            <div>
-              <h3>A contract for your trade</h3>
-              <p>
-                Every trader gets a contract with their own trigger and window, instead of a shared
-                market with a handful of strikes.
-              </p>
-            </div>
-            <div>
-              <h3>Positions in the open</h3>
-              <p>
-                Kiss reads public Jupiter Perps positions from mainnet and computes an estimated
-                liquidation price. Borrow fees move it over time. Read-only, always.
-              </p>
-            </div>
-          </div>
+          <Limits />
         </div>
       </section>
 

@@ -1,0 +1,78 @@
+/* The product's limits get the same care as its promises: a quiet, full-width disclosure band. */
+.limits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-7);
+}
+
+.limits article {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rung-strong);
+}
+
+.index {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.limits h3 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.limits p {
+  color: var(--ink-2);
+  line-height: 1.65;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-6);
+  margin-top: var(--space-7);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rung);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+.more a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: none;
+  color: var(--ink-2);
+  text-decoration: none;
+  transition: color 160ms var(--ease);
+}
+
+.more a:hover {
+  color: var(--ink);
+}
+
+.more a svg {
+  color: var(--ink-3);
+  transition: color 160ms var(--ease);
+}
+
+.more a:hover svg {
+  color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .limits {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .more {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+}

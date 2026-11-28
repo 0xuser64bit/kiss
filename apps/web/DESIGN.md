@@ -471,6 +471,12 @@ computed by `packages/pricing`, including the rounded trigger, the makers' defau
 0.2% floor. The chart has its own compact geometry on a phone, with fewer ticks and larger type,
 rather than shrinking a desktop chart into illegibility.
 
+### The limits band
+A full-width Ground 2 band gives the product's limits the same weight as its promises: the venue's
+oracle is not Pyth, only published Pyth prices count, and an unproven touch expires at the grace
+deadline. Three numbered columns on hairlines, then one link to the full limits. It replaces a
+generic feature grid; the FAQ keeps only the questions that are not already answered on the page.
+
 ### The latest touch line
 The ticket's newest proof is a compact pill. On the landing page it reads as a ledger line: a green
 filled-square **Paid** status, the signed Pyth price and its UTC publish time, the payout to the buyer,
