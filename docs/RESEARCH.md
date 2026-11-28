@@ -349,11 +349,48 @@ The Pyth docs ([Best practices](https://docs.pyth.network/price-feeds/core/best-
 - **Phoenix Perpetuals.**
   - Private beta with invite codes. The Rise SDK (TS/Rust) came out in April 2026 with typed CPI
     (including a deposit).
-  - The read-only Hawkeye program exposes margin and liquidation price on-chain, **mainnet only**.
   - Equity perps listed 28–29 Jul 2026. The Foundation's Frontier Traders competition (22 Sep –
     11 Nov) runs on Phoenix and Solflare.
-  - Not integrated yet; the natural second venue, and the one a payout could be deposited into to
-    save a position. Sources: [Phoenix on-chain programs](https://docs.phoenix.trade/sdk/on-chain-programs.md),
+  - The natural second venue, and the one a payout could be deposited into to save a position.
+    **Read-only positions integrated 28 Nov 2026** (`packages/phoenix`): what follows was verified
+    against live mainnet reads that day, and `packages/phoenix/test/fixtures/mainnet.json` is those
+    reads.
+  - **Programs and accounts** (Phoenix's exchange metadata,
+    `GET https://perp-api.phoenix.trade/v1/view/exchange` → `keys`, 28 Nov 2026): Phoenix
+    `EtrnLzgbS7nMMy5fbD42kXiUzGg8XQzJ972Xtk1cjWih`, Hawkeye
+    `RiSeVw3ZjNfsaXPRb4mgaqYaEEt41pNNJoDvVh7pgQj`, global config
+    `2zskx2iyCvb6Stg7RBZkt1f6MrF4dpYtMG3yMvKwqtUZ`, perp asset map
+    `2nHGAaEw3D5dd4hVueaUNoygkQFmoeKqRQWnSPqSMFUC`, and **one** global-trader-index arena
+    (`HCrPXLByGqRh2szQi3gj7oRdRVBNi1gccAyn4CQCT3HK`) and active-trader-buffer arena
+    (`2U32rSzzrQS3eVmGHsnbw5kcqKF3wQXpHGd3hMq5YJok`) today; if Phoenix grows them, the new
+    addresses appear in those `keys` arrays.
+  - **Hawkeye views** (the Rise SDK's published layouts,
+    [Ellipsis-Labs/rise-public](https://github.com/Ellipsis-Labs/rise-public) `ts/src/hawkeye.ts`,
+    exercised against mainnet): instruction data is `sha256("global:view_<name>")[0..8]`, then a
+    **u32** asset id little-endian at offset 8 — 16 bytes exactly for the asset views, 8 for the
+    margin and bbo views (a 12- or 20-byte variant is `InvalidInstructionData`). Accounts, all
+    readonly: `[Phoenix, global config, …global trader index, …active trader buffer, perp asset
+    map, trader account]`, or `[… , market, spline collection]` for `view_bbo`. Returns carry
+    `sha256("return:phoenix_hawkeye_<name>")[0..8]` and version 1: `view_margin` 112 bytes,
+    `view_margin_for_asset` 128, `view_liquidation_price` 56, `view_bbo` 64. `view_liquidation_price`
+    reports status `no_position`, `found`, `already_liquidatable` or `no_price_in_bounds` — a
+    position too safe to liquidate within the view's price bounds reports `no_price_in_bounds`
+    with zero ticks.
+  - **Simulation** (the only way to call Hawkeye off-chain): an unsigned v0 message, fee payer
+    `9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM` (the payer Phoenix's own SDK uses),
+    `sigVerify: false`, `replaceRecentBlockhash: true`, a 1,400,000 compute-unit limit, and
+    `encoding: "base64"` on `simulateTransaction`. A hand-rolled *legacy* message with zero
+    required signatures fails the account-offsets sanitizer; the v0 message does not. The
+    return-data program id must be checked against Hawkeye's before decoding.
+  - **Units**: quote lots are USDC's six decimals; a price tick is
+    `tickSize × 10^baseLotsDecimals / 10^6` USD — $0.01 for SOL (tickSize 100, 2 decimals),
+    $0.10 for ETH (3), $1 for BTC (4). Asset ids: SOL 0, BTC 1, ETH 2. Entry prices travel as
+    quote lots per base lot.
+  - **PDAs**, verified against live accounts 28 Nov 2026: trader account
+    `["trader", authority, traderPdaIndex u8, subaccountIndex u8]` on Phoenix (derived for the
+    authority of fill `3ZAHEqPY…`, it matched that fill's trader account), and spline collection
+    `["spline", market]` (matched every market's published spline pubkey).
+  - Sources: [Phoenix on-chain programs](https://docs.phoenix.trade/sdk/on-chain-programs.md),
     [Rise](https://docs.phoenix.trade/sdk/rise),
     [Frontier Traders](https://solanacompass.com/news/frontier-traders-season-1-opens-with-1m-in-perps-rewards-on-phoenix-and-solflare).
 - **Drift → Velocity.**

@@ -94,6 +94,12 @@ importers:
         specifier: 1.99.0
         version: 1.99.0(bufferutil@4.1.0)(typescript@6.0.3)(utf-8-validate@5.0.10)
 
+  packages/phoenix:
+    dependencies:
+      '@solana/web3.js':
+        specifier: 1.99.0
+        version: 1.99.0(bufferutil@4.1.0)(typescript@6.0.3)(utf-8-validate@5.0.10)
+
   packages/pricing: {}
 
   packages/sdk:
