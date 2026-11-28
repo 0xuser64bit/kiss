@@ -60,6 +60,9 @@ and the on-chain evidence):
   proof card;
   "prove it yourself"; closing a settled cover to reclaim its rent; a public ledger; the makers'
   solvency, live; social cards and Solana Actions (Blinks) for covers.
+- **A quoting kit for anyone**: making is permissionless — deposit USDC, run `apps/maker` with a
+  keypair, and sell fully collateralized covers ([MAKERS.md](MAKERS.md)). Two reference makers
+  with different volatility models run today.
 - **Operations**: `pnpm ops` for a deployment, `pnpm e2e:local` for the whole system on an offline
   validator, `pnpm smoke` for a real purchase through a live site, and eight recorded internal
   security reviews ([SECURITY.md](SECURITY.md) → Review history). A production build refuses a
@@ -96,7 +99,6 @@ Roughly in order of value:
 - **A two-tick or TWAP trip rule**, as an option per cover, for traders who want a touch to mean
   more than one print.
 - **A pooled maker vault**, so makers can be passive depositors behind a quoting strategy.
-- **Third-party makers**: a documented quoting kit around `apps/maker`, so anyone can run one.
 
 ## Known limitations
 

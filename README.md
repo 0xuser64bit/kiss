@@ -161,6 +161,7 @@ on devnet, and how to deploy, host and monitor your own.
 | [SECURITY.md](docs/SECURITY.md) | Threats, controls, trust assumptions and the review history |
 | [ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, flows, deployment and failure modes |
 | [OPERATIONS.md](docs/OPERATIONS.md) | Deploying, hosting and checking a deployment |
+| [MAKERS.md](docs/MAKERS.md) | Running your own maker: keys, capital, policy, the trust model |
 | [RESEARCH.md](docs/RESEARCH.md) | Verified external facts about Pyth, Anchor, Solana and Jupiter, with sources |
 | [adr/](docs/adr/) | The design decisions |
 | [AGENTS.md](AGENTS.md) | The rules for anyone, human or agent, changing the code |
