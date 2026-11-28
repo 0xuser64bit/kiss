@@ -24,6 +24,17 @@ export interface Terms {
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)?.trim();
 
+/** Whether a link chose ticket terms, rather than only a wallet to read positions for. */
+export function choseTerms(terms: Terms): boolean {
+  return (
+    terms.market !== undefined ||
+    terms.direction !== undefined ||
+    terms.trigger !== undefined ||
+    terms.windowKey !== undefined ||
+    terms.payout !== undefined
+  );
+}
+
 export function parseTerms(query: Record<string, string | string[] | undefined>): Terms {
   const terms: Terms = {};
   const market = one(query.market)?.toUpperCase();
