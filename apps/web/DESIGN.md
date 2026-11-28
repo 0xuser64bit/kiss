@@ -453,6 +453,15 @@ payout in the vault, and the two statuses a cover can reach. The line turns red 
 moment. At tablet width the strip is two by two; on a phone it becomes a vertical timeline with the
 numbers sitting on the rule.
 
+### The live vault ledger
+I1 is an equation with a status word, not a decorative gauge: **I1 · exact** when vault equals free
+capital plus escrow to the unit, **I1 · above** when the vault also holds unattributed USDC, and
+**I1 · below** with a warning that stops the visitor from buying cover. A thin composition bar
+shows the same read: free capital in Bar, escrowed payouts in the armed-state red wash, and any
+unattributed amount in Rung Strong. The segments scale with transforms; the legend and the bar's
+accessible name carry the values. On a phone the equation becomes a three-row ledger, with the red
+operators moved into the row labels.
+
 ### The latest touch line
 The ticket's newest proof is a compact pill. On the landing page it reads as a ledger line: a green
 filled-square **Paid** status, the signed Pyth price and its UTC publish time, the payout to the buyer,

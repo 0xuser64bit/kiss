@@ -132,8 +132,9 @@ export default function Home() {
           </div>
           <VaultLive />
           <p className={`source ${styles.after}`}>
-            USDC on {CLUSTER} (test USDC). Anyone can send USDC to the vault, so on a live cluster
-            it can only ever read ≥. <Link href="/makers">See each maker</Link>
+            USDC on {CLUSTER}
+            {CLUSTER === 'mainnet' ? '' : ' (test USDC)'}. Anyone can send USDC to the vault, so on
+            a live cluster it can only ever read ≥. <Link href="/makers">See each maker</Link>
           </p>
         </div>
       </section>

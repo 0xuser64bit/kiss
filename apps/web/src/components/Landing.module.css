@@ -637,7 +637,47 @@
   margin-left: auto;
 }
 
-/* The vault. */
+/* The vault: a live ledger. The equation is the invariant; the bar is its composition. */
+.vaultLedger {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+}
+
+.vaultHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.invariant {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ok);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.invariant::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+}
+
+.invariant[data-state="below"] {
+  color: var(--warn);
+}
+
+.invariant[data-state="below"]::before {
+  border: 1px solid currentColor;
+  background: transparent;
+}
+
 .equation {
   display: flex;
   flex-wrap: wrap;
@@ -672,6 +712,66 @@
   font-family: var(--font-mono);
   font-size: clamp(1.75rem, 4vw, 3.25rem);
   line-height: 1;
+}
+
+.solvencyBar {
+  position: relative;
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--rung-strong);
+  border-radius: 1px;
+  background: var(--panel-2);
+}
+
+.segment {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  transform-origin: left;
+  transition: transform 300ms var(--ease);
+}
+
+.freeSegment {
+  background: var(--bar);
+}
+
+.escrowSegment {
+  background: var(--accent-wash-strong);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.extraSegment {
+  background: var(--rung-strong);
+}
+
+.solvencyLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.solvencyLegend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.key {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--bar);
+}
+
+.key[data-kind="escrow"] {
+  background: var(--accent-wash-strong);
+  box-shadow: inset 0 0 0 1px var(--accent-line);
+}
+
+.key[data-kind="extra"] {
+  background: var(--rung-strong);
 }
 
 /* Pricing. */
@@ -987,8 +1087,41 @@
   }
 
   .equation {
+    display: flex;
     flex-direction: column;
-    gap: var(--space-3);
+    gap: var(--space-4);
+  }
+
+  .equation > div {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 2px;
+  }
+
+  .eqOp {
+    display: none;
+  }
+
+  .equation > div:nth-child(3) .eqLabel::before,
+  .equation > div:nth-child(5) .eqLabel::before {
+    color: var(--accent);
+    font-family: var(--font-mono);
+  }
+
+  .equation > div:nth-child(3) .eqLabel::before {
+    content: "= ";
+  }
+
+  .equation > div:nth-child(5) .eqLabel::before {
+    content: "+ ";
+  }
+
+  .vaultHead {
+    align-items: flex-start;
+  }
+
+  .solvencyLegend {
+    gap: var(--space-2) var(--space-4);
   }
 
   .close {

@@ -438,28 +438,87 @@ export function VaultLive() {
         <strong>Couldn’t read the vault on {CLUSTER}.</strong> It retries shortly.
       </p>
     ) : (
-      <span className="skeleton" style={{ height: 96 }} />
+      <span className="skeleton" style={{ height: 200 }} />
     );
   }
   const relation = b.vault === b.free + b.escrow ? '=' : b.vault > b.free + b.escrow ? '≥' : '<';
+  const state = relation === '<' ? 'below' : relation === '≥' ? 'above' : 'exact';
+  const extra = b.vault > b.free + b.escrow ? b.vault - b.free - b.escrow : 0n;
+  const total = Number(b.vault);
+  const freePct = total > 0 ? (Number(b.free) / total) * 100 : 0;
+  const escrowPct = total > 0 ? (Number(b.escrow) / total) * 100 : 0;
+  const extraPct = total > 0 ? (Number(extra) / total) * 100 : 0;
+  const barLabel = `Vault ${usdc(b.vault)} USDC: ${usdc(b.free)} makers' free capital, ${usdc(
+    b.escrow,
+  )} escrowed for ${b.armed} armed cover${b.armed === 1 ? '' : 's'}${
+    extra > 0n ? `, and ${usdc(extra)} unattributed` : ''
+  }.`;
+
   return (
-    <figure className={styles.equation} aria-label="The vault, read from chain">
-      <div>
-        <span className={styles.eqValue}>{usdc(b.vault)}</span>
-        <span className={styles.eqLabel}>in the vault</span>
-      </div>
-      <span className={styles.eqOp}>{relation}</span>
-      <div>
-        <span className={styles.eqValue}>{usdc(b.free)}</span>
-        <span className={styles.eqLabel}>makers’ free capital</span>
-      </div>
-      <span className={styles.eqOp}>+</span>
-      <div>
-        <span className={styles.eqValue}>{usdc(b.escrow)}</span>
-        <span className={styles.eqLabel}>
-          escrowed for {b.armed} armed cover{b.armed === 1 ? '' : 's'}
+    <figure className={styles.vaultLedger} aria-label="The vault, read from chain">
+      <div className={styles.vaultHead}>
+        <span className="source">Read from {CLUSTER}</span>
+        <span className={styles.invariant} data-state={state}>
+          I1 · {state}
         </span>
       </div>
+      <div className={styles.equation}>
+        <div>
+          <span className={styles.eqValue}>{usdc(b.vault)}</span>
+          <span className={styles.eqLabel}>in the vault</span>
+        </div>
+        <span className={styles.eqOp}>{relation}</span>
+        <div>
+          <span className={styles.eqValue}>{usdc(b.free)}</span>
+          <span className={styles.eqLabel}>makers’ free capital</span>
+        </div>
+        <span className={styles.eqOp}>+</span>
+        <div>
+          <span className={styles.eqValue}>{usdc(b.escrow)}</span>
+          <span className={styles.eqLabel}>
+            escrowed for {b.armed} armed cover{b.armed === 1 ? '' : 's'}
+          </span>
+        </div>
+      </div>
+      {relation === '<' ? (
+        <p className="notice" data-tone="warn">
+          <strong>The live read is below the invariant.</strong> Treat this deployment as unsafe and
+          do not buy cover until it is resolved.
+        </p>
+      ) : (
+        <>
+          <div className={styles.solvencyBar} role="img" aria-label={barLabel}>
+            <span
+              className={`${styles.segment} ${styles.freeSegment}`}
+              style={{ transform: `translateX(0%) scaleX(${freePct / 100})` }}
+            />
+            <span
+              className={`${styles.segment} ${styles.escrowSegment}`}
+              style={{ transform: `translateX(${freePct}%) scaleX(${escrowPct / 100})` }}
+            />
+            <span
+              className={`${styles.segment} ${styles.extraSegment}`}
+              style={{
+                transform: `translateX(${freePct + escrowPct}%) scaleX(${extraPct / 100})`,
+              }}
+            />
+          </div>
+          <figcaption className={styles.solvencyLegend}>
+            <span>
+              <span className={styles.key} data-kind="free" aria-hidden="true" /> Makers’ free
+              capital
+            </span>
+            <span>
+              <span className={styles.key} data-kind="escrow" aria-hidden="true" /> Escrowed payouts
+            </span>
+            {extra > 0n ? (
+              <span>
+                <span className={styles.key} data-kind="extra" aria-hidden="true" /> Unattributed
+              </span>
+            ) : null}
+          </figcaption>
+        </>
+      )}
     </figure>
   );
 }
