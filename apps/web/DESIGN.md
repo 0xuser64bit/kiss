@@ -529,11 +529,14 @@ the lips, a green filled-square **Paid** status, the amount, the Pyth feed and t
 UTC publish time. A plain-language lead says what crossed. Then six numbered rows read the
 program's own checks — Full verification, feed and exponent, the publish time inside the window,
 confidence inside the cover's limit, the price at or beyond the trigger, and submission before the
-grace deadline. The green checks stamp on once when the receipt reaches the reading position; with
-reduced motion they are simply there, and without JavaScript they are visible from the first
-paint. The proof transaction and the cover link sit at the foot. A tripped cover also shows its
-window as a bar with the mark where the touch landed; a cover that trips while on screen gets an
-Ok banner with the loader's kiss.
+grace deadline. Confidence is shown as the dollar interval and its percentage of price, so the
+inequality has the same units as the cover's limit. Multi-day windows keep their UTC dates. The
+transaction link is bound to the same cover lifetime as the receipt; if that history cannot be read,
+the receipt says the transaction is unavailable rather than pairing another lifetime's proof. The
+green checks stamp on once when the receipt reaches the reading position; with reduced motion they
+are simply there, and without JavaScript they are visible from the first paint. The proof transaction
+and the cover link sit at the foot. A tripped cover also shows its window as a bar with the mark where
+the touch landed; a cover that trips while on screen gets an Ok banner with the loader's kiss.
 
 ### Notices and pills
 Notices: Panel, Rung Strong border, a bold lead; warn and ok tones tint the border. Pills: a 24 px

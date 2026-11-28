@@ -8,8 +8,14 @@ import { CLUSTER, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
 import { coverPrice, feedName, findProof } from '@/lib/covers';
 import { loadPrices, MARKETS, type Market } from '@/lib/data';
 import { confidence, distance, percent, price, short, usdc, utc } from '@/lib/format';
-import { usePoll } from '@/lib/hooks';
-import { coverTermsFor, ladderLevels, premiumForChance } from '@/lib/landing';
+import { readableError, usePoll } from '@/lib/hooks';
+import {
+  confidencePercent,
+  coverTermsFor,
+  formatConfidencePercent,
+  ladderLevels,
+  premiumForChance,
+} from '@/lib/landing';
 import { latestTripped, loadBook, readConnection } from '@/lib/rpc';
 import { WINDOWS, type WindowKey } from '@/lib/terms';
 import { KissMark } from './Brand';
@@ -243,10 +249,14 @@ export function LiveProof() {
     async () => {
       const newest = await latestTripped();
       if (!newest) return null;
-      const proof = await findProof(readConnection, DEPLOYMENT.programId, newest.address).catch(
-        () => null,
-      );
-      return { ...newest, proof };
+      let proof: Awaited<ReturnType<typeof findProof>> = null;
+      let proofError: string | undefined;
+      try {
+        proof = await findProof(readConnection, DEPLOYMENT.programId, newest.address, newest.cover);
+      } catch (error) {
+        proofError = readableError(error);
+      }
+      return { ...newest, proof, proofError };
     },
     120_000,
     'landing-proof',
@@ -314,25 +324,34 @@ export function LiveProof() {
       </div>
     );
   }
-  const { address, cover: c, proof } = latest.data;
+  const { address, cover: c, proof, proofError } = latest.data;
   const feed = feedName(c.feedId);
   const tripped = coverPrice(c, c.tripPrice);
   const trigger = coverPrice(c, c.barrier);
   const conf = coverPrice(c, c.tripConf);
+  const confPct = confidencePercent(c.tripConf, c.tripPrice);
   const crossed = c.direction === 'down' ? '≤' : '≥';
   const expo = String(c.expo).replace('-', '−');
+  const startDay = new Date(c.windowStart * 1000).toISOString().slice(0, 10);
+  const endDay = new Date(c.windowEnd * 1000).toISOString().slice(0, 10);
+  const deadline = c.windowEnd + c.graceSecs;
+  const deadlineDay = new Date(deadline * 1000).toISOString().slice(0, 10);
+  const spansDays = startDay !== endDay;
+  const stamp = (unix: number) => (spansDays ? utc(unix, true).replace(' UTC', '') : clock(unix));
+  const deadlineStamp = (unix: number) =>
+    spansDays || deadlineDay !== endDay ? utc(unix, true).replace(' UTC', '') : clock(unix);
   const checks = [
     { label: 'Verification level', value: 'Full · Pyth signer quorum' },
     { label: 'Feed and exponent', value: `${feed} · expo ${expo}` },
     {
       label: 'Published in the window',
-      value: `${clock(c.windowStart)} ≤ ${clock(c.tripPublishTime)} ≤ ${clock(c.windowEnd)} UTC`,
+      value: `${stamp(c.windowStart)} ≤ ${stamp(c.tripPublishTime)} ≤ ${stamp(c.windowEnd)} UTC`,
     },
     {
       label: 'Confidence inside the limit',
       value:
-        tripped > 0
-          ? `± ${confidence(conf)} ≤ ${(c.maxConfBps / 100).toFixed(2)}%`
+        tripped > 0 && confPct !== undefined
+          ? `± ${confidence(conf)} (${formatConfidencePercent(confPct)}) ≤ ${(c.maxConfBps / 100).toFixed(2)}%`
           : `± ${confidence(conf)}`,
     },
     {
@@ -341,7 +360,7 @@ export function LiveProof() {
     },
     {
       label: 'Submitted before the grace ended',
-      value: `≤ ${clock(c.windowEnd + c.graceSecs)} UTC`,
+      value: `≤ ${deadlineStamp(deadline)} UTC`,
     },
   ];
 
@@ -408,7 +427,11 @@ export function LiveProof() {
             Proof transaction <span className="mono">{short(proof.signature, 6)}</span>
             <ExternalIcon />
           </a>
-        ) : null}
+        ) : (
+          <span className={styles.proofMissing}>
+            Proof transaction unavailable{proofError ? `: ${proofError}` : '.'}
+          </span>
+        )}
         <span className="source">Read live from {CLUSTER}.</span>
       </div>
     </div>

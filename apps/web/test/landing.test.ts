@@ -1,7 +1,9 @@
 import { askFor, DEFAULT_POLICY, premiumFor, touchProbability } from '@kiss/pricing';
 import { describe, expect, it } from 'vitest';
 import {
+  confidencePercent,
   coverTermsFor,
+  formatConfidencePercent,
   ladderLevels,
   premiumForChance,
   pricingPoint,
@@ -83,6 +85,20 @@ describe('premiumForChance', () => {
   it('is the makers’ default ask on 100 USDC', () => {
     const chance = 0.004;
     expect(premiumForChance(chance)).toBe(premiumFor(100_000_000n, askFor(chance, DEFAULT_POLICY)));
+  });
+});
+
+describe('confidencePercent', () => {
+  it('reads the same ratio the program checks, as a percentage', () => {
+    expect(confidencePercent(2_000_000n, 11_976_000_000n)).toBe(0.0167);
+    expect(formatConfidencePercent(confidencePercent(2_000_000n, 11_976_000_000n))).toBe('0.0167%');
+    expect(formatConfidencePercent(confidencePercent(500_000n, 100_000_000n))).toBe('0.50%');
+  });
+
+  it('handles zero confidence and refuses a zero price', () => {
+    expect(formatConfidencePercent(confidencePercent(0n, 100n))).toBe('0.00%');
+    expect(confidencePercent(1n, 0n)).toBeUndefined();
+    expect(formatConfidencePercent(undefined)).toBe('—');
   });
 });
 

@@ -100,6 +100,19 @@ export function premiumForChance(chance: number, payout: bigint = PAYOUT): bigin
   return premiumFor(payout, askFor(chance, DEFAULT_POLICY));
 }
 
+/** `conf / price` as a percentage, truncated to four decimal places without a float division. */
+export function confidencePercent(conf: bigint, price: bigint): number | undefined {
+  if (price <= 0n || conf < 0n) return undefined;
+  return Number((conf * 1_000_000n) / price) / 10_000;
+}
+
+/** A compact relative-confidence label; tiny intervals keep four decimal places. */
+export function formatConfidencePercent(value: number | undefined): string {
+  if (value === undefined || !Number.isFinite(value)) return '—';
+  if (value === 0) return '0.00%';
+  return `${value < 0.1 ? value.toFixed(4) : value.toFixed(2)}%`;
+}
+
 /** One point of the pricing chart: a leverage, its chance of touch and the premium it implies. */
 export function pricingPoint(
   spot: number,

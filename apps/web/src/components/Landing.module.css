@@ -637,6 +637,13 @@
   margin-left: auto;
 }
 
+.proofMissing {
+  max-width: 44ch;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
 /* The vault: a live ledger. The equation is the invariant; the bar is its composition. */
 .vaultLedger {
   display: grid;
