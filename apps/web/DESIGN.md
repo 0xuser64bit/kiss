@@ -373,8 +373,11 @@ left, and the terms in a sticky right column (300–380 px). One column under 10
 
 **Reading pages.** How it works: contents in a sticky 220 px column, the article at most 720 px.
 
-**The landing page.** Hero (copy left, the live instrument right), then sections 112 px apart, each a
-heading block and its evidence; split sections keep the heading sticky on the left.
+**The landing page.** Hero (copy left, the live risk ladder right), then sections 112 px apart, each a
+heading block and its evidence; split sections keep the heading sticky on the left. The hero's ladder
+is the product's signature: the live spot, the trigger the position implies, the venue's liquidation
+just beyond it, and the model's chance at every rung. The proof reads as evidence; the vault reads as
+a ledger; the close is the one red field.
 
 Grids use `minmax(0, 1fr)` tracks; wide tables scroll inside their own box, never the page.
 
@@ -431,6 +434,22 @@ On phones the links drop to their own scrolling row.
 A fieldset of radios, one per rung, inside a card. Columns: price, marks, chance bar and percentage.
 Spot: Panel 2 with a live dot. Trigger: the strong wash, red hairlines above and below, the mark
 beside "Trigger", red price, bar and chance (computed at the exact trigger).
+
+### The hero risk ladder (signature)
+The landing page's instrument is a semantic table, not a decorative chart. Market, side, leverage and
+window set its terms; the table reads from live Pyth spot to three modelled rungs, the exact trigger,
+then the venue's liquidation. The rungs sit at 25, 50 and 75% of the trigger's distance, so the
+ladder keeps its shape as leverage changes. Spot and liquidation have no Kiss chance; every other
+row shows the model's chance for the chosen window. The trigger row carries the lips, red price and
+red bar. The readout beside it holds the big chance, the model's premium for 100 USDC and the one
+action. The table's caption supplies the same terms to a screen reader; no live region announces
+the price every two seconds.
+
+### The latest touch line
+The ticket's newest proof is a compact pill. On the landing page it reads as a ledger line: a green
+filled-square **Paid** status, the signed Pyth price and its UTC publish time, the payout to the buyer,
+and the arrow to the cover. It shares the same chain read as the ticket; the page does not add a
+second poll for decoration.
 
 ### The ticket's action zone
 At the ticket's foot: the summary (you pay about, paid to you, escrowed) and Get signed quotes; then

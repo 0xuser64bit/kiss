@@ -72,9 +72,9 @@ export default function Home() {
               Set a <span className={styles.kiss}>kiss</span> at your liquidation price.
             </h1>
             <p className={styles.lead}>
-              Liquidation cover for Solana perps. Pick a trigger and a window, take the best of
-              competing signed quotes, and the whole payout is locked on-chain in one transaction.
-              If Pyth’s price touches your trigger, you’re paid in the same instruction.
+              Liquidation cover for Solana perps. Set the price and the window; competing makers
+              quote, and one transaction locks the whole payout on-chain. If Pyth touches your line,
+              the signed price pays you in that instruction.
             </p>
             <div className={styles.ctas}>
               <Link className="btn btn-primary btn-lg" href="/cover">
@@ -92,7 +92,7 @@ export default function Home() {
               </p>
             ) : null}
             <div className={styles.heroLatest}>
-              <LatestTouch />
+              <LatestTouch variant="line" />
             </div>
           </div>
           <RiskInstrument />

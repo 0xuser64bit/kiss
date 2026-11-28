@@ -1,8 +1,7 @@
 'use client';
 
-// The landing page's live parts: the risk instrument, the latest real payout and the vault.
+// The landing page's live parts: the risk ladder, the latest real payout and the vault.
 // Every number here comes from Pyth, from chain, or from the model, and says which.
-import { askFor, DEFAULT_POLICY, premiumFor, touchProbability, triggerFor } from '@kiss/pricing';
 import Link from 'next/link';
 import { useState } from 'react';
 import { CLUSTER, DEPLOYMENT, explorerUrl, READOUT_SIGMA } from '@/lib/config';
@@ -10,8 +9,10 @@ import { coverPrice, feedName, findProof } from '@/lib/covers';
 import { loadPrices, MARKETS, type Market } from '@/lib/data';
 import { confidence, distance, percent, price, short, usdc, utc } from '@/lib/format';
 import { usePoll } from '@/lib/hooks';
+import { coverTermsFor, ladderLevels, premiumForChance } from '@/lib/landing';
 import { latestTripped, loadBook, readConnection } from '@/lib/rpc';
 import { WINDOWS, type WindowKey } from '@/lib/terms';
+import { KissMark } from './Brand';
 import { ArrowIcon, ExternalIcon } from './Icons';
 import styles from './Landing.module.css';
 import { Segmented } from './Segmented';
@@ -19,18 +20,6 @@ import { Segmented } from './Segmented';
 const LEVERAGE = ['3', '5', '10', '20'] as const;
 // The hero reads out the windows a position is held over; the ticket also offers 10 minutes.
 const HERO_WINDOWS = ['1 h', '24 h', '3 d', '7 d'] as const satisfies readonly WindowKey[];
-/**
- * A new Jupiter position's liquidation sits at 1/leverage from entry, less what the venue keeps:
- * the 0.06% open and close fees and its 500x maintenance margin (RESEARCH.md §3). Borrow fees,
- * which accrue later, are left out; a connected wallet reads the real price.
- */
-const NEW_POSITION_COSTS = 0.0034;
-const PAYOUT = 100_000_000n;
-
-/** Rounds a trigger to cents on the side that keeps the buffer. */
-function roundTrigger(value: number, direction: 'down' | 'up'): number {
-  return (direction === 'down' ? Math.ceil(value * 100) : Math.floor(value * 100)) / 100;
-}
 
 export function RiskInstrument() {
   const prices = usePoll(loadPrices, 2_000, 'prices');
@@ -41,22 +30,33 @@ export function RiskInstrument() {
 
   const spot = prices.data?.[market];
   const sigma = READOUT_SIGMA[market];
-  const reach = 1 / Number(leverage) - NEW_POSITION_COSTS;
-  const liquidation = spot ? spot.price * (side === 'long' ? 1 - reach : 1 + reach) : undefined;
-  const trig = liquidation ? triggerFor(liquidation, side) : undefined;
-  const trigger = trig ? roundTrigger(trig.barrier, trig.direction) : undefined;
-  const chance =
-    spot && trig && trigger
-      ? touchProbability(spot.price, trigger, sigma, WINDOWS[windowKey], trig.direction)
-      : undefined;
-  const premium = chance !== undefined ? premiumFor(PAYOUT, askFor(chance, DEFAULT_POLICY)) : 0n;
+  const terms = spot ? coverTermsFor(spot.price, Number(leverage), side) : undefined;
+  const levels =
+    spot && terms
+      ? ladderLevels(
+          spot.price,
+          terms.trigger,
+          terms.liquidation,
+          terms.direction,
+          sigma,
+          WINDOWS[windowKey],
+        )
+      : [];
+  const trigger = levels.find((row) => row.kind === 'trigger');
+  const chance = trigger?.chance;
+  const premium = chance === undefined ? 0n : premiumForChance(chance);
   const query = new URLSearchParams({
     market,
     side: side === 'long' ? 'down' : 'up',
     window: windowKey.replace(' ', ''),
     payout: '100',
-    ...(trigger ? { trigger: trigger.toFixed(2) } : {}),
+    ...(terms ? { trigger: terms.trigger.toFixed(2) } : {}),
   });
+  const caption = spot
+    ? `${market} at $${price(spot.price)}. A ${leverage}x ${side} liquidates near $${price(
+        terms?.liquidation ?? 0,
+      )}; the trigger is $${price(terms?.trigger ?? 0)}, 0.5% before it. Modelled chance of touching each level in the next ${windowKey}, sigma ${Math.round(sigma * 100)}%, no drift.`
+    : `${market} risk ladder loading.`;
 
   return (
     <section className={`card ${styles.instrument}`} aria-label="Live liquidation risk">
@@ -70,14 +70,13 @@ export function RiskInstrument() {
         />
         <span className={styles.live}>
           <span className="live-dot" aria-hidden="true" /> Pyth, live
+          {spot ? (
+            <time dateTime={new Date(spot.publishTime * 1000).toISOString()}>
+              {utc(spot.publishTime)}
+            </time>
+          ) : null}
         </span>
       </div>
-      <p className={styles.spot}>
-        <span className="mono">{spot ? `$${price(spot.price)}` : '—'}</span>
-        <span className="source">
-          {spot ? `± ${confidence(spot.conf)}` : prices.error ? 'price unavailable' : 'loading'}
-        </span>
-      </p>
 
       <div className={styles.controls}>
         <Segmented
@@ -109,39 +108,127 @@ export function RiskInstrument() {
         />
       </div>
 
-      <div className={styles.result} aria-live="polite">
-        <p className={styles.chance}>{chance === undefined ? '—' : percent(chance)}</p>
-        <p className={styles.sentence}>
-          chance {market} touches{' '}
-          <span className="mono">{trigger ? `$${price(trigger)}` : '—'}</span> in the next{' '}
-          {windowKey}
-        </p>
-        <span className={styles.meter} aria-hidden="true">
-          <span style={{ transform: `scaleX(${Math.max(0.006, Math.min(1, chance ?? 0))})` }} />
-        </span>
-        <p className="source">
-          {liquidation && spot ? (
-            <>
-              A new {leverage}x {side} liquidates near ${price(liquidation)} (
-              {distance(spot.price, liquidation)}); the trigger sits 0.5% before it.
-            </>
-          ) : (
-            'Waiting for the live price.'
-          )}
-        </p>
+      <div className={styles.desk}>
+        {spot && levels.length > 0 ? (
+          <figure className={styles.ladderPane}>
+            <table className={styles.ladder}>
+              <caption className="visually-hidden">{caption}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{market}/USD</th>
+                  <th scope="col">Chance · {windowKey}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {levels.map((row) => {
+                  const isSpot = row.kind === 'spot';
+                  const isTrigger = row.kind === 'trigger';
+                  const isLiquidation = row.kind === 'liquidation';
+                  return (
+                    <tr
+                      key={`${row.kind}-${row.price}`}
+                      data-kind={row.kind}
+                      data-trigger={isTrigger || undefined}
+                    >
+                      <th scope="row">
+                        <span className={`mono ${styles.levelPrice}`}>${price(row.price)}</span>
+                        {isSpot ? (
+                          <span className={styles.levelTag}>
+                            <span className="live-dot" aria-hidden="true" /> Spot ±{' '}
+                            {confidence(spot.conf)}
+                          </span>
+                        ) : null}
+                        {isTrigger ? (
+                          <span className={styles.triggerTag}>
+                            <KissMark size={13} /> Trigger
+                            <em>{distance(spot.price, row.price)}</em>
+                          </span>
+                        ) : null}
+                        {isLiquidation ? (
+                          <span className={styles.levelTag}>
+                            Liquidation
+                            <em>{distance(spot.price, row.price)}</em>
+                          </span>
+                        ) : null}
+                        {row.kind === 'level' ? (
+                          <span className={styles.levelTag}>
+                            <em>{distance(spot.price, row.price)}</em>
+                          </span>
+                        ) : null}
+                      </th>
+                      <td>
+                        {isSpot ? <span className={styles.now}>now</span> : null}
+                        {isLiquidation ? <span className={styles.venue}>venue</span> : null}
+                        {row.chance !== undefined ? (
+                          <span className={styles.touch}>
+                            <span className={styles.track}>
+                              <span
+                                className={styles.bar}
+                                style={{ ['--p' as string]: String(Math.min(1, row.chance)) }}
+                              />
+                            </span>
+                            <span className={`mono ${styles.pct}`}>{percent(row.chance)}</span>
+                          </span>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <figcaption className="source">
+              Rungs at 25, 50 and 75% of the trigger’s distance. Each chance is the model’s, for
+              this window.
+            </figcaption>
+          </figure>
+        ) : (
+          <div className={styles.ladderSkeleton} aria-busy="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i}>
+                <span className="skeleton" style={{ width: 64, height: 10 }} />
+                <span
+                  className="skeleton"
+                  style={{ width: `${24 + ((i * 31) % 64)}%`, height: 4 }}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        <aside className={styles.readout} aria-label="The model's readout">
+          <p className={styles.chance}>{chance === undefined ? '—' : percent(chance)}</p>
+          <p className={styles.sentence}>
+            chance {market} touches{' '}
+            <span className="mono">{terms ? `$${price(terms.trigger)}` : '—'}</span> in the next{' '}
+            {windowKey}
+          </p>
+          <span className={styles.meter} aria-hidden="true">
+            <span style={{ transform: `scaleX(${Math.max(0.006, Math.min(1, chance ?? 0))})` }} />
+          </span>
+          <p className={`source ${styles.buffer}`}>
+            {terms && spot ? (
+              <>
+                A new {leverage}x {side} liquidates near ${price(terms.liquidation)} (
+                {distance(spot.price, terms.liquidation)}); the trigger sits 0.5% before it.
+              </>
+            ) : (
+              'Waiting for the live price.'
+            )}
+          </p>
+          <div className={styles.quote}>
+            <p>
+              Cover <b className="mono">100</b> USDC for about{' '}
+              <b className="mono">{chance === undefined ? '—' : usdc(premium)}</b> USDC
+            </p>
+            <Link className="btn btn-primary" href={`/cover?${query}`}>
+              Get real quotes
+              <ArrowIcon />
+            </Link>
+          </div>
+        </aside>
       </div>
 
-      <div className={styles.quote}>
-        <p>
-          Cover <b className="mono">100</b> USDC for about{' '}
-          <b className="mono">{chance === undefined ? '—' : usdc(premium)}</b> USDC
-        </p>
-        <Link className="btn btn-primary" href={`/cover?${query}`}>
-          Get real quotes
-          <ArrowIcon />
-        </Link>
-      </div>
-      <p className="source">
+      <p className={`source ${styles.model}`}>
         Model: σ {Math.round(sigma * 100)}%, no drift, the makers’ default markup. Not a forecast;
         makers’ signed quotes are the real prices.
       </p>

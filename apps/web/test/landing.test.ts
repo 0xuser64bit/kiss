@@ -40,9 +40,7 @@ describe('ladderLevels', () => {
       'trigger',
       'liquidation',
     ]);
-    expect(rows.map((r) => r.price)).toEqual(
-      [...rows.map((r) => r.price)].sort((a, b) => b - a),
-    );
+    expect(rows.map((r) => r.price)).toEqual([...rows.map((r) => r.price)].sort((a, b) => b - a));
     const [a, b, c] = rows.filter((r) => r.kind === 'level').map((r) => r.chance);
     const trigger = rows.find((r) => r.kind === 'trigger')?.chance;
     expect(a).toBeGreaterThan(b ?? 0);
@@ -61,9 +59,7 @@ describe('ladderLevels', () => {
       'level',
       'spot',
     ]);
-    expect(rows.map((r) => r.price)).toEqual(
-      [...rows.map((r) => r.price)].sort((a, b) => b - a),
-    );
+    expect(rows.map((r) => r.price)).toEqual([...rows.map((r) => r.price)].sort((a, b) => b - a));
     const trigger = rows.find((r) => r.kind === 'trigger')?.chance;
     expect(trigger).toBe(touchProbability(200, 218.22, 0.6, 86_400, 'up'));
     for (const row of rows.filter((r) => r.kind === 'level'))
@@ -86,9 +82,7 @@ describe('premiumForChance', () => {
 
   it('is the makers’ default ask on 100 USDC', () => {
     const chance = 0.004;
-    expect(premiumForChance(chance)).toBe(
-      premiumFor(100_000_000n, askFor(chance, DEFAULT_POLICY)),
-    );
+    expect(premiumForChance(chance)).toBe(premiumFor(100_000_000n, askFor(chance, DEFAULT_POLICY)));
   });
 });
 
