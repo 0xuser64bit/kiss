@@ -140,6 +140,52 @@ export default function Home() {
         </div>
       </section>
 
+      <section id="market" className={styles.section} aria-labelledby="market-title">
+        <div className={`frame ${styles.split}`}>
+          <div className={styles.sectionHead}>
+            <h2 id="market-title" className={styles.title}>
+              A cover is a market with two sides and no middle.
+            </h2>
+            <p className={styles.body}>
+              One price, one window: the buyer pays a premium for a fixed payout if Pyth touches
+              their trigger; a maker sells it, with the whole payout locked at the fill. Not a list
+              of strikes — any price at two decimals, any window from ten minutes to seven days,
+              each priced by competing makers. And settlement is not one exchange’s candle or a
+              committee: a signed Pyth update from inside the window, posted by anyone, settles it
+              in the same instruction.
+            </p>
+          </div>
+          <div className={styles.faq}>
+            <details>
+              <summary>Read as a prediction market</summary>
+              <p>
+                A cover is a binary contract on a price event, so the mechanism is a prediction
+                market’s: two sides, a fixed payout, a verifiable resolution. Kiss points it at
+                traders covering liquidation risk, so the terms follow the trade — your trigger,
+                your window — instead of a strike list.
+              </p>
+            </details>
+            <details>
+              <summary>What resolution doesn’t depend on</summary>
+              <p>
+                Not one venue’s candles, which can be pushed on in the last seconds; not a committee
+                that votes. A 3-of-5 Pyth signer quorum publishes the price, the program checks it
+                against the cover’s own window, feed and confidence limit, and anyone can re-run the
+                same check.
+              </p>
+            </details>
+            <details>
+              <summary>Why every payout is escrowed first</summary>
+              <p>
+                Pooled prediction books can owe more than they hold; a book with zero leverage never
+                can. Kiss escrows the full payout before the cover exists, so there is no pool to
+                drain and no bad debt to socialize.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
       <section id="vault" className={styles.section} aria-labelledby="vault-title">
         <div className="frame">
           <div className={styles.sectionHead}>

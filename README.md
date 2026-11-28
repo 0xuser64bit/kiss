@@ -42,6 +42,28 @@ exact first-passage formula with no drift ([PRICING.md](docs/PRICING.md) §6):
 So cover is cheap for a specific window at moderate leverage (24 hours for the 10x long costs
 about $0.52 per $100 of payout) and expensive for 20x or a week, as it should be.
 
+## The same primitive, read as a market
+
+A cover is a fully collateralized binary contract on a price event — which makes Kiss, in
+mechanism, a prediction market that any trigger can create: not a fixed strike list, but any
+price at two decimals, any window from ten minutes to seven days, each priced by competing
+makers over signed RFQ. Touch markets have proven demand at scale (Polymarket's BTC price
+markets ran to about $99.6M), and Kiss keeps the two properties those books struggle with
+([RESEARCH.md](docs/RESEARCH.md) §5 has the sources):
+
+- **Payouts exist before the contract does.** Every cover's whole payout is escrowed at the fill,
+  the zero-leverage design Hyperliquid's HIP-4 outcome markets also chose. A pooled book can owe
+  more than it holds; escrow never can.
+- **Resolution is a signature, not a venue.** Incumbent touch markets resolve on one exchange's
+  one-minute highs — which moved an estimated $8.2M in the last seconds of trading before a
+  Chainlink TWAP replaced them — and Kiss settles on any signed Pyth update from inside the
+  window, posted by anyone, checked by the program against the cover's own feed, window and
+  confidence limit.
+
+The perps side is the point: the same instrument, aimed at a trader's liquidation price, is
+liquidation cover. Jupiter's and Phoenix's position accounts are public, so the app reads a
+real position and sets the trigger just before its liquidation.
+
 ## Why Solana
 
 - **Pyth's pull oracle.** A signed price update from any moment in the window can be verified
