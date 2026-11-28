@@ -10,7 +10,7 @@ const STEPS = [
   },
   {
     title: 'Makers quote',
-    body: 'Makers answer with signed quotes within a second. Your browser verifies every signature and every term before it shows the premium.',
+    body: 'Makers race to answer with signed quotes. Your browser verifies every signature and every term before it shows the premium.',
     diagram: 'quotes',
   },
   {

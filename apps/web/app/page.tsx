@@ -24,7 +24,7 @@ const FAQ = [
   ],
   [
     'Is it live?',
-    `Yes, on ${CLUSTER}: two makers and a keeper run around the clock, and covers settle in test USDC. Prices and positions are real mainnet data.`,
+    `Yes, on ${CLUSTER}: two makers and a keeper serve it, and covers settle in test USDC. Prices and positions are real mainnet data.`,
   ],
 ] as const;
 
