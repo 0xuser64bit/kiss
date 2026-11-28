@@ -162,14 +162,15 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const [purchase, setPurchase] = useState<Purchase>({ state: 'idle' });
   const buying = useRef(false);
 
-  const position = positions.data?.find((p) => p.address === positionAddress);
+  const position = positions.data?.positions.find((p) => p.address === positionAddress);
   const spot = prices.data?.[market];
   const sigma = READOUT_SIGMA[market];
   const windowSecs = WINDOWS[windowKey];
 
-  // Switch to the trader's position as soon as one is known, unless a link chose the terms.
+  // Switch to the trader's position as soon as one is known, unless a link chose the terms. Only
+  // a position with a liquidation price can prefill a trigger; one without stays unselected.
   useEffect(() => {
-    const first = positions.data?.[0];
+    const first = positions.data?.positions.find((p) => p.liquidation !== null);
     if (first && positionAddress === undefined && !linked.current) {
       setMode('position');
       setPositionAddress(first.address);
@@ -179,7 +180,8 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   // A position fixes the market, the direction and a trigger just before its liquidation price.
   // Only the position's own terms retrigger this: polling returns a new object every 30 s, and
   // reacting to that would overwrite a trigger the visitor had since edited.
-  const liquidation = position ? Number(position.liquidation) / 1e6 : undefined;
+  const liquidation =
+    position && position.liquidation !== null ? Number(position.liquidation) / 1e6 : undefined;
   const positionSide = position?.side;
   const positionMarket = position?.market;
   useEffect(() => {
@@ -529,7 +531,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
               showLegend
               value={mode}
               options={[
-                { value: 'position', label: 'My Jupiter position' },
+                { value: 'position', label: 'My position' },
                 { value: 'manual', label: 'A trigger I choose' },
               ]}
               onChange={(m) => {
@@ -546,7 +548,8 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                 viewing={lookup}
                 loading={positions.loading}
                 error={positions.error}
-                positions={positions.data}
+                positions={positions.data?.positions}
+                degraded={positions.data?.degraded ?? []}
                 selected={positionAddress}
                 onSelect={setPositionAddress}
                 onLookup={(wallet) => {
@@ -606,7 +609,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                     ? `Pays if Pyth ${market}/USD prints ${direction === 'down' ? 'at or below' : 'at or above'} it inside the window.`
                     : 'Pick a rung on the ladder, or type a price.'}
               {mode === 'position' && position
-                ? ` Set 0.5% before ${lookup ? 'this position’s' : 'your'} liquidation price, because Jupiter liquidates on its own oracle.`
+                ? ` Set 0.5% before ${lookup ? 'this position’s' : 'your'} liquidation price, because the venue liquidates on its own oracle, not Pyth.`
                 : ''}
             </p>
           </div>
@@ -1081,6 +1084,8 @@ function PositionPicker(props: {
   loading: boolean;
   error: string | undefined;
   positions: Position[] | undefined;
+  /** Venues whose read failed; their positions are absent, not none. */
+  degraded: string[];
   selected: string | undefined;
   onSelect: (address: string) => void;
   onLookup: (wallet: string | undefined) => void;
@@ -1088,13 +1093,20 @@ function PositionPicker(props: {
   return (
     <>
       <PositionList {...props} />
+      {props.degraded.length > 0 ? (
+        <p className={styles.unbound}>
+          {props.degraded.includes('phoenix')
+            ? 'Phoenix positions are unavailable right now; Jupiter’s are shown.'
+            : 'Some venue’s positions are unavailable right now.'}
+        </p>
+      ) : null}
       <WalletLookup viewing={props.viewing} onLookup={props.onLookup} />
     </>
   );
 }
 
 /**
- * Any wallet's Jupiter positions, read-only: the cover is still bought, and paid, to the connected
+ * Any wallet's perp positions, read-only: the cover is still bought, and paid, to the connected
  * wallet. It lets a trader cover a position held elsewhere, and anyone see how a real one reads.
  */
 function WalletLookup(props: {
@@ -1171,8 +1183,8 @@ function PositionList(props: {
     return (
       <div className={styles.empty}>
         <p>
-          Kiss reads your Jupiter Perps positions from mainnet and sets the trigger just before
-          liquidation. Read-only; it never touches them.
+          Kiss reads your Jupiter and Phoenix Perps positions from mainnet and sets the trigger just
+          before liquidation. Read-only; it never touches them.
         </p>
         <button
           type="button"
@@ -1193,19 +1205,21 @@ function PositionList(props: {
   }
   if (props.error)
     return <p className={styles.empty}>{props.error} Choose a trigger yourself in the meantime.</p>;
-  if (!props.positions?.length) {
+  const coverable = props.positions?.filter((p) => p.liquidation !== null) ?? [];
+  const unbound = props.positions?.filter((p) => p.liquidation === null) ?? [];
+  if (!coverable.length && !unbound.length) {
     return (
       <p className={styles.empty}>
-        No open Jupiter Perps positions for {props.viewing ? 'that' : 'this'} wallet on mainnet.
-        Choose a trigger yourself.
+        No open Jupiter or Phoenix Perps positions for {props.viewing ? 'that' : 'this'} wallet on
+        mainnet. Choose a trigger yourself.
       </p>
     );
   }
   return (
     <fieldset className={styles.positions}>
       <legend className="visually-hidden">Your positions</legend>
-      {props.positions.map((p) => (
-        <label key={p.address} className={styles.position}>
+      {coverable.map((p) => (
+        <label key={`${p.venue}:${p.address}`} className={styles.position}>
           <input
             type="radio"
             name="position"
@@ -1214,18 +1228,31 @@ function PositionList(props: {
             onChange={() => props.onSelect(p.address)}
           />
           <span className={styles.positionName}>
-            {p.market} {p.side} · {p.leverage.toFixed(1)}x
+            {p.market} {p.side} ·{' '}
+            {p.leverage !== null ? `${p.leverage.toFixed(1)}x` : `${p.size} ${p.market}`}
           </span>
           <span className="mono">
             entry ${price(Number(p.entry) / 1e6)} · liquidation $
             {price(Number(p.liquidation) / 1e6)}
           </span>
-          <span className="source">Mainnet position, Jupiter Perps</span>
+          <span className="source">Mainnet position, {VENUE_LABEL[p.venue]}</span>
         </label>
       ))}
+      {unbound.length > 0 ? (
+        <p className={styles.unbound}>
+          {unbound.map((p) => (
+            <span key={`${p.venue}:${p.address}`}>
+              {p.market} {p.side} {p.size} on {VENUE_LABEL[p.venue]}: no liquidation price within
+              the venue’s bounds — too safe to liquidate, so no trigger to set.
+            </span>
+          ))}
+        </p>
+      ) : null}
     </fieldset>
   );
 }
+
+const VENUE_LABEL = { jupiter: 'Jupiter Perps', phoenix: 'Phoenix Perps' } as const;
 
 /**
  * The terms as a link: it opens this ticket filled in, and a Blink-aware wallet reads it through

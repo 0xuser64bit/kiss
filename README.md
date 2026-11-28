@@ -13,9 +13,9 @@ signed Pyth price.
 
 ## How it works
 
-1. **See the risk.** Connect a wallet and Kiss reads your Jupiter Perps positions (SOL, ETH or BTC)
-   from mainnet, computes the liquidation price, and shows the chance Pyth's price touches it in the
-   next hour, day, three days and week. Or pick any trigger.
+1. **See the risk.** Connect a wallet and Kiss reads your Jupiter and Phoenix Perps positions
+   (SOL, ETH or BTC) from mainnet, computes the liquidation price, and shows the chance Pyth's
+   price touches it in the next hour, day, three days and week. Or pick any trigger.
 2. **Choose the cover.** A trigger (by default just before your liquidation price), a window from
    ten minutes to seven days, and a payout.
 3. **Buy the best quote.** Makers answer with Ed25519-signed quotes; your browser checks each one,
@@ -50,8 +50,9 @@ about $0.52 per $100 of payout) and expensive for 20x or a week, as it should be
   on-chain and filled atomically: RFQ with competing makers, settled fully on-chain.
 - **Cheap transactions.** Every trader gets a contract with their own trigger and window, not a
   shared market with a few fixed strikes.
-- **The positions are public.** Jupiter Perps accounts can be read directly, so Kiss computes your
-  liquidation price from chain.
+- **The positions are public.** Jupiter Perps custody and position accounts can be read directly,
+  and Phoenix's Hawkeye program answers any wallet's margin and liquidation price on-chain, so
+  Kiss computes your liquidation price from chain.
 
 ## Architecture
 
@@ -77,6 +78,7 @@ about $0.52 per $100 of payout) and expensive for 20x or a week, as it should be
 | Pricing | [`packages/pricing`](packages/pricing) | Touch probability, premiums, volatility; pure, no I/O |
 | SDK | [`packages/sdk`](packages/sdk) | The quote codec, instruction builders, account decoding, Pyth and RPC helpers |
 | Jupiter | [`packages/jupiter`](packages/jupiter) | Read-only Jupiter Perps positions and their liquidation prices |
+| Phoenix | [`packages/phoenix`](packages/phoenix) | Read-only Phoenix Perps positions and liquidation prices, through Hawkeye's on-chain views |
 | Maker | [`apps/maker`](apps/maker) | An RFQ server that prices and signs quotes |
 | Keeper | [`apps/keeper`](apps/keeper) | Proves touches live and from history, settles expiries; a CLI to prove any cover |
 | Web | [`apps/web`](apps/web) | The Next.js app |

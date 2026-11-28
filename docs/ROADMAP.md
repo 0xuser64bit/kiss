@@ -52,9 +52,12 @@ and the on-chain evidence):
   second it didn't check live, settles expiries, and has a CLI that proves any cover by hand.
   Local remediation now preserves coverage across short restarts and reports recovery-capacity
   shortfalls (ADR 0018); this change has not been deployed to the running devnet services.
-- **Markets**: SOL/USD, ETH/USD and BTC/USD, the three Jupiter Perps trades.
-- **The web app**: the chance of liquidation for any Jupiter Perps position (read from mainnet) or
-  any trigger; the quote race and a one-transaction buy; each cover's live chart and proof card;
+- **Markets**: SOL/USD, ETH/USD and BTC/USD — the three markets both perp venues traded when
+  this shipped. Positions are read from Jupiter Perps and, through Phoenix's Hawkeye views, from
+  Phoenix Perps; both read-only, from mainnet.
+- **The web app**: the chance of liquidation for any Jupiter or Phoenix Perps position (read from
+  mainnet) or any trigger; the quote race and a one-transaction buy; each cover's live chart and
+  proof card;
   "prove it yourself"; closing a settled cover to reclaim its rent; a public ledger; the makers'
   solvency, live; social cards and Solana Actions (Blinks) for covers.
 - **Operations**: `pnpm ops` for a deployment, `pnpm e2e:local` for the whole system on an offline
@@ -88,7 +91,6 @@ In order. Each is a precondition for real money, not a nice-to-have.
 
 Roughly in order of value:
 
-- **Phoenix positions**, read-only, alongside Jupiter's.
 - **Auto-rescue**: deposit the payout straight into the trader's margin, so a touch saves the
   position instead of compensating for it.
 - **A two-tick or TWAP trip rule**, as an option per cover, for traders who want a touch to mean

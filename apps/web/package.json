@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@kiss/jupiter": "workspace:*",
+    "@kiss/phoenix": "workspace:*",
     "@kiss/pricing": "workspace:*",
     "@kiss/sdk": "workspace:*",
     "@solana/wallet-adapter-base": "0.9.28",

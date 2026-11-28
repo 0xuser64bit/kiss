@@ -26,6 +26,7 @@ flowchart LR
   end
   subgraph Mainnet["Solana mainnet (read-only)"]
     J["Jupiter Perps<br/>Position · Custody"]
+    PH["Phoenix Perps<br/>Hawkeye views"]
   end
   H["Pyth Hermes / Benchmarks<br/>API key"]
   PF["Pyth push feeds<br/>mainnet, keyless, ~5 s"]
@@ -35,6 +36,7 @@ flowchart LR
   RH -- "prices: Hermes with a key, else" --> H
   RH -- "push feeds" --> PF
   RH -- "getMultipleAccounts" --> J
+  RH -- "Hawkeye simulations" --> PH
   W -- "fill tx" --> WA -- "sign" --> P
   MA & MB -- "prices: Hermes, with the push feeds as the fallback" --> H & PF
   K -- "stream (with a key)" --> H
@@ -51,6 +53,7 @@ flowchart LR
 | SDK | IDL, PDAs, the quote codec, instruction builders, account fetchers, Pyth reads, a closed cover's history | None | None | `packages/sdk` |
 | Pricing | Touch probability, premium, delta, EWMA σ | None | None | `packages/pricing` |
 | Jupiter reader | Position PDAs, decoding, liquidation price | None | None | `packages/jupiter` |
+| Phoenix reader | Hawkeye view instructions, simulations, decoding, liquidation price | None | None | `packages/phoenix` |
 | Maker ×2 | Price a request, sign the quote | Latest prices in memory | Maker authority key | `apps/maker` |
 | Keeper | Watch armed covers, prove touches (live, and from history with the sweep), settle expiries, "prove it yourself" CLI | Chain-derived watches; durable coverage snapshot + invalidation journal | Fee-payer key, Pyth key | `apps/keeper` |
 | Web | Landing, ticket, quote race, covers, proof cards, makers, ledger, Blinks | None (wallet + chain) | Server side only: Pyth key, keyed RPC URLs, faucet key | `apps/web` |
@@ -189,7 +192,8 @@ kiss/
 ├── packages/
 │   ├── pricing/            pure math: touch probability, premium, delta, volatility
 │   ├── sdk/                IDL copy, PDAs, quote codec, Ed25519 ix, builders, fetchers, Pyth reads
-│   └── jupiter/            Jupiter Perps PDAs, decoders, liquidation price, mainnet fixtures
+│   ├── jupiter/            Jupiter Perps PDAs, decoders, liquidation price, mainnet fixtures
+│   └── phoenix/            Phoenix Perps via Hawkeye: views, decoders, live mainnet fixtures
 ├── apps/
 │   ├── maker/              node:http RFQ server (runs as A and B)
 │   ├── keeper/             watcher, prover, sweep, settler, CLI

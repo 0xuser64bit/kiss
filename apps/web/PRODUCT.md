@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Primary: a perps trader with a live leveraged position** (3–10x on Jupiter Perps; Phoenix later)
+- **Primary: a perps trader with a live leveraged position** (3–10x on Jupiter or Phoenix Perps)
   who wants to cover a specific window: overnight, a weekend, an FOMC or CPI print. They arrive
   with a wallet, want to know how likely their liquidation is, and may buy cover in one
   transaction. The first screen serves this person first: the landing page, whose live instrument
@@ -38,9 +38,9 @@ cover that no maker can default on and anyone can resolve.
 
 ## Operating Context
 
-- Positions are read from **mainnet** (Jupiter Perps); covers run on **devnet** until the mainnet
-  preconditions in docs/ROADMAP.md are met. Every number says where it came from:
-  mainnet position, devnet cover, or model.
+- Positions are read from **mainnet** (Jupiter Perps directly; Phoenix Perps through its Hawkeye
+  views); covers run on **devnet** until the mainnet preconditions in docs/ROADMAP.md are met.
+  Every number says where it came from: mainnet position, devnet cover, or model.
 - Wallets: Phantom, Solflare, Backpack through Wallet Standard.
 - The trader compares two makers' quotes, each valid for about 10 seconds, then signs one
   transaction. After buying, they watch the cover until it trips or expires, and can verify a proof
@@ -50,7 +50,8 @@ cover that no maker can default on and anyone can resolve.
 
 - **Terms** (docs/PROTOCOL.md §1): cover, trigger price (the barrier), window, grace, payout, premium,
   maker, buyer, proof; statuses Armed, Tripped, Expired. The UI says "cover", never "insurance".
-- Feeds: SOL/USD, ETH/USD and BTC/USD, the three markets Jupiter Perps trades. Directions: Down covers a long, Up covers a short.
+- Feeds: SOL/USD, ETH/USD and BTC/USD, the three markets Jupiter and Phoenix Perps trade.
+  Directions: Down covers a long, Up covers a short.
 - A trigger defaults to the liquidation price with a 0.5% buffer, so the cover trips a little before
   the venue liquidates. Jupiter's own oracle is not Pyth, so a Pyth trigger can miss or precede a
   venue liquidation; the UI says so beside the number.

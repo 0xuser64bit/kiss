@@ -424,6 +424,19 @@
   text-transform: capitalize;
 }
 
+/* A Phoenix position too safe to liquidate inside the venue's price bounds: real, but with no
+   trigger to prefill, so it is read, not chosen. */
+.unbound {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--rung-strong);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
 /* The action zone, at the foot of the ticket. */
 .action {
   display: grid;

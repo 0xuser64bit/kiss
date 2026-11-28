@@ -43,13 +43,20 @@ export async function loadPrices(): Promise<Record<Market, Spot | undefined>> {
 
 export type Position = PositionBody['positions'][number];
 
-export async function loadPositions(wallet: string): Promise<Position[]> {
+/** The read's result: the positions, and any venue whose read failed (its positions absent). */
+export interface PositionsRead {
+  positions: Position[];
+  degraded: string[];
+}
+
+export async function loadPositions(wallet: string): Promise<PositionsRead> {
   const res = await fetch(`/api/positions?wallet=${encodeURIComponent(wallet)}`, {
     cache: 'no-store',
   });
   if (res.status === 429) throw new Error('Too many position reads right now; retrying shortly.');
-  if (!res.ok) throw new Error('Could not read Jupiter positions from mainnet.');
-  return ((await res.json()) as PositionBody).positions;
+  if (!res.ok) throw new Error('Could not read perp positions from mainnet.');
+  const body = (await res.json()) as PositionBody;
+  return { positions: body.positions, degraded: body.degraded ?? [] };
 }
 
 export interface MakerHealth {

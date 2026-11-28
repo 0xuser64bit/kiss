@@ -56,6 +56,9 @@ importers:
       '@kiss/jupiter':
         specifier: workspace:*
         version: link:../../packages/jupiter
+      '@kiss/phoenix':
+        specifier: workspace:*
+        version: link:../../packages/phoenix
       '@kiss/pricing':
         specifier: workspace:*
         version: link:../../packages/pricing
