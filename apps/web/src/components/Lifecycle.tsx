@@ -20,7 +20,7 @@ const STEPS = [
   },
   {
     title: 'Touched, or not',
-    body: 'A signed Pyth price inside the window pays the buyer in the same instruction. No touch: after the grace period, the escrow returns to the maker.',
+    body: 'A valid signed Pyth price inside the window, posted by the grace deadline, pays the buyer in the same instruction. No touch: after the grace period, the escrow returns to the maker. Each cover reaches exactly one terminal state.',
     diagram: 'outcome',
   },
 ] as const;

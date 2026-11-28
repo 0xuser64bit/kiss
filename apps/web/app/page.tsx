@@ -12,7 +12,7 @@ import { CLUSTER } from '@/lib/config';
 const FAQ = [
   [
     'Is this insurance?',
-    'No. A cover is a fully collateralized binary contract: it pays a fixed amount of USDC if Pyth’s price touches your trigger during the window. There are no claims and no assessors; a signed price decides.',
+    'No. A cover is a fully collateralized binary contract: it pays a fixed amount of USDC if a valid signed Pyth price touches your trigger during the window and is posted by the grace deadline. There are no claims and no assessors; the program checks the proof.',
   ],
   [
     'Is this a prediction market?',
@@ -24,7 +24,7 @@ const FAQ = [
   ],
   [
     'Is it live?',
-    `Yes, on ${CLUSTER}: two makers and a keeper serve it, and covers settle in test USDC. Prices and positions are real mainnet data.`,
+    `Yes, on ${CLUSTER}: two makers and a keeper serve it, and covers settle in ${CLUSTER === 'mainnet' ? 'USDC' : 'test USDC'}. Prices and positions are real mainnet data.`,
   ],
 ] as const;
 
@@ -39,8 +39,9 @@ export default function Home() {
             </h1>
             <p className={styles.lead}>
               Liquidation cover for Solana perps. Set the price and the window; competing makers
-              quote, and one transaction locks the whole payout on-chain. If Pyth touches your line,
-              the signed price pays you in that instruction.
+              quote, and one transaction locks the whole payout on-chain. If a valid signed Pyth
+              proof at or beyond your line is posted by the grace deadline, the program pays the
+              buyer in that instruction.
             </p>
             <div className={styles.ctas}>
               <Link className="btn btn-primary btn-lg" href="/cover">
@@ -128,9 +129,10 @@ export default function Home() {
               Cheap for a night. Expensive for a week.
             </h2>
             <p className={styles.body}>
-              The chance of liquidation is free to see before you buy, and the price follows it
-              honestly. Cover is cheap for a short window at moderate leverage and dear for 20x or a
-              week. It is built for the trader covering a night, a weekend or a CPI print.
+              The chance of touching your trigger is free to see before you buy, and the price
+              follows it honestly. Cover is cheap for a short window at moderate leverage and dear
+              for 20x or a week. It is built for the trader covering a night, a weekend or a CPI
+              print.
             </p>
           </div>
           <PricingChart />
