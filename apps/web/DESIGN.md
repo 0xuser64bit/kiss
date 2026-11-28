@@ -477,6 +477,12 @@ oracle is not Pyth, only published Pyth prices count, and an unproven touch expi
 deadline. Three numbered columns on hairlines, then one link to the full limits. It replaces a
 generic feature grid; the FAQ keeps only the questions that are not already answered on the page.
 
+### The close
+The page's one red field carries the three moments cover is for — overnight, the weekend, the CPI
+print — then the one action and the promise in plain words: fully collateralized, signed quotes, a
+Pyth proof anyone can post. The oversized lips give the wordmark's small kiss when the action is
+pointed at or focused. Reduced motion keeps the mark still.
+
 ### The latest touch line
 The ticket's newest proof is a compact pill. On the landing page it reads as a ledger line: a green
 filled-square **Paid** status, the signed Pyth price and its UTC publish time, the payout to the buyer,

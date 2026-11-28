@@ -179,6 +179,9 @@ export default function Home() {
             Get covered
             <ArrowIcon />
           </Link>
+          <p className={styles.closeNote}>
+            Fully collateralized. Signed quotes. A Pyth proof anyone can post.
+          </p>
           <KissMark size={420} className={styles.closeMark} />
         </div>
       </section>
