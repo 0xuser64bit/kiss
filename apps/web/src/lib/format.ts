@@ -19,6 +19,15 @@ export function usdc(units: bigint, full = false): string {
 }
 
 /** A USD price with the decimals its size calls for: $124.38, $84,790.12, $0.004123. */
+/** A URL's host, or the raw string when the configured maker URL isn't one. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
 export function price(value: number): string {
   if (!Number.isFinite(value)) return '–';
   const decimals = value >= 1 ? 2 : 6;
