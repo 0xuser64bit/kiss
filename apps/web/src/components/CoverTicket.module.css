@@ -688,7 +688,13 @@
   .market {
     flex: 1;
     min-width: 0;
-    padding: var(--space-2) var(--space-3);
+    padding: var(--space-2);
+  }
+
+  /* Three tickers share a phone's width, so the price scales with it: a six-figure price in
+     full is wider than a third of 320 px. The ticket and ladder still show it at full size. */
+  .marketPrice {
+    font-size: clamp(0.75rem, 3.8vw, 1rem);
   }
 
   .marketMeta {
