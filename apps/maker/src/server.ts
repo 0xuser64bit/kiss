@@ -33,6 +33,11 @@ export interface MakerDeps {
   /** The maker's last-read free balance, or undefined before the first read. */
   free: () => bigint | undefined;
   priceSource: string;
+  /**
+   * The age of the last Hermes update in ms, when this maker streams Hermes: null before the
+   * first update. Absent (with `priceSource: 'push-feed'`) when the maker runs keyless.
+   */
+  hermesAgeMs?: () => number | null;
   feeds: readonly string[];
   allowedOrigins: readonly string[];
   rateLimit: { burst: number; perSecond: number };
@@ -157,6 +162,7 @@ export function createMakerServer(deps: MakerDeps): Server {
         free: free === undefined ? null : formatUsdc(free),
         priceAgeMs: Number.isFinite(priceAgeMs) ? priceAgeMs : null,
         priceSource: deps.priceSource,
+        ...(deps.hermesAgeMs ? { hermesAgeMs: deps.hermesAgeMs() } : {}),
         clockLagSecs,
         version: API_VERSION,
       },

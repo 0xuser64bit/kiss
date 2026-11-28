@@ -9,15 +9,12 @@ import {
   decodeConfig,
   decodeMaker,
   FEEDS,
-  type Hermes,
   makerPda,
   type PriceTick,
-  readPushFeeds,
-  streamHermes,
-  watchPushFeeds,
 } from '@kiss/sdk';
 import { ed25519Signer, env, envList, envNumber, logger, readKeypair } from '@kiss/sdk/node';
 import { Connection, PublicKey } from '@solana/web3.js';
+import { createPriceSource } from './price-source.ts';
 import { createMakerServer } from './server.ts';
 
 // RPC URLs can hold a provider's key, and error messages quote them.
@@ -55,49 +52,33 @@ const policy = {
 };
 checkPolicy(policy);
 
-// Prices: Hermes when there is an API key, else the keyless mainnet push feeds.
-const latest = new Map<string, PriceTick>();
+// Prices: Hermes as the primary when there is an API key, with the keyless mainnet push feeds
+// always running beside it as the fallback (PROTOCOL.md §8): the newer tick per feed wins, so a
+// dead or refused stream degrades prices to ~5 s instead of stopping quotes.
 const ewma = new Map(feeds.map((id) => [id, ewmaTracker(fixedSigma[id] ?? 0.65)]));
-const onTick = (tick: PriceTick) => {
-  const previous = latest.get(tick.feedId);
-  if (previous && previous.publishTime > tick.publishTime) return;
-  latest.set(tick.feedId, tick);
-  ewma.get(tick.feedId)?.onPrice(Number(tick.price) * 10 ** tick.expo, tick.publishTime);
-};
 const apiKey = process.env.PYTH_API_KEY?.trim();
 const sourceSetting = env('MAKER_PRICE_SOURCE', 'auto');
 const useHermes = sourceSetting === 'hermes' || (sourceSetting === 'auto' && Boolean(apiKey));
-const abort = new AbortController();
-if (useHermes) {
-  if (!apiKey) throw new Error('MAKER_PRICE_SOURCE=hermes needs PYTH_API_KEY');
-  const hermes: Hermes = {
-    baseUrl: env('PYTH_HERMES_URL', 'https://pyth.dourolabs.app/hermes'),
-    apiKey,
-  };
-  void streamHermes(
-    hermes,
-    feeds,
-    (u) => u.ticks.forEach(onTick),
-    (e) => log.warn('hermes', { message: e.message }),
-    abort.signal,
-  );
-} else {
-  const priceRpc = new Connection(
-    env('PRICE_RPC_URL', env('MAINNET_RPC_URL', 'https://api.mainnet-beta.solana.com')),
-    'confirmed',
-  );
-  // Each update arrives over a subscription as it lands (~5 s on mainnet); the poll is the fallback.
-  watchPushFeeds(priceRpc, feeds, onTick);
-  const poll = async () => {
-    try {
-      for (const tick of (await readPushFeeds(priceRpc, feeds)).values()) onTick(tick);
-    } catch (e) {
-      log.warn('push_feed', { message: (e as Error).message });
-    }
-  };
-  void poll();
-  setInterval(poll, envNumber('MAKER_PRICE_POLL_MS', 5_000, 250, 60_000)).unref();
-}
+if (sourceSetting === 'hermes' && !apiKey)
+  throw new Error('MAKER_PRICE_SOURCE=hermes needs PYTH_API_KEY');
+const priceRpc = new Connection(
+  env('PRICE_RPC_URL', env('MAINNET_RPC_URL', 'https://api.mainnet-beta.solana.com')),
+  'confirmed',
+);
+const pushPollMs = envNumber('MAKER_PRICE_POLL_MS', 5_000, 250, 60_000);
+const priceSource = createPriceSource({
+  feeds,
+  hermes: useHermes
+    ? { baseUrl: env('PYTH_HERMES_URL', 'https://pyth.dourolabs.app/hermes'), apiKey: apiKey ?? '' }
+    : undefined,
+  push: { connection: priceRpc, pollMs: pushPollMs },
+  // Maker B: the EWMA now, reverting to its fixed σ over the cover's horizon (PRICING.md §5).
+  observe: (tick: PriceTick) =>
+    ewma.get(tick.feedId)?.onPrice(Number(tick.price) * 10 ** tick.expo, tick.publishTime),
+  log,
+});
+void priceSource.pollPush();
+setInterval(() => void priceSource.pollPush(), pushPollMs).unref();
 
 // The maker's free balance, for /health and the capital check; the Config's start delay, which the
 // window and clock-lag checks use; and the cluster clock's offset from this machine's, which quotes
@@ -132,8 +113,7 @@ const server = createMakerServer({
   deployment,
   policy,
   ttlSecs: envNumber('MAKER_QUOTE_TTL_SECS', 10, 2, 60),
-  price: (id) => latest.get(id),
-  // Maker B: the EWMA now, reverting to its fixed σ over the cover's horizon (PRICING.md §5).
+  price: (id) => priceSource.price(id),
   sigma: (id, t) => {
     const long = fixedSigma[id];
     const now = ewma.get(id)?.sigma();
@@ -142,6 +122,7 @@ const server = createMakerServer({
   },
   free: () => free,
   priceSource: useHermes ? 'hermes' : 'push-feed',
+  ...(useHermes ? { hermesAgeMs: () => priceSource.hermesAgeMs() ?? null } : {}),
   feeds,
   allowedOrigins: envList('MAKER_ALLOWED_ORIGINS', 'http://localhost:3000'),
   rateLimit: { burst: 10, perSecond: 1 },
@@ -160,7 +141,7 @@ server.listen(port, () =>
   }),
 );
 const stop = () => {
-  abort.abort();
+  priceSource.stop();
   server.close(() => process.exit(0));
 };
 process.on('SIGTERM', stop);

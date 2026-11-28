@@ -235,6 +235,23 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
     expect((await fetch(`${stale.base}/health`)).status).toBe(503);
   });
 
+  it('reports the age of the last Hermes update, and omits it when keyless', async () => {
+    const keyless = await start();
+    const keylessBody = (await (await fetch(`${keyless.base}/health`)).json()) as Record<
+      string,
+      unknown
+    >;
+    expect(keylessBody).not.toHaveProperty('hermesAgeMs');
+    let age: number | null = null;
+    const withHermes = await start({ hermesAgeMs: () => age });
+    const base = withHermes.base;
+    const before = (await (await fetch(`${base}/health`)).json()) as Record<string, unknown>;
+    expect(before.hermesAgeMs).toBeNull();
+    age = 409;
+    const after = (await (await fetch(`${base}/health`)).json()) as Record<string, unknown>;
+    expect(after.hermesAgeMs).toBe(409);
+  });
+
   it('stops quoting, and reports 503, while the cluster clock lags more than the start delay', async () => {
     const { base, quote } = await start({ chainNow: () => NOW - 4 });
     const health = await fetch(`${base}/health`);

@@ -638,12 +638,15 @@ strings.
 **`GET /health`.** Returns 200:
 
 ```json
-{ "ok": true, "maker": "<base58>", "name": "A", "feeds": ["0xef0d…"], "free": "250.000000", "priceAgeMs": 412, "priceSource": "hermes", "clockLagSecs": 0, "version": "1" }
+{ "ok": true, "maker": "<base58>", "name": "A", "feeds": ["0xef0d…"], "free": "250.000000", "priceAgeMs": 412, "priceSource": "hermes", "hermesAgeMs": 409, "clockLagSecs": 0, "version": "1" }
 ```
 
 It returns 503 if any feed's price is older than `MAKER_MAX_PRICE_AGE_SECS` (default 10 s), the
 free balance hasn't been read yet, or the cluster clock lags by more than the start delay. `priceSource` is `hermes` (API key, ~400 ms) or `push-feed`
-(the keyless mainnet push feeds, ~5 s).
+(the keyless mainnet push feeds, ~5 s). With a key the push feeds still run beside Hermes: the
+newer tick per feed wins, so a dead or refused Hermes stream degrades prices to ~5 s old instead
+of stopping quotes. `hermesAgeMs`, the age of the last Hermes update, reports that degradation:
+`null` before the first update, absent when the maker runs keyless.
 
 **`POST /quote`.** Request, body ≤ 4 KB:
 

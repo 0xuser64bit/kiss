@@ -36,7 +36,7 @@ flowchart LR
   RH -- "push feeds" --> PF
   RH -- "getMultipleAccounts" --> J
   W -- "fill tx" --> WA -- "sign" --> P
-  MA & MB -- "prices: Hermes or push feeds" --> H & PF
+  MA & MB -- "prices: Hermes, with the push feeds as the fallback" --> H & PF
   K -- "stream (with a key)" --> H
   K -- "post update" --> R
   K -- "or prove with the cluster's push-feed account" --> P
