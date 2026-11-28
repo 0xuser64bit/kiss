@@ -445,6 +445,14 @@ red bar. The readout beside it holds the big chance, the model's premium for 100
 action. The table's caption supplies the same terms to a screen reader; no live region announces
 the price every two seconds.
 
+### The life of a cover strip
+Four numbered moments on one continuous rule: set the line, makers quote, escrow first, touched or
+not. Each carries a small mechanism diagram, never a made-up live price: the trigger and window
+bracket, two signed quotes with the chosen one in red, premium plus collateral equalling the whole
+payout in the vault, and the two statuses a cover can reach. The line turns red only at the final
+moment. At tablet width the strip is two by two; on a phone it becomes a vertical timeline with the
+numbers sitting on the rule.
+
 ### The latest touch line
 The ticket's newest proof is a compact pill. On the landing page it reads as a ledger line: a green
 filled-square **Paid** status, the signed Pyth price and its UTC publish time, the payout to the buyer,

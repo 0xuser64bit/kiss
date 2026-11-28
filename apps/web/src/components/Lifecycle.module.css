@@ -1,0 +1,406 @@
+/* The life of a cover: one strip, four diagrams, one continuous line. The diagrams are mechanism
+   illustrations, not live quotes or prices. */
+.lifecycle {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--rung);
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  min-width: 0;
+  padding-top: var(--space-6);
+}
+
+.step::before {
+  content: "";
+  position: absolute;
+  top: 13px;
+  right: calc(var(--space-5) * -1);
+  left: 0;
+  height: 1px;
+  background: var(--rung-strong);
+}
+
+.step:last-child::before {
+  right: 0;
+  background: linear-gradient(90deg, var(--rung-strong), var(--accent));
+}
+
+.number {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid var(--rung-strong);
+  border-radius: 1px;
+  background: var(--ground);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.step:last-child .number {
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.diagram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 116px;
+  margin-bottom: var(--space-4);
+  overflow: hidden;
+  border: 1px solid var(--rung);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+}
+
+.copy {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.copy h3 {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.copy p {
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+
+/* 01 — the line and the window. */
+.line {
+  position: relative;
+  width: 100%;
+  max-width: 190px;
+  height: 96px;
+  margin-inline: auto;
+}
+
+.line::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 12px;
+  width: 1px;
+  background: var(--rung-strong);
+}
+
+.lineSpot,
+.lineTrigger,
+.lineLiquidation {
+  position: absolute;
+  left: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lineSpot {
+  top: 8px;
+  color: var(--ink-2);
+}
+
+.lineTrigger {
+  top: 58px;
+  color: var(--accent-ink);
+}
+
+.lineLiquidation {
+  top: 80px;
+}
+
+.lineSpot::before,
+.lineTrigger::before,
+.lineLiquidation::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -21px;
+  width: 9px;
+  height: 1px;
+  background: currentColor;
+  transform: translateY(-50%);
+}
+
+.lineTrigger::before {
+  width: 32px;
+  background: var(--accent);
+}
+
+.lineTrigger::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -23px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: translateY(-50%);
+}
+
+.lineBracket {
+  position: absolute;
+  top: 12px;
+  right: 18px;
+  bottom: 12px;
+  width: 8px;
+  border-top: 1px solid var(--ink-3);
+  border-right: 1px solid var(--ink-3);
+  border-bottom: 1px solid var(--ink-3);
+  opacity: 0.5;
+}
+
+.lineWindow {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  padding: 2px 4px;
+  background: var(--ground-2);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 0.5625rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transform: translate(50%, -50%) rotate(-90deg);
+}
+
+/* 02 — the quote race. */
+.quotes {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: 205px;
+  margin-inline: auto;
+}
+
+.quoteSlip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--rung);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+}
+
+.quoteSlip b {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.quoteSlip[data-best] {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.quoteSlip[data-best] b {
+  color: var(--ink);
+}
+
+.quoteSlip em {
+  padding: 2px 5px;
+  border-radius: 2px;
+  background: var(--accent-fill);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 0.5625rem;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.quoteCheck {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: 0.625rem;
+}
+
+.quoteCheck svg {
+  color: var(--ink-2);
+}
+
+/* 03 — the invariant at the fill. */
+.escrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  gap: 4px 12px;
+  width: 100%;
+  max-width: 210px;
+  margin-inline: auto;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+}
+
+.escrow .escrowOp {
+  color: var(--accent);
+  font-weight: 500;
+  text-align: right;
+}
+
+.escrowVault {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--accent-line);
+  border-radius: var(--radius-sm);
+  background: var(--accent-wash);
+  color: var(--accent-ink);
+}
+
+.escrowVault strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.armed {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-top: 2px;
+}
+
+/* 04 — the only two outcomes. */
+.outcomes {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 235px;
+  margin-inline: auto;
+  color: var(--ink-3);
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+}
+
+.outcome {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.outcome .status {
+  font-family: var(--font-sans);
+  font-size: 0.5625rem;
+}
+
+.touch {
+  color: var(--accent);
+}
+
+.noTouch {
+  width: 9px;
+  height: 9px;
+  margin-left: 4px;
+  border: 1px dashed var(--ink-3);
+  border-radius: 1px;
+}
+
+.outcomePaid {
+  color: var(--ok);
+}
+
+.outcomeReturned {
+  color: var(--ink-2);
+}
+
+.oneTransition {
+  color: var(--ink-3);
+  font-size: 0.5625rem;
+  text-align: right;
+}
+
+@media (max-width: 1100px) {
+  .lifecycle {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: var(--space-7);
+  }
+
+  .step:nth-child(2)::before {
+    right: 0;
+  }
+
+  .diagram {
+    max-width: 360px;
+  }
+}
+
+@media (max-width: 640px) {
+  .lifecycle {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-bottom: 0;
+  }
+
+  .step {
+    padding: var(--space-5) 0 var(--space-5) 40px;
+    border-left: 1px solid var(--rung-strong);
+  }
+
+  .step:first-child {
+    padding-top: 0;
+  }
+
+  .step + .step {
+    padding-left: 40px;
+  }
+
+  .step::before {
+    display: none;
+  }
+
+  .number {
+    top: var(--space-5);
+    left: -14px;
+    background: var(--ground);
+  }
+
+  .step:first-child .number {
+    top: 0;
+  }
+
+  .step:last-child {
+    padding-bottom: 0;
+    border-left-color: var(--accent-line);
+  }
+
+  .diagram {
+    height: 112px;
+  }
+
+  .copy h3 {
+    font-size: var(--text-lg);
+  }
+}

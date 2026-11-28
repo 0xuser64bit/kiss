@@ -637,73 +637,6 @@
   margin-left: auto;
 }
 
-/* The steps. */
-.steps {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-5);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: none;
-}
-
-.steps li {
-  position: relative;
-  display: grid;
-  align-content: start;
-  gap: var(--space-3);
-  padding-top: var(--space-6);
-}
-
-/* The rule the four steps hang from, red up to the touch. */
-.steps li::before {
-  content: "";
-  position: absolute;
-  top: 13px;
-  right: calc(var(--space-5) * -1);
-  left: 0;
-  height: 1px;
-  background: var(--rung-strong);
-}
-
-.steps li:last-child::before {
-  right: 0;
-  background: linear-gradient(90deg, var(--rung-strong), var(--accent));
-}
-
-.stepIndex {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  place-items: center;
-  width: 27px;
-  height: 27px;
-  border: 1px solid var(--rung-strong);
-  border-radius: 50%;
-  background: var(--ground);
-  color: var(--ink-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-}
-
-.steps li:last-child .stepIndex {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.steps h3 {
-  font-size: var(--text-xl);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.steps p {
-  color: var(--ink-2);
-  line-height: 1.6;
-}
-
 /* The vault. */
 .equation {
   display: flex;
@@ -950,14 +883,9 @@
     margin-bottom: var(--space-6);
   }
 
-  .steps,
   .reasons {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: var(--space-6);
-  }
-
-  .steps li:nth-child(2)::before {
-    right: 0;
   }
 }
 
@@ -1054,13 +982,8 @@
     margin-left: 0;
   }
 
-  .steps,
   .reasons {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .steps li::before {
-    right: 0;
   }
 
   .equation {

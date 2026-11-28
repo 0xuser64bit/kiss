@@ -5,6 +5,7 @@ import { ArrowIcon } from '@/components/Icons';
 import { LiveProof, RiskInstrument, VaultLive } from '@/components/Landing';
 import styles from '@/components/Landing.module.css';
 import { LatestTouch } from '@/components/LatestTouch';
+import { Lifecycle } from '@/components/Lifecycle';
 import { CLUSTER } from '@/lib/config';
 import { percent, usdc } from '@/lib/format';
 
@@ -20,29 +21,14 @@ const POSITIONS = [
   ['20x long', 191],
 ] as const;
 
-const STEPS = [
-  {
-    title: 'Pick a trigger',
-    body: 'Kiss reads your Jupiter Perps position from mainnet and sets the trigger 0.5% before its liquidation price. Or choose any price and side.',
-  },
-  {
-    title: 'Makers race',
-    body: 'Competing makers answer with signed quotes within a second. Your browser checks every signature and term before it shows you a premium.',
-  },
-  {
-    title: 'One transaction',
-    body: 'The program verifies the quote on-chain, takes your premium and locks the maker’s side. The whole payout sits in the vault before the cover exists.',
-  },
-  {
-    title: 'Touched, or not',
-    body: 'If Pyth prints at your trigger inside the window, anyone can prove it and you’re paid in that instruction. If not, the escrow goes back to the maker.',
-  },
-];
-
 const FAQ = [
   [
     'Is this insurance?',
     'No. A cover is a fully collateralized binary contract: it pays a fixed amount of USDC if Pyth’s price touches your trigger during the window. There are no claims and no assessors; a signed price decides.',
+  ],
+  [
+    'Is this a prediction market?',
+    'The mechanism is a two-sided binary contract on a price event, with a fixed payout and verifiable resolution. Kiss points it at a trader’s own liquidation risk, so the terms are your trigger, window and payout — not a list of strikes.',
   ],
   [
     'What if nobody proves the touch?',
@@ -120,69 +106,14 @@ export default function Home() {
         <div className="frame">
           <div className={styles.sectionHead}>
             <h2 id="how-title" className={styles.title}>
-              From trigger to payout
+              The life of a cover
             </h2>
             <p className={styles.body}>
-              One cover per trade: your trigger, your window, your payout. Nothing is pooled.
+              From a line on a chart to USDC in a wallet: your trigger, your window, your payout.
+              Nothing is pooled.
             </p>
           </div>
-          <ol className={styles.steps}>
-            {STEPS.map((s, i) => (
-              <li key={s.title}>
-                <span className={styles.stepIndex} aria-hidden="true">
-                  {i + 1}
-                </span>
-                <h3>{s.title}</h3>
-                <p>{s.body}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section id="market" className={styles.section} aria-labelledby="market-title">
-        <div className={`frame ${styles.split}`}>
-          <div className={styles.sectionHead}>
-            <h2 id="market-title" className={styles.title}>
-              A cover is a market with two sides and no middle.
-            </h2>
-            <p className={styles.body}>
-              One price, one window: the buyer pays a premium for a fixed payout if Pyth touches
-              their trigger; a maker sells it, with the whole payout locked at the fill. Not a list
-              of strikes — any price at two decimals, any window from ten minutes to seven days,
-              each priced by competing makers. And settlement is not one exchange’s candle or a
-              committee: a signed Pyth update from inside the window, posted by anyone, settles it
-              in the same instruction.
-            </p>
-          </div>
-          <div className={styles.faq}>
-            <details>
-              <summary>Read as a prediction market</summary>
-              <p>
-                A cover is a binary contract on a price event, so the mechanism is a prediction
-                market’s: two sides, a fixed payout, a verifiable resolution. Kiss points it at
-                traders covering liquidation risk, so the terms follow the trade — your trigger,
-                your window — instead of a strike list.
-              </p>
-            </details>
-            <details>
-              <summary>What resolution doesn’t depend on</summary>
-              <p>
-                Not one venue’s candles, which can be pushed on in the last seconds; not a committee
-                that votes. A 3-of-5 Pyth signer quorum publishes the price, the program checks it
-                against the cover’s own window, feed and confidence limit, and anyone can re-run the
-                same check.
-              </p>
-            </details>
-            <details>
-              <summary>Why every payout is escrowed first</summary>
-              <p>
-                Pooled prediction books can owe more than they hold; a book with zero leverage never
-                can. Kiss escrows the full payout before the cover exists, so there is no pool to
-                drain and no bad debt to socialize.
-              </p>
-            </details>
-          </div>
+          <Lifecycle />
         </div>
       </section>
 
