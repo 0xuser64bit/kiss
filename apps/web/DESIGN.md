@@ -462,6 +462,15 @@ unattributed amount in Rung Strong. The segments scale with transforms; the lege
 accessible name carry the values. On a phone the equation becomes a three-row ledger, with the red
 operators moved into the row labels.
 
+### The pricing surface
+The landing pricing table becomes a log-scale SVG chart: leverage across the bottom, premium for
+100 USDC up the side, one curve per window. The chosen window is the one red curve and wash; a
+vertical cursor and a point follow the native leverage slider. Four buttons below are both the
+legend and the accessible readout for that leverage: window, chance and premium. Every number is
+computed by `packages/pricing`, including the rounded trigger, the makers' default markup and the
+0.2% floor. The chart has its own compact geometry on a phone, with fewer ticks and larger type,
+rather than shrinking a desktop chart into illegibility.
+
 ### The latest touch line
 The ticket's newest proof is a compact pill. On the landing page it reads as a ledger line: a green
 filled-square **Paid** status, the signed Pyth price and its UTC publish time, the payout to the buyer,

@@ -1,4 +1,3 @@
-import { askFor, DEFAULT_POLICY, premiumFor, touchProbability } from '@kiss/pricing';
 import Link from 'next/link';
 import { KissMark } from '@/components/Brand';
 import { ArrowIcon } from '@/components/Icons';
@@ -6,20 +5,8 @@ import { LiveProof, RiskInstrument, VaultLive } from '@/components/Landing';
 import styles from '@/components/Landing.module.css';
 import { LatestTouch } from '@/components/LatestTouch';
 import { Lifecycle } from '@/components/Lifecycle';
+import { PricingChart } from '@/components/PricingChart';
 import { CLUSTER } from '@/lib/config';
-import { percent, usdc } from '@/lib/format';
-
-const HORIZONS = [
-  ['1 hour', 3_600],
-  ['24 hours', 86_400],
-  ['3 days', 259_200],
-  ['7 days', 604_800],
-] as const;
-const POSITIONS = [
-  ['5x long', 162],
-  ['10x long', 182],
-  ['20x long', 191],
-] as const;
 
 const FAQ = [
   [
@@ -151,52 +138,7 @@ export default function Home() {
               week. It is built for the trader covering a night, a weekend or a CPI print.
             </p>
           </div>
-          <div className={styles.tableWrap}>
-            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling table must be reachable by keyboard (WCAG 2.1.1) */}
-            <section className={styles.scroller} tabIndex={0} aria-label="Pricing table">
-              <table className={styles.table}>
-                <caption className="visually-hidden">
-                  Chance of touching the liquidation price, and the premium for 100 USDC of cover
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">SOL long at $200</th>
-                    {HORIZONS.map(([label]) => (
-                      <th key={label} scope="col">
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {POSITIONS.map(([label, trigger]) => (
-                    <tr key={label}>
-                      <th scope="row">
-                        {label}
-                        <span>trigger ${trigger}</span>
-                      </th>
-                      {HORIZONS.map(([h, secs]) => {
-                        const p = touchProbability(200, trigger, 0.6, secs, 'down');
-                        return (
-                          <td key={h}>
-                            <span className="mono">{percent(p)}</span>
-                            <span className="mono">
-                              {usdc(premiumFor(100_000_000n, askFor(p, DEFAULT_POLICY)))}
-                            </span>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
-            <p className="source">
-              Each cell: the chance of a touch, then the premium for 100 USDC of cover. Model: exact
-              first-passage probability, σ 60%, no drift, the makers’ default markup. Not a
-              forecast; the makers’ signed quotes are the real prices.
-            </p>
-          </div>
+          <PricingChart />
         </div>
       </section>
 

@@ -1,0 +1,296 @@
+/* The premium surface: a log-scale chart and four model readouts for the chosen leverage. */
+.pricingChart {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--rung);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--lift);
+}
+
+.chartHead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.chartTerms {
+  display: grid;
+  gap: 2px;
+}
+
+.chartTerms p:first-child {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+
+.chartTerms p:last-child {
+  color: var(--ink);
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.chartTerms .mono {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.leverageControl {
+  display: grid;
+  gap: 6px;
+  width: min(210px, 42%);
+}
+
+.leverageLabel {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.leverageLabel output {
+  color: var(--ink);
+  font-size: var(--text-md);
+}
+
+.range {
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 1px;
+  background: linear-gradient(
+    to right,
+    var(--accent) 0 var(--range-progress),
+    var(--rung-strong) var(--range-progress) 100%
+  );
+}
+
+.range::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  appearance: none;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.range::-moz-range-track {
+  height: 3px;
+  border-radius: 1px;
+  background: var(--rung-strong);
+}
+
+.range::-moz-range-progress {
+  height: 3px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.range::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--ground);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.range:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 1px;
+}
+
+.plot {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rung);
+}
+
+.axisNote {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.axisNote span {
+  color: var(--ink-3);
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.grid {
+  stroke: var(--rung);
+  stroke-width: 1;
+}
+
+.axis {
+  fill: var(--ink-3);
+  font-size: 10px;
+}
+
+.area {
+  fill: var(--accent-wash);
+  stroke: none;
+}
+
+.curve {
+  fill: none;
+  stroke: var(--bar);
+  stroke-width: 1.5;
+  opacity: 0.55;
+}
+
+.curve[data-selected] {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  opacity: 1;
+}
+
+.cursor {
+  stroke: var(--accent-line);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.pointRing {
+  fill: var(--ground);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.pointCore {
+  fill: var(--accent);
+}
+
+.tooltip rect {
+  fill: var(--panel-2);
+  stroke: var(--accent-line);
+  stroke-width: 1;
+}
+
+.tooltipText {
+  fill: var(--ink);
+  font-size: 10px;
+  text-anchor: middle;
+}
+
+.windows {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.window {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--rung);
+  border-radius: var(--radius);
+  background: var(--ground-2);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 160ms var(--ease),
+    background 160ms var(--ease);
+}
+
+.window:hover {
+  border-color: var(--rung-strong);
+  background: var(--panel-2);
+}
+
+.window[aria-pressed="true"] {
+  border-color: var(--accent-line);
+  background: var(--accent-wash);
+}
+
+.windowTop {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--ink-3);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+
+.windowTop b {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.window[aria-pressed="true"] .windowTop b,
+.window[aria-pressed="true"] .windowTop span {
+  color: var(--accent-ink);
+}
+
+.windowPrice {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+}
+
+.windowPrice small {
+  color: var(--ink-3);
+  font-family: var(--font-sans);
+  font-size: var(--text-2xs);
+  font-weight: 400;
+}
+
+@media (max-width: 640px) {
+  .pricingChart {
+    padding: var(--space-4);
+  }
+
+  .chartHead {
+    align-items: start;
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+
+  .leverageControl {
+    width: 100%;
+  }
+
+  .axis,
+  .tooltipText {
+    font-size: 11px;
+  }
+
+  .windows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .windowTop {
+    white-space: normal;
+  }
+}

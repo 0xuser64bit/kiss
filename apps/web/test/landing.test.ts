@@ -105,4 +105,17 @@ describe('pricingPoint', () => {
       }
     }
   });
+
+  it('costs more as leverage and time add ways to touch', () => {
+    for (const seconds of [3_600, 604_800]) {
+      expect(pricingPoint(200, 20, seconds, 0.6).premium).toBeGreaterThan(
+        pricingPoint(200, 3, seconds, 0.6).premium,
+      );
+    }
+    for (const leverage of [3, 10, 20]) {
+      expect(pricingPoint(200, leverage, 604_800, 0.6).premium).toBeGreaterThan(
+        pricingPoint(200, leverage, 3_600, 0.6).premium,
+      );
+    }
+  });
 });
