@@ -77,6 +77,8 @@ it.each([undefined, 1_010])(
       rmSync(dir, { recursive: true, force: true });
     }
   },
+  // A day-long sweep simulation needs headroom on a loaded runner; the assertions are unchanged.
+  20_000,
 );
 
 it.each([

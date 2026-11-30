@@ -19,6 +19,7 @@ export function Footer() {
         <nav aria-label="Product" className={styles.col}>
           <h2>Product</h2>
           <Link href="/cover">Get covered</Link>
+          <Link href="/risk">Risk report</Link>
           <Link href="/covers">My covers</Link>
           <Link href="/makers">Makers and the vault</Link>
           <Link href="/how">How it works</Link>
