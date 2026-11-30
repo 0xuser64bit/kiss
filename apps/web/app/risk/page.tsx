@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { KissMark } from '@/components/Brand';
 import { ArrowIcon } from '@/components/Icons';
 import styles from '@/components/RiskReport.module.css';
+import { Watchlist } from '@/components/Watchlist';
 
 export default function RiskIndex() {
   const router = useRouter();
@@ -49,6 +50,7 @@ export default function RiskIndex() {
           </button>
         </form>
       </section>
+      <Watchlist />
     </div>
   );
 }

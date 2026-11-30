@@ -13,6 +13,7 @@ import { KissMark } from './Brand';
 import { ArrowIcon, CopyIcon } from './Icons';
 import styles from './RiskReport.module.css';
 import { LiveServiceStatus } from './ServiceStatus';
+import { Watchlist } from './Watchlist';
 
 const VENUE = { jupiter: 'Jupiter Perps', phoenix: 'Phoenix Perps' } as const;
 
@@ -192,6 +193,7 @@ export function RiskReport({ wallet }: { wallet: string }) {
           </section>
         </>
       )}
+      <Watchlist current={wallet} />
     </div>
   );
 }
