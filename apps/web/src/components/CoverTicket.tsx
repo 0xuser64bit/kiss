@@ -45,6 +45,7 @@ import { confidence, distance, hostOf, percent, price, short, usdc } from '@/lib
 import { useChainNow, usePoll, useUsdcBalance } from '@/lib/hooks';
 import { payoutChoices } from '@/lib/payout';
 import { type PriceReference, priceReference } from '@/lib/price-reference';
+import { type CoverRecipe, coverRecipes } from '@/lib/recipes';
 import { readConnection } from '@/lib/rpc';
 import { choseTerms, type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
 import { KissLoader, KissMark } from './Brand';
@@ -171,6 +172,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const [asking, setAsking] = useState<{ answered: number; total: number } | null>(null);
   const [purchase, setPurchase] = useState<Purchase>({ state: 'idle' });
   const buying = useRef(false);
+  const autoAsk = useRef(false);
 
   const position = positions.data?.positions.find((p) => p.address === positionAddress);
   const spot = prices.data?.[market];
@@ -300,6 +302,13 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             : 'ready';
   const startDelay = config.data?.startDelaySecs;
   const availability = buyingAvailability(health.data, programState, health.loading);
+  const recipes = coverRecipes({
+    market,
+    side: direction === 'down' ? 'long' : 'short',
+    spot: spot?.price ?? 0,
+    liquidation,
+    payout: payoutError ? '100' : payoutInput,
+  });
 
   const canAsk =
     availability.canBuy &&
@@ -412,6 +421,25 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
     windowSecs,
     names,
   ]);
+
+  // A recipe fills the ticket, then asks once the new terms have landed in state.
+  const applyRecipe = (recipe: CoverRecipe) => {
+    linked.current = true;
+    setMode(liquidation === undefined ? 'manual' : 'position');
+    setMarket(recipe.market);
+    setDirection(recipe.direction);
+    setTriggerInput(recipe.trigger.toFixed(2));
+    setWindowKey(recipe.windowKey);
+    setPayoutInput(recipe.payout);
+    setPurchase({ state: 'idle' });
+    autoAsk.current = true;
+  };
+
+  useEffect(() => {
+    if (!autoAsk.current || !walletKey || !canAsk) return;
+    autoAsk.current = false;
+    void ask();
+  }, [ask, canAsk, walletKey]);
 
   const buy = useCallback(
     async (offer: Offer) => {
@@ -537,6 +565,27 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
               Model: σ {Math.round(sigma * 100)}%, no drift. A model, not a prediction.
             </p>
           </header>
+
+          {spot && triggerValid ? (
+            <fieldset className={styles.recipes}>
+              <legend className="visually-hidden">Quick covers</legend>
+              {recipes.map((recipe) => (
+                <button
+                  key={recipe.id}
+                  type="button"
+                  className={styles.recipe}
+                  onClick={() => applyRecipe(recipe)}
+                >
+                  <b>{recipe.label}</b>
+                  <span className="mono">{recipe.detail}</span>
+                </button>
+              ))}
+              <span className={styles.recipeNote}>
+                Uses {liquidation ? 'your liquidation price' : 'this trigger'} · you approve the
+                quote
+              </span>
+            </fieldset>
+          ) : null}
 
           {CLUSTER !== 'mainnet' ? (
             <button type="button" className={styles.demo} disabled={!spot} onClick={demo}>
