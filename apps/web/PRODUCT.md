@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Primary: a perps trader with a live leveraged position** (3–10x on Jupiter or Phoenix Perps)
+- **Primary: a perps trader with a live leveraged position** (3–10x on Jupiter, Phoenix or Hyperliquid Perps)
   who wants to cover a specific window: overnight, a weekend, an FOMC or CPI print. They arrive
   with a wallet, want to know how likely their liquidation is, and may buy cover in one
   transaction. The first screen serves this person first: the landing page, whose live instrument
@@ -57,8 +57,12 @@ cover that no maker can default on and anyone can resolve.
   venue liquidation; the UI says so beside the number.
 - Probabilities come from a zero-drift first-passage model with a stated σ; they are labelled as a
   model, never as a forecast.
+- Public surfaces: `/risk` reads any wallet's positions and shows liquidation distance and touch
+  chance; the watchlist is saved only in `localStorage`; the ticket offers quick cover recipes and a
+  model reference beside each signed quote; buying stops when no maker can quote. Terms, privacy,
+  risk disclosure and a stop-versus-cover comparison are served with the app.
 - Out of scope (docs/ROADMAP.md): AMM, pool, perps engine, leverage on covers, a secondary market,
-  event markets, tokens, notifications, a mobile app.
+  event markets, tokens, server-side notifications, a mobile app.
 - Secrets (Pyth API key, mainnet RPC) stay in server route handlers.
 
 ## Brand Commitments
