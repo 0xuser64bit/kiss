@@ -561,6 +561,7 @@
   grid-template-areas:
     "name premium buy"
     "note premium buy"
+    "reference reference reference"
     "bar bar bar";
   align-items: center;
   gap: 0 var(--space-3);
@@ -625,6 +626,17 @@
 
 .offer[data-empty] .offerNote {
   padding-bottom: 0;
+}
+
+/* The model reference sits under a quote, separate from what the maker actually signed. */
+.offerReference {
+  grid-area: reference;
+  margin-top: 6px;
+  padding: 6px 0 10px;
+  border-top: 1px solid var(--rung);
+  color: var(--ink-3);
+  font-size: var(--text-2xs);
+  line-height: 1.4;
 }
 
 .offer :global(.btn) {

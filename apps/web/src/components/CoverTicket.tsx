@@ -44,6 +44,7 @@ import {
 import { confidence, distance, hostOf, percent, price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll, useUsdcBalance } from '@/lib/hooks';
 import { payoutChoices } from '@/lib/payout';
+import { type PriceReference, priceReference } from '@/lib/price-reference';
 import { readConnection } from '@/lib/rpc';
 import { choseTerms, type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
 import { KissLoader, KissMark } from './Brand';
@@ -228,6 +229,19 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
     payoutUnits = undefined;
   }
   const payout = payoutChoices(config.data?.maxPayout, MAKER_PAYOUT_CAP_USDC);
+  const priceRefFor = (o: Offer): PriceReference | undefined => {
+    if (!o.verified || !spot) return undefined;
+    const q = o.verified.quote;
+    return priceReference({
+      spot: spot.price,
+      barrier: Number(q.barrier) * 10 ** q.expo,
+      sigma: o.sigma ?? sigma,
+      seconds: Math.max(1, q.windowEnd - now),
+      direction: q.direction,
+      payout: q.payout,
+      premium: q.premium,
+    });
+  };
   const payoutError =
     payoutUnits === undefined
       ? 'Enter an amount in USDC, up to six decimals.'
@@ -686,6 +700,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
               connected={Boolean(walletKey)}
               canAsk={canAsk}
               availability={availability}
+              priceRefFor={priceRefFor}
               loadingProgram={programState === 'loading'}
               asking={asking}
               offers={offers}
@@ -853,6 +868,7 @@ function ActionZone(props: {
   connected: boolean;
   canAsk: boolean;
   availability: Availability;
+  priceRefFor: (offer: Offer) => PriceReference | undefined;
   loadingProgram: boolean;
   asking: { answered: number; total: number } | null;
   offers: Offer[] | undefined;
@@ -943,6 +959,7 @@ function ActionZone(props: {
         <Offers
           offers={props.offers}
           now={props.now}
+          priceRefFor={props.priceRefFor}
           onBuy={props.onBuy}
           onAskAgain={props.onAsk}
         />
@@ -997,6 +1014,7 @@ function ActionZone(props: {
 function Offers(props: {
   offers: Offer[];
   now: number;
+  priceRefFor: (offer: Offer) => PriceReference | undefined;
   onBuy: (offer: Offer) => void;
   onAskAgain: () => void;
 }) {
@@ -1028,6 +1046,7 @@ function Offers(props: {
           const ttl = Math.max(1, quote.validUntil - o.received);
           const expired = left < 0;
           const best = i === firstLive;
+          const ref = props.priceRefFor(o);
           return (
             <li key={o.url} className={styles.offer} data-best={best || undefined}>
               <span className={styles.offerName}>
@@ -1041,6 +1060,12 @@ function Offers(props: {
                 {o.sigma ? `σ ${Math.round(o.sigma * 100)}% · ` : ''}
                 {expired ? 'expired' : `valid ${left}s`}
               </span>
+              {ref ? (
+                <span className={styles.offerReference}>
+                  Reference: model chance {percent(ref.fair)}, default ask{' '}
+                  {usdc(ref.defaultPremium)} USDC — {ref.label}.
+                </span>
+              ) : null}
               <span className={styles.validity} aria-hidden="true">
                 <span style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / ttl))})` }} />
               </span>
