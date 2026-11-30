@@ -73,13 +73,14 @@ real position and sets the trigger just before its liquidation.
 - **Cheap transactions.** Every trader gets a contract with their own trigger and window, not a
   shared market with a few fixed strikes.
 - **The positions are public.** Jupiter Perps custody and position accounts can be read directly,
-  and Phoenix's Hawkeye program answers any wallet's margin and liquidation price on-chain, so
-  Kiss computes your liquidation price from chain.
+  Phoenix's Hawkeye program answers any wallet's margin and liquidation price on-chain, and
+  Hyperliquid's public info API returns its own liquidation price, so Kiss can read a real position
+  from several venues and set the trigger just before it.
 
 ## Architecture
 
 ```
- makers ── signed quotes ──► web app ◄── positions ── Jupiter Perps (mainnet, read-only)
+ makers ── signed quotes ──► web app ◄── positions ── Jupiter · Phoenix · Hyperliquid (read-only)
    │                            │
    │ deposit USDC               │ one tx: Ed25519 verify + fill_quote
    ▼                            ▼
@@ -103,10 +104,17 @@ real position and sets the trigger just before its liquidation.
 | Phoenix | [`packages/phoenix`](packages/phoenix) | Read-only Phoenix Perps positions and liquidation prices, through Hawkeye's on-chain views |
 | Maker | [`apps/maker`](apps/maker) | An RFQ server that prices and signs quotes |
 | Keeper | [`apps/keeper`](apps/keeper) | Proves touches live and from history, settles expiries; a CLI to prove any cover |
-| Web | [`apps/web`](apps/web) | The Next.js app |
+| Web | [`apps/web`](apps/web) | The Next.js app: risk report, cover ticket, maker and ledger surfaces |
 | Scripts | [`scripts`](scripts) | `pnpm ops`, the local stack, end-to-end runs and the smoke test |
 
-The services hold no state: the chain is the database ([ADR 0010](docs/adr/0010-stateless-services.md)).
+The services hold no money state: the chain is the database ([ADR 0010](docs/adr/0010-stateless-services.md)).
+The public [risk report](https://setakiss.vercel.app/risk) reads any wallet's positions without a
+connection; a browser-local watchlist is the only product state Kiss keeps, and it never leaves the
+device. The ticket offers quick cover recipes, shows a model reference beside each signed quote, and
+stops buying honestly when no maker can quote. Plain-language
+[terms](https://setakiss.vercel.app/terms), [privacy](https://setakiss.vercel.app/privacy),
+[risk disclosure](https://setakiss.vercel.app/risk-disclosure) and a
+[stop-versus-cover comparison](https://setakiss.vercel.app/stop-vs-cover) are served with the app.
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the flows and failure modes.
 
 ## Run it locally

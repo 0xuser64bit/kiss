@@ -56,7 +56,7 @@ flowchart LR
 | Phoenix reader | Hawkeye view instructions, simulations, decoding, liquidation price | None | None | `packages/phoenix` |
 | Maker ×2 | Price a request, sign the quote | Latest prices in memory | Maker authority key | `apps/maker` |
 | Keeper | Watch armed covers, prove touches (live, and from history with the sweep), settle expiries, "prove it yourself" CLI | Chain-derived watches; durable coverage snapshot + invalidation journal | Fee-payer key, Pyth key | `apps/keeper` |
-| Web | Landing, ticket, quote race, covers, proof cards, makers, ledger, Blinks | None (wallet + chain) | Server side only: Pyth key, keyed RPC URLs, faucet key | `apps/web` |
+| Web | Landing, public risk report, local watchlist, ticket (recipes, quote race, model reference, availability gate), covers, proof cards, makers, ledger, Blinks, terms/privacy/risk pages | Wallet + chain; watchlist only in `localStorage` | Server side only: Pyth key, keyed RPC URLs, faucet key | `apps/web` |
 
 The chain remains the money database. Makers rebuild from chain and prices (ADR 0010). The keeper
 also preserves lifetime-bound coverage in a persistent single-writer volume (ADR 0018), because

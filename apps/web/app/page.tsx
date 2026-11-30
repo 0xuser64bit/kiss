@@ -7,6 +7,7 @@ import { LatestTouch } from '@/components/LatestTouch';
 import { Lifecycle } from '@/components/Lifecycle';
 import { Limits } from '@/components/Limits';
 import { PricingChart } from '@/components/PricingChart';
+import { LiveServiceStatus } from '@/components/ServiceStatus';
 import { CLUSTER } from '@/lib/config';
 
 const FAQ = [
@@ -58,6 +59,7 @@ export default function Home() {
                 no extension needed.
               </p>
             ) : null}
+            <LiveServiceStatus compact />
             <div className={styles.heroLatest}>
               <LatestTouch variant="line" />
             </div>

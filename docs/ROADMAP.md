@@ -54,12 +54,15 @@ and the on-chain evidence):
   shortfalls (ADR 0018); this change has not been deployed to the running devnet services.
 - **Markets**: SOL/USD, ETH/USD and BTC/USD — the three markets both perp venues traded when
   this shipped. Positions are read from Jupiter Perps and, through Phoenix's Hawkeye views, from
-  Phoenix Perps; both read-only, from mainnet.
-- **The web app**: the chance of liquidation for any Jupiter or Phoenix Perps position (read from
-  mainnet) or any trigger; the quote race and a one-transaction buy; each cover's live chart and
-  proof card;
-  "prove it yourself"; closing a settled cover to reclaim its rent; a public ledger; the makers'
-  solvency, live; social cards and Solana Actions (Blinks) for covers.
+  Phoenix Perps; both read-only, from mainnet. Hyperliquid's public info API adds its own
+  liquidation prices to the same ticket, without changing the covered feeds.
+- **The web app**: a public [risk report](https://setakiss.vercel.app/risk) for any wallet, with a
+  browser-local watchlist; the chance of liquidation for Jupiter, Phoenix and Hyperliquid Perps
+  positions (read-only) or any trigger; quick cover recipes and a one-transaction buy; a model
+  reference beside each signed quote; a global buying-status line that stops the flow when no maker
+  can quote; each cover's live chart and proof card; "prove it yourself"; closing a settled cover to
+  reclaim its rent; a public ledger; the makers' solvency, live; social cards and Solana Actions
+  (Blinks) for covers; plain-language terms, privacy, risk disclosure and a stop-versus-cover page.
 - **A quoting kit for anyone**: making is permissionless — deposit USDC, run `apps/maker` with a
   keypair, and sell fully collateralized covers ([MAKERS.md](MAKERS.md)). Two reference makers
   with different volatility models run today.

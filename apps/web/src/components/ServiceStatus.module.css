@@ -1,0 +1,104 @@
+/* A thin state strip, not another card: it sits where a trader expects a status line. */
+.strip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border: 1px solid var(--rung);
+  border-left: 2px solid var(--rung-strong);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--panel) 86%, transparent);
+  transition:
+    border-color 240ms var(--ease),
+    background-color 240ms var(--ease);
+}
+
+.strip[data-level="live"],
+.strip[data-level="degraded"] {
+  border-left-color: var(--ok);
+  background: var(--ok-wash);
+}
+
+.strip[data-level="paused"],
+.strip[data-level="unavailable"] {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 7%, var(--panel));
+}
+
+.strip[data-level="loading"] {
+  border-left-color: var(--rung-strong);
+}
+
+.strip[data-compact] {
+  min-height: 40px;
+  padding: var(--space-1) var(--space-3);
+  background: transparent;
+}
+
+.dot {
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink-3) 12%, transparent);
+}
+
+[data-level="live"] .dot,
+[data-level="degraded"] .dot {
+  background: var(--ok);
+  box-shadow: 0 0 0 3px var(--ok-wash);
+}
+
+[data-level="paused"] .dot,
+[data-level="unavailable"] .dot {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 14%, transparent);
+}
+
+.copy {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-2);
+  min-width: 0;
+}
+
+.label {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.detail {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.link {
+  flex: 0 0 auto;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  text-decoration-color: var(--rung-strong);
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  color: var(--ink);
+  text-decoration-color: var(--accent);
+}
+
+.strip[data-compact] .detail {
+  color: var(--ink-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip {
+    transition: none;
+  }
+}

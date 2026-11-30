@@ -19,9 +19,11 @@ export function Footer() {
         <nav aria-label="Product" className={styles.col}>
           <h2>Product</h2>
           <Link href="/cover">Get covered</Link>
+          <Link href="/risk">Risk report</Link>
           <Link href="/covers">My covers</Link>
           <Link href="/makers">Makers and the vault</Link>
           <Link href="/how">How it works</Link>
+          <Link href="/stop-vs-cover">Stop vs cover</Link>
         </nav>
         <div className={styles.col}>
           <h2>Verify</h2>
@@ -31,6 +33,7 @@ export function Footer() {
           <Link href="/makers">Solvency, live from chain</Link>
           <Link href="/ledger">Every cover, priced and settled</Link>
           <Link href="/how#check">Prove a touch yourself</Link>
+          <Link href="/risk-disclosure">Risk disclosure</Link>
         </div>
         <div className={styles.col}>
           <h2>Data</h2>
@@ -42,6 +45,9 @@ export function Footer() {
       <div className="frame">
         <div className={styles.base}>
           <p>Cover, not insurance: a fully collateralized binary contract.</p>
+          <p>
+            <Link href="/terms">Terms</Link> · <Link href="/privacy">Privacy</Link>
+          </p>
           <p>
             <a href="https://github.com/0xuser64bit/kiss" target="_blank" rel="noreferrer">
               Open source

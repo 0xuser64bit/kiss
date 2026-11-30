@@ -23,7 +23,15 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CLUSTER, DEPLOYMENT, explorerUrl, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
+import { type Availability, buyingAvailability, type ProgramState } from '@/lib/availability';
+import {
+  CLUSTER,
+  DEPLOYMENT,
+  explorerUrl,
+  MAKER_PAYOUT_CAP_USDC,
+  MAKER_URLS,
+  READOUT_SIGMA,
+} from '@/lib/config';
 import {
   loadMakerHealth,
   loadPositions,
@@ -35,6 +43,9 @@ import {
 } from '@/lib/data';
 import { confidence, distance, hostOf, percent, price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll, useUsdcBalance } from '@/lib/hooks';
+import { payoutChoices } from '@/lib/payout';
+import { type PriceReference, priceReference } from '@/lib/price-reference';
+import { type CoverRecipe, coverRecipes } from '@/lib/recipes';
 import { readConnection } from '@/lib/rpc';
 import { choseTerms, type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
 import { KissLoader, KissMark } from './Brand';
@@ -43,9 +54,9 @@ import { ArrowIcon, CheckIcon, CopyIcon, ExternalIcon } from './Icons';
 import { Ladder } from './Ladder';
 import { LatestTouch } from './LatestTouch';
 import { Segmented } from './Segmented';
+import { ServiceStatus } from './ServiceStatus';
 
 type Mode = 'position' | 'manual';
-const PAYOUT_PRESETS = ['25', '100', '250'];
 
 interface Offer {
   url: string;
@@ -133,11 +144,12 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const prices = usePoll(loadPrices, 2_000, 'prices');
   // Positions are public: read the connected wallet's, or any wallet a visitor names.
   const [lookup, setLookup] = useState<string | undefined>(initial.wallet);
+  const [hl, setHl] = useState('');
   const positionsOf = lookup ?? walletKey;
   const positions = usePoll(
-    positionsOf ? () => loadPositions(positionsOf) : null,
+    positionsOf ? () => loadPositions(positionsOf, hl || undefined) : null,
     30_000,
-    `positions:${positionsOf}`,
+    `positions:${positionsOf}:${hl}`,
   );
   const config = usePoll<ConfigAccount | null>(
     () => fetchConfig(readConnection, DEPLOYMENT.programId),
@@ -161,6 +173,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const [asking, setAsking] = useState<{ answered: number; total: number } | null>(null);
   const [purchase, setPurchase] = useState<Purchase>({ state: 'idle' });
   const buying = useRef(false);
+  const autoAsk = useRef(false);
 
   const position = positions.data?.positions.find((p) => p.address === positionAddress);
   const spot = prices.data?.[market];
@@ -218,14 +231,27 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   } catch {
     payoutUnits = undefined;
   }
-  const maxPayout = config.data?.maxPayout;
+  const payout = payoutChoices(config.data?.maxPayout, MAKER_PAYOUT_CAP_USDC);
+  const priceRefFor = (o: Offer): PriceReference | undefined => {
+    if (!o.verified || !spot) return undefined;
+    const q = o.verified.quote;
+    return priceReference({
+      spot: spot.price,
+      barrier: Number(q.barrier) * 10 ** q.expo,
+      sigma: o.sigma ?? sigma,
+      seconds: Math.max(1, q.windowEnd - now),
+      direction: q.direction,
+      payout: q.payout,
+      premium: q.premium,
+    });
+  };
   const payoutError =
     payoutUnits === undefined
       ? 'Enter an amount in USDC, up to six decimals.'
       : payoutUnits < 1_000_000n
         ? 'The smallest payout is 1 USDC.'
-        : maxPayout !== undefined && payoutUnits > maxPayout
-          ? `The largest payout is ${usdc(maxPayout)} USDC.`
+        : payout.max !== undefined && payoutUnits > payout.max
+          ? `The largest payout here is ${usdc(payout.max)} USDC.`
           : undefined;
 
   const chanceAt = (secs: number) =>
@@ -263,7 +289,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   // Quotes are verified, and premiums paid, against this build's mint: one that differs from the
   // deployment's own Config would fail every fill, so nothing is offered for sale.
   // A read that failed is "unreachable", never "missing": only a read that found no Config is.
-  const programState: 'loading' | 'unreachable' | 'missing' | 'misconfigured' | 'paused' | 'ready' =
+  const programState: ProgramState =
     config.data === undefined
       ? config.error
         ? 'unreachable'
@@ -276,9 +302,17 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             ? 'paused'
             : 'ready';
   const startDelay = config.data?.startDelaySecs;
+  const availability = buyingAvailability(health.data, programState, health.loading);
+  const recipes = coverRecipes({
+    market,
+    side: direction === 'down' ? 'long' : 'short',
+    spot: spot?.price ?? 0,
+    liquidation,
+    payout: payoutError ? '100' : payoutInput,
+  });
 
   const canAsk =
-    programState === 'ready' &&
+    availability.canBuy &&
     Boolean(spot) &&
     triggerValid &&
     !crossed &&
@@ -389,6 +423,25 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
     names,
   ]);
 
+  // A recipe fills the ticket, then asks once the new terms have landed in state.
+  const applyRecipe = (recipe: CoverRecipe) => {
+    linked.current = true;
+    setMode(liquidation === undefined ? 'manual' : 'position');
+    setMarket(recipe.market);
+    setDirection(recipe.direction);
+    setTriggerInput(recipe.trigger.toFixed(2));
+    setWindowKey(recipe.windowKey);
+    setPayoutInput(recipe.payout);
+    setPurchase({ state: 'idle' });
+    autoAsk.current = true;
+  };
+
+  useEffect(() => {
+    if (!autoAsk.current || !walletKey || !canAsk) return;
+    autoAsk.current = false;
+    void ask();
+  }, [ask, canAsk, walletKey]);
+
   const buy = useCallback(
     async (offer: Offer) => {
       const verified = offer.verified;
@@ -480,6 +533,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   return (
     <div className={`frame page ${styles.page}`}>
       <ProgramNotice state={programState} error={config.error} />
+      <ServiceStatus availability={availability} />
       <div className={styles.top}>
         <MarketTabs
           value={market}
@@ -512,6 +566,27 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
               Model: σ {Math.round(sigma * 100)}%, no drift. A model, not a prediction.
             </p>
           </header>
+
+          {spot && triggerValid ? (
+            <fieldset className={styles.recipes}>
+              <legend className="visually-hidden">Quick covers</legend>
+              {recipes.map((recipe) => (
+                <button
+                  key={recipe.id}
+                  type="button"
+                  className={styles.recipe}
+                  onClick={() => applyRecipe(recipe)}
+                >
+                  <b>{recipe.label}</b>
+                  <span className="mono">{recipe.detail}</span>
+                </button>
+              ))}
+              <span className={styles.recipeNote}>
+                Uses {liquidation ? 'your liquidation price' : 'this trigger'} · you approve the
+                quote
+              </span>
+            </fieldset>
+          ) : null}
 
           {CLUSTER !== 'mainnet' ? (
             <button type="button" className={styles.demo} disabled={!spot} onClick={demo}>
@@ -550,6 +625,8 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                 error={positions.error}
                 positions={positions.data?.positions}
                 degraded={positions.data?.degraded ?? []}
+                hyperliquid={hl}
+                onHyperliquid={setHl}
                 selected={positionAddress}
                 onSelect={setPositionAddress}
                 onLookup={(wallet) => {
@@ -650,18 +727,19 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                   {lookup ? 'Its' : 'My'} collateral, {usdc(BigInt(position.collateralUsd))}
                 </button>
               ) : null}
-              {PAYOUT_PRESETS.map((p) => (
+              {payout.presets.map((p) => (
                 <button
                   key={p}
                   type="button"
                   className="btn btn-sm"
-                  aria-pressed={payoutInput === p}
-                  onClick={() => setPayoutInput(p)}
+                  aria-pressed={payoutInput === p.replace(/,/g, '')}
+                  onClick={() => setPayoutInput(p.replace(/,/g, ''))}
                 >
                   {p}
                 </button>
               ))}
             </div>
+            {payout.note ? <p className="hint">{payout.note}</p> : null}
             {payoutError ? (
               <p id="payout-hint" className="hint">
                 {payoutError}
@@ -673,6 +751,8 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             <ActionZone
               connected={Boolean(walletKey)}
               canAsk={canAsk}
+              availability={availability}
+              priceRefFor={priceRefFor}
               loadingProgram={programState === 'loading'}
               asking={asking}
               offers={offers}
@@ -839,6 +919,8 @@ function WindowTiles(props: {
 function ActionZone(props: {
   connected: boolean;
   canAsk: boolean;
+  availability: Availability;
+  priceRefFor: (offer: Offer) => PriceReference | undefined;
   loadingProgram: boolean;
   asking: { answered: number; total: number } | null;
   offers: Offer[] | undefined;
@@ -929,6 +1011,7 @@ function ActionZone(props: {
         <Offers
           offers={props.offers}
           now={props.now}
+          priceRefFor={props.priceRefFor}
           onBuy={props.onBuy}
           onAskAgain={props.onAsk}
         />
@@ -965,12 +1048,16 @@ function ActionZone(props: {
           ? 'Connect a wallet to get quotes'
           : props.loadingProgram
             ? `Reading Kiss on ${CLUSTER}…`
-            : 'Get signed quotes'}
+            : !props.availability.canBuy
+              ? props.availability.label
+              : 'Get signed quotes'}
       </button>
       <p className="hint">
-        {MAKER_URLS.length === 0
-          ? 'No makers are configured for this deployment.'
-          : `Asks ${MAKER_URLS.length} makers at once. The premium above is the model's; makers' signed quotes are the real prices.`}
+        {!props.availability.canBuy && props.connected
+          ? props.availability.detail
+          : MAKER_URLS.length === 0
+            ? 'No makers are configured for this deployment.'
+            : `Asks ${MAKER_URLS.length} makers at once. The premium above is the model's; makers' signed quotes are the real prices.`}
       </p>
     </>
   );
@@ -979,6 +1066,7 @@ function ActionZone(props: {
 function Offers(props: {
   offers: Offer[];
   now: number;
+  priceRefFor: (offer: Offer) => PriceReference | undefined;
   onBuy: (offer: Offer) => void;
   onAskAgain: () => void;
 }) {
@@ -1010,6 +1098,7 @@ function Offers(props: {
           const ttl = Math.max(1, quote.validUntil - o.received);
           const expired = left < 0;
           const best = i === firstLive;
+          const ref = props.priceRefFor(o);
           return (
             <li key={o.url} className={styles.offer} data-best={best || undefined}>
               <span className={styles.offerName}>
@@ -1023,6 +1112,12 @@ function Offers(props: {
                 {o.sigma ? `σ ${Math.round(o.sigma * 100)}% · ` : ''}
                 {expired ? 'expired' : `valid ${left}s`}
               </span>
+              {ref ? (
+                <span className={styles.offerReference}>
+                  Reference: model chance {percent(ref.fair)}, default ask{' '}
+                  {usdc(ref.defaultPremium)} USDC — {ref.label}.
+                </span>
+              ) : null}
               <span className={styles.validity} aria-hidden="true">
                 <span style={{ transform: `scaleX(${Math.max(0, Math.min(1, left / ttl))})` }} />
               </span>
@@ -1086,13 +1181,23 @@ function PositionPicker(props: {
   positions: Position[] | undefined;
   /** Venues whose read failed; their positions are absent, not none. */
   degraded: string[];
+  hyperliquid: string;
+  onHyperliquid: (address: string) => void;
   selected: string | undefined;
   onSelect: (address: string) => void;
   onLookup: (wallet: string | undefined) => void;
 }) {
   return (
     <>
-      <PositionList {...props} />
+      <PositionList
+        connected={props.connected}
+        viewing={props.viewing}
+        loading={props.loading}
+        error={props.error}
+        positions={props.positions}
+        selected={props.selected}
+        onSelect={props.onSelect}
+      />
       {props.degraded.length > 0 ? (
         <p className={styles.unbound}>
           {props.degraded.includes('phoenix')
@@ -1101,6 +1206,22 @@ function PositionPicker(props: {
         </p>
       ) : null}
       <WalletLookup viewing={props.viewing} onLookup={props.onLookup} />
+      <div className={styles.hyperliquid}>
+        <label className="label" htmlFor="hl-address">
+          Hyperliquid address (optional)
+        </label>
+        <input
+          id="hl-address"
+          className="input"
+          placeholder="0x…"
+          value={props.hyperliquid}
+          onChange={(e) => props.onHyperliquid(e.target.value.trim())}
+        />
+        <p className="hint">
+          Add a Hyperliquid account to its positions here. The cover is still bought and paid by
+          your connected Solana wallet.
+        </p>
+      </div>
     </>
   );
 }
@@ -1252,7 +1373,11 @@ function PositionList(props: {
   );
 }
 
-const VENUE_LABEL = { jupiter: 'Jupiter Perps', phoenix: 'Phoenix Perps' } as const;
+const VENUE_LABEL = {
+  jupiter: 'Jupiter Perps',
+  phoenix: 'Phoenix Perps',
+  hyperliquid: 'Hyperliquid',
+} as const;
 
 /**
  * The terms as a link: it opens this ticket filled in, and a Blink-aware wallet reads it through

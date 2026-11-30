@@ -49,8 +49,10 @@ export interface PositionsRead {
   degraded: string[];
 }
 
-export async function loadPositions(wallet: string): Promise<PositionsRead> {
-  const res = await fetch(`/api/positions?wallet=${encodeURIComponent(wallet)}`, {
+export async function loadPositions(wallet: string, hyperliquid?: string): Promise<PositionsRead> {
+  const query = new URLSearchParams({ wallet });
+  if (hyperliquid) query.set('hl', hyperliquid);
+  const res = await fetch(`/api/positions?${query.toString()}`, {
     cache: 'no-store',
   });
   if (res.status === 429) throw new Error('Too many position reads right now; retrying shortly.');

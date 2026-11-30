@@ -59,6 +59,15 @@ export function explorerUrl(kind: 'tx' | 'address', value: string): string {
   return `${base}?cluster=custom&customUrl=${encodeURIComponent(PUBLIC_RPC_URL)}`;
 }
 
+/**
+ * The payout cap the makers on this deployment quote. Public because it shapes the ticket; it must
+ * be kept in step with MAKER_MAX_PAYOUT_USDC on each maker. The program's own cap still binds.
+ */
+export const MAKER_PAYOUT_CAP_USDC = (() => {
+  const raw = Number(process.env.NEXT_PUBLIC_MAKER_PAYOUT_CAP_USDC?.trim() ?? '100');
+  return Number.isFinite(raw) && raw >= 1 ? raw : 100;
+})();
+
 /** The σ the risk readout uses (maker A's default), always shown beside the numbers. */
 export const READOUT_SIGMA: Record<'SOL' | 'ETH' | 'BTC', number> = {
   SOL: 0.65,
