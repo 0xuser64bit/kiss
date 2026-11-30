@@ -24,7 +24,14 @@ import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Availability, buyingAvailability, type ProgramState } from '@/lib/availability';
-import { CLUSTER, DEPLOYMENT, explorerUrl, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
+import {
+  CLUSTER,
+  DEPLOYMENT,
+  explorerUrl,
+  MAKER_PAYOUT_CAP_USDC,
+  MAKER_URLS,
+  READOUT_SIGMA,
+} from '@/lib/config';
 import {
   loadMakerHealth,
   loadPositions,
@@ -36,6 +43,7 @@ import {
 } from '@/lib/data';
 import { confidence, distance, hostOf, percent, price, short, usdc } from '@/lib/format';
 import { useChainNow, usePoll, useUsdcBalance } from '@/lib/hooks';
+import { payoutChoices } from '@/lib/payout';
 import { readConnection } from '@/lib/rpc';
 import { choseTerms, type Terms, WINDOWS, type WindowKey } from '@/lib/terms';
 import { KissLoader, KissMark } from './Brand';
@@ -47,7 +55,6 @@ import { Segmented } from './Segmented';
 import { ServiceStatus } from './ServiceStatus';
 
 type Mode = 'position' | 'manual';
-const PAYOUT_PRESETS = ['25', '100', '250'];
 
 interface Offer {
   url: string;
@@ -220,14 +227,14 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   } catch {
     payoutUnits = undefined;
   }
-  const maxPayout = config.data?.maxPayout;
+  const payout = payoutChoices(config.data?.maxPayout, MAKER_PAYOUT_CAP_USDC);
   const payoutError =
     payoutUnits === undefined
       ? 'Enter an amount in USDC, up to six decimals.'
       : payoutUnits < 1_000_000n
         ? 'The smallest payout is 1 USDC.'
-        : maxPayout !== undefined && payoutUnits > maxPayout
-          ? `The largest payout is ${usdc(maxPayout)} USDC.`
+        : payout.max !== undefined && payoutUnits > payout.max
+          ? `The largest payout here is ${usdc(payout.max)} USDC.`
           : undefined;
 
   const chanceAt = (secs: number) =>
@@ -654,18 +661,19 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                   {lookup ? 'Its' : 'My'} collateral, {usdc(BigInt(position.collateralUsd))}
                 </button>
               ) : null}
-              {PAYOUT_PRESETS.map((p) => (
+              {payout.presets.map((p) => (
                 <button
                   key={p}
                   type="button"
                   className="btn btn-sm"
-                  aria-pressed={payoutInput === p}
-                  onClick={() => setPayoutInput(p)}
+                  aria-pressed={payoutInput === p.replace(/,/g, '')}
+                  onClick={() => setPayoutInput(p.replace(/,/g, ''))}
                 >
                   {p}
                 </button>
               ))}
             </div>
+            {payout.note ? <p className="hint">{payout.note}</p> : null}
             {payoutError ? (
               <p id="payout-hint" className="hint">
                 {payoutError}
