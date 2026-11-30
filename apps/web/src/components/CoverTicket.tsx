@@ -23,6 +23,7 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey, Transaction } from '@solana/web3.js';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Availability, buyingAvailability, type ProgramState } from '@/lib/availability';
 import { CLUSTER, DEPLOYMENT, explorerUrl, MAKER_URLS, READOUT_SIGMA } from '@/lib/config';
 import {
   loadMakerHealth,
@@ -43,6 +44,7 @@ import { ArrowIcon, CheckIcon, CopyIcon, ExternalIcon } from './Icons';
 import { Ladder } from './Ladder';
 import { LatestTouch } from './LatestTouch';
 import { Segmented } from './Segmented';
+import { ServiceStatus } from './ServiceStatus';
 
 type Mode = 'position' | 'manual';
 const PAYOUT_PRESETS = ['25', '100', '250'];
@@ -263,7 +265,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   // Quotes are verified, and premiums paid, against this build's mint: one that differs from the
   // deployment's own Config would fail every fill, so nothing is offered for sale.
   // A read that failed is "unreachable", never "missing": only a read that found no Config is.
-  const programState: 'loading' | 'unreachable' | 'missing' | 'misconfigured' | 'paused' | 'ready' =
+  const programState: ProgramState =
     config.data === undefined
       ? config.error
         ? 'unreachable'
@@ -276,9 +278,10 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             ? 'paused'
             : 'ready';
   const startDelay = config.data?.startDelaySecs;
+  const availability = buyingAvailability(health.data, programState, health.loading);
 
   const canAsk =
-    programState === 'ready' &&
+    availability.canBuy &&
     Boolean(spot) &&
     triggerValid &&
     !crossed &&
@@ -480,6 +483,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   return (
     <div className={`frame page ${styles.page}`}>
       <ProgramNotice state={programState} error={config.error} />
+      <ServiceStatus availability={availability} />
       <div className={styles.top}>
         <MarketTabs
           value={market}
@@ -673,6 +677,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             <ActionZone
               connected={Boolean(walletKey)}
               canAsk={canAsk}
+              availability={availability}
               loadingProgram={programState === 'loading'}
               asking={asking}
               offers={offers}
@@ -839,6 +844,7 @@ function WindowTiles(props: {
 function ActionZone(props: {
   connected: boolean;
   canAsk: boolean;
+  availability: Availability;
   loadingProgram: boolean;
   asking: { answered: number; total: number } | null;
   offers: Offer[] | undefined;
@@ -965,12 +971,16 @@ function ActionZone(props: {
           ? 'Connect a wallet to get quotes'
           : props.loadingProgram
             ? `Reading Kiss on ${CLUSTER}…`
-            : 'Get signed quotes'}
+            : !props.availability.canBuy
+              ? props.availability.label
+              : 'Get signed quotes'}
       </button>
       <p className="hint">
-        {MAKER_URLS.length === 0
-          ? 'No makers are configured for this deployment.'
-          : `Asks ${MAKER_URLS.length} makers at once. The premium above is the model's; makers' signed quotes are the real prices.`}
+        {!props.availability.canBuy && props.connected
+          ? props.availability.detail
+          : MAKER_URLS.length === 0
+            ? 'No makers are configured for this deployment.'
+            : `Asks ${MAKER_URLS.length} makers at once. The premium above is the model's; makers' signed quotes are the real prices.`}
       </p>
     </>
   );
