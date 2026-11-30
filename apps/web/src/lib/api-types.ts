@@ -13,7 +13,7 @@ export interface PositionBody {
   positions: Array<{
     address: string;
     /** Which mainnet venue the position was read from. */
-    venue: 'jupiter' | 'phoenix';
+    venue: 'jupiter' | 'phoenix' | 'hyperliquid';
     market: 'SOL' | 'ETH' | 'BTC';
     side: 'long' | 'short';
     /** Jupiter only: the collateral custody symbol. */

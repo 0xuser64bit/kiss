@@ -144,11 +144,12 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
   const prices = usePoll(loadPrices, 2_000, 'prices');
   // Positions are public: read the connected wallet's, or any wallet a visitor names.
   const [lookup, setLookup] = useState<string | undefined>(initial.wallet);
+  const [hl, setHl] = useState('');
   const positionsOf = lookup ?? walletKey;
   const positions = usePoll(
-    positionsOf ? () => loadPositions(positionsOf) : null,
+    positionsOf ? () => loadPositions(positionsOf, hl || undefined) : null,
     30_000,
-    `positions:${positionsOf}`,
+    `positions:${positionsOf}:${hl}`,
   );
   const config = usePoll<ConfigAccount | null>(
     () => fetchConfig(readConnection, DEPLOYMENT.programId),
@@ -624,6 +625,8 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
                 error={positions.error}
                 positions={positions.data?.positions}
                 degraded={positions.data?.degraded ?? []}
+                hyperliquid={hl}
+                onHyperliquid={setHl}
                 selected={positionAddress}
                 onSelect={setPositionAddress}
                 onLookup={(wallet) => {
@@ -1178,13 +1181,23 @@ function PositionPicker(props: {
   positions: Position[] | undefined;
   /** Venues whose read failed; their positions are absent, not none. */
   degraded: string[];
+  hyperliquid: string;
+  onHyperliquid: (address: string) => void;
   selected: string | undefined;
   onSelect: (address: string) => void;
   onLookup: (wallet: string | undefined) => void;
 }) {
   return (
     <>
-      <PositionList {...props} />
+      <PositionList
+        connected={props.connected}
+        viewing={props.viewing}
+        loading={props.loading}
+        error={props.error}
+        positions={props.positions}
+        selected={props.selected}
+        onSelect={props.onSelect}
+      />
       {props.degraded.length > 0 ? (
         <p className={styles.unbound}>
           {props.degraded.includes('phoenix')
@@ -1193,6 +1206,22 @@ function PositionPicker(props: {
         </p>
       ) : null}
       <WalletLookup viewing={props.viewing} onLookup={props.onLookup} />
+      <div className={styles.hyperliquid}>
+        <label className="label" htmlFor="hl-address">
+          Hyperliquid address (optional)
+        </label>
+        <input
+          id="hl-address"
+          className="input"
+          placeholder="0x…"
+          value={props.hyperliquid}
+          onChange={(e) => props.onHyperliquid(e.target.value.trim())}
+        />
+        <p className="hint">
+          Add a Hyperliquid account to its positions here. The cover is still bought and paid by
+          your connected Solana wallet.
+        </p>
+      </div>
     </>
   );
 }
@@ -1344,7 +1373,11 @@ function PositionList(props: {
   );
 }
 
-const VENUE_LABEL = { jupiter: 'Jupiter Perps', phoenix: 'Phoenix Perps' } as const;
+const VENUE_LABEL = {
+  jupiter: 'Jupiter Perps',
+  phoenix: 'Phoenix Perps',
+  hyperliquid: 'Hyperliquid',
+} as const;
 
 /**
  * The terms as a link: it opens this ticket filled in, and a Blink-aware wallet reads it through

@@ -6,6 +6,7 @@ import { fetchOpenPositions } from '@kiss/jupiter';
 import { readPhoenixPositions } from '@kiss/phoenix';
 import { Connection, PublicKey } from '@solana/web3.js';
 import type { PositionBody } from '@/lib/api-types';
+import { type HlState, isHyperliquidAddress, parseHyperliquidState } from '@/lib/hyperliquid';
 import { logUpstreamError, MAINNET_RPC_URL, WEB_TRUST_PROXY } from '@/server/env';
 import { throttle } from '@/server/throttle';
 
@@ -25,7 +26,9 @@ const upstream = throttle({
 const usdcString = (usd: number) => Math.round(usd * 1e6).toString();
 
 export async function GET(request: Request) {
-  const raw = new URL(request.url).searchParams.get('wallet') ?? '';
+  const params = new URL(request.url).searchParams;
+  const raw = params.get('wallet') ?? '';
+  const hl = params.get('hl')?.trim() ?? '';
   let wallet: PublicKey;
   try {
     wallet = new PublicKey(raw);
@@ -35,7 +38,12 @@ export async function GET(request: Request) {
       { status: 400 },
     );
   }
-  const key = wallet.toBase58();
+  if (hl && !isHyperliquidAddress(hl))
+    return Response.json(
+      { error: 'bad_request', detail: 'hl must be a 20-byte hex Hyperliquid address' },
+      { status: 400 },
+    );
+  const key = `${wallet.toBase58()}:${hl.toLowerCase()}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 5_000) return Response.json(hit.body);
   const release = upstream.acquire(request.headers);
@@ -88,7 +96,27 @@ export async function GET(request: Request) {
       logUpstreamError('phoenix positions', e);
       degraded.push('phoenix');
     }
-    const body: PositionBody = { wallet: key, positions, ...(degraded.length ? { degraded } : {}) };
+    if (hl) {
+      try {
+        const res = await fetch('https://api.hyperliquid.xyz/info', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ type: 'clearinghouseState', user: hl }),
+          signal: AbortSignal.timeout(5_000),
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error(`Hyperliquid HTTP ${res.status}`);
+        positions.push(...parseHyperliquidState(hl, (await res.json()) as HlState));
+      } catch (e) {
+        logUpstreamError('hyperliquid positions', e);
+        degraded.push('hyperliquid');
+      }
+    }
+    const body: PositionBody = {
+      wallet: wallet.toBase58(),
+      positions,
+      ...(degraded.length ? { degraded } : {}),
+    };
     if (cache.size > 5_000) cache.clear(); // ponytail: crude bound; an LRU if traffic grows
     cache.set(key, { at: Date.now(), body });
     return Response.json(body);
