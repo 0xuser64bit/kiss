@@ -82,7 +82,7 @@ export function MyCovers() {
       ) : sorted.length === 0 ? (
         <Empty
           title="No covers yet"
-          body={`No covers for ${short(key ?? '')} on ${CLUSTER}. A cover takes a minute: pick a trigger, take the best of two signed quotes, buy it in one transaction.`}
+          body={`No covers for ${short(key ?? '')} on ${CLUSTER}. One takes a minute: set a trigger, take the best signed quote, buy it in one transaction.`}
           action={
             <Link className="btn btn-primary" href="/cover">
               Get covered

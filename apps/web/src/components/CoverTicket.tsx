@@ -563,7 +563,7 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
               )}
             </h1>
             <p className="source">
-              Model: σ {Math.round(sigma * 100)}%, no drift. A model, not a prediction.
+              Model: σ {Math.round(sigma * 100)}%, no drift. A chance, not a forecast.
             </p>
           </header>
 
@@ -592,8 +592,8 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             <button type="button" className={styles.demo} disabled={!spot} onClick={demo}>
               <KissMark size={18} />
               <span>
-                <b>Watch one pay out:</b> a 0.15% dip over 10 minutes, more often than not, proven
-                while you watch
+                <b>Watch one pay out:</b> a 0.15% dip inside 10 minutes usually touches, and the
+                keeper proves it while you watch
               </span>
               <ArrowIcon />
             </button>
