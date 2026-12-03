@@ -52,7 +52,8 @@ gitleaks git . --redact --pre-commit --staged # scan the staged diff; history sc
 `pnpm e2e:devnet` runs against a live deployment's services (OPERATIONS.md → End-to-end checks):
 it needs their Pyth key for a real touch, since devnet's push feeds move every ~5 minutes.
 
-Scripts run with `node --env-file-if-exists=.env <file>.ts`. Node 24 runs TypeScript directly.
+Scripts that take settings run with `node --env-file-if-exists=.env <file>.ts`; the local-stack
+scripts take none. Node 24 runs TypeScript directly.
 
 ## Toolchain
 

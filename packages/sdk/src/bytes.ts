@@ -126,9 +126,6 @@ export class ByteReader {
     }
     return Number(value);
   }
-  get offset(): number {
-    return this.at;
-  }
 }
 
 export function toHex(bytes: Uint8Array): string {

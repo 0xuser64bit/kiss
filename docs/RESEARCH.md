@@ -267,7 +267,7 @@ The Pyth docs ([Best practices](https://docs.pyth.network/price-feeds/core/best-
   `/actions.json` and `/api/actions/cover` itself. dial.to, the reference renderer, answered 503
   `DEPLOYMENT_PAUSED` on 3 Oct 2026. An X unfurl needs Dialect registry approval.
 - **Squads v4** (CONFIRMED). `SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf` is on devnet.
-- **Surfpool** 1.2.1. Its offline mode is all local runs need: they write the push-feed accounts in
+- **Surfpool** 1.8.0. Its offline mode is all local runs need: they write the push-feed accounts in
   the receiver's layout with `surfnet_setAccount` (`scripts/local-stack.ts`), and the web app reads
   Jupiter from mainnet.
 - **Wallet-standard picks the chain from the RPC URL** (CONFIRMED, 3 Oct 2026). Extension wallets

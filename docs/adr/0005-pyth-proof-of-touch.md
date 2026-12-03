@@ -36,3 +36,7 @@ What the research found (RESEARCH.md §1–2):
   - anyone can prove from a historical update (the keeper CLI).
 - **Single-tick manipulation.** The Pyth aggregate has this risk. The confidence filter narrows it; it isn't eliminated.
 - **Access and cost.** Pyth API access is required since 26 Aug 2026: a free trial, then $500 a month. Whoever runs the keeper needs a key (RESEARCH.md §1).
+
+Postscript (3 Dec 2026). The key is required for the Hermes stream and the Benchmarks sweep, not for
+proving as such: the cluster's keyless push feeds also carry proofs (PROTOCOL.md §9), at the cost of
+missing a touch that lasts less than one update (ROADMAP.md → Before mainnet, 4).

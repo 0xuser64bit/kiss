@@ -234,7 +234,7 @@ kiss/
 | Quantity | Value | Source |
 |---|---|---|
 | Fill transaction size | ~900 B of 1,232 | PROTOCOL.md §7 |
-| `Cover` rent | ≈ 0.00161 SOL | 189 B at 5,080 lamports/byte |
+| `Cover` rent | ≈ 0.00161 SOL | 189 data bytes + 128 overhead, at 5,080 lamports/byte |
 | Program rent | ≈ 1.5–2.5 SOL for 300–500 KB | RESEARCH.md §2 |
 | Proof cost (Hermes) | 3 transactions, ~48,000 lamports, no rent kept; ~4 s from Pyth's publish to the proof on chain | RESEARCH.md §1 |
 | Proof cost (push feed) | 1 transaction, `prove_touch` 18,795 CU | RESEARCH.md §1 |

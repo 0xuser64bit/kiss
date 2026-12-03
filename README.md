@@ -120,7 +120,7 @@ stops buying honestly when no maker can quote. Plain-language
 ## Run it locally
 
 You need Node 24 and pnpm 11. For the program you also need Rust (pinned in
-`rust-toolchain.toml`), Solana CLI 3.1, anchor-cli 1.2.0 and, for the local stack, Surfpool 1.2.1.
+`rust-toolchain.toml`), Solana CLI 3.1, anchor-cli 1.2.0 and, for the local stack, Surfpool 1.8.0.
 No accounts, keys or tokens are required.
 
 ```bash

@@ -17,7 +17,6 @@ function nextConfig(phase: string): NextConfig {
   return {
     reactStrictMode: true,
     poweredByHeader: false,
-    transpilePackages: ['@kiss/sdk', '@kiss/pricing', '@kiss/jupiter'],
     // The Content-Security-Policy, with a per-request nonce, is set in proxy.ts.
     async headers() {
       return [

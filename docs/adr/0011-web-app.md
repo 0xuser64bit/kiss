@@ -27,3 +27,6 @@ Date: 27 Sep 2026
 - The web app matches the owner's other projects.
 - web3.js 1.x is the legacy line next to `@solana/kit`; migrating is v2 work.
 - **Read the bundled docs.** Next.js 16 ships its own documentation in `node_modules/next/dist/docs/`; read it before using an API.
+
+Postscript (3 Dec 2026). As built, the app calls Hermes from `/api/price` and draws the price chart
+itself (SVG, `PricingChart`); `lightweight-charts` was not needed and `/api/pyth/*` never shipped.

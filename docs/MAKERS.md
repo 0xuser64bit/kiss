@@ -1,7 +1,7 @@
 # Run your own maker
 
 Making is permissionless: any keypair can deposit USDC into the vault and start selling
-fully collateralized covers. A maker is one small server (`apps/maker`, ~350 lines) that answers
+fully collateralized covers. A maker is one small server (`apps/maker`) that answers
 quote requests with Ed25519-signed quotes; the chain does everything that matters. This is the
 kit for running one. The two reference makers, A (fixed σ) and B (EWMA σ), are this same server
 with different settings.

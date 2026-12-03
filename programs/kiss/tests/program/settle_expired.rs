@@ -47,7 +47,7 @@ fn settling_before_the_window_ends_fails() {
 
 #[test]
 fn the_wrong_maker_account_is_rejected_by_seeds() {
-    let (mut env, maker, _, cover) = armed();
+    let (mut env, _maker, _, cover) = armed();
     let other = env.maker(500 * USDC);
     let c = env.cover_state(&cover);
     env.set_time(c.window_end + i64::from(c.grace_secs) + 1);
@@ -55,7 +55,6 @@ fn the_wrong_maker_account_is_rejected_by_seeds() {
     let settler = env.admin.insecure_clone();
     expect_anchor(&env.send(&[ix], &settler, &[]), ErrorCode::ConstraintSeeds);
     assert_eq!(env.maker_free(&other.key()), 500 * USDC);
-    let _ = maker;
 }
 
 #[test]

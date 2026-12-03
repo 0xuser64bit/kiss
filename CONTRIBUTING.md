@@ -16,7 +16,7 @@ Kiss moves money, so the bar is the specs and the tests. Thanks for helping hold
 ## Setup
 
 Node 24 and pnpm 11; for the program, Rust (pinned in `rust-toolchain.toml`), Solana CLI 3.1,
-anchor-cli 1.2.0 and Surfpool 1.2.1. [AGENTS.md](AGENTS.md) → Commands lists every script.
+anchor-cli 1.2.0 and Surfpool 1.8.0. [AGENTS.md](AGENTS.md) → Commands lists every script.
 
 ```bash
 pnpm install

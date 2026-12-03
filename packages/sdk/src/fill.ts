@@ -18,7 +18,6 @@ export function fillInstructions(params: {
   message: Uint8Array;
   signature: Uint8Array;
   buyerUsdc?: PublicKey;
-  computeUnitPriceMicroLamports?: number;
 }): TransactionInstruction[] {
   const { deployment, buyer, message, signature } = params;
   const quote = decodeQuote(message);
@@ -26,9 +25,7 @@ export function fillInstructions(params: {
   const buyerUsdc = params.buyerUsdc ?? associatedTokenAddress(buyer, deployment.usdcMint);
   return [
     ComputeBudgetProgram.setComputeUnitLimit({ units: FILL_COMPUTE_UNITS }),
-    ComputeBudgetProgram.setComputeUnitPrice({
-      microLamports: params.computeUnitPriceMicroLamports ?? 0,
-    }),
+    ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 0 }),
     ed25519Instruction(quote.maker.toBytes(), message, signature),
     fillQuoteIx(deployment, buyer, buyerUsdc, quote.maker, quote.nonce),
   ];

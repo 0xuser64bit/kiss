@@ -39,7 +39,7 @@ Use these names in code, UI copy and docs.
 |---|---|---|
 | `QUOTE_DOMAIN` | `b"KISS_QUOTE_00001"` (16 bytes) | Domain separation and version. A format change bumps the trailing counter. |
 | `QUOTE_LEN` | 229 | §6.1 |
-| `MIN_WINDOW_SECS` | 60 | `window_end − window_start ≥ 60` |
+| `MIN_WINDOW_SECS` | 60 | `window_end − window_start ≥ 60` (the app offers ten minutes to seven days) |
 | `MAX_WINDOW_SECS` | 2,592,000 (30 days) | `window_end − now ≤` this |
 | `MIN_PAYOUT` | 1,000,000 (1 USDC) | No dust covers |
 | `BPS` | 10,000 | |
@@ -187,7 +187,8 @@ admin rotation in the MVP.
 **Checks.** Each provided value is within the §2 bounds → `InvalidConfig`.
 
 **Effects.** Sets the provided fields. Existing covers keep the grace and confidence limit they were
-filled with.
+filled with. Logs the resulting config in one line:
+`config max_payout=… max_conf_bps=… start_delay_secs=… grace_secs=… paused=…`.
 
 **Tests.**
 - Non-admin → `Unauthorized`.
@@ -693,8 +694,8 @@ of stopping quotes. `hermesAgeMs`, the age of the last Hermes update, reports th
   the one the proxy appended; earlier entries come from the client. Idle clients are forgotten; past
   50,000 active clients, new ones get 429 until some go idle.
 - **Request validation (400):** `buyer` a public key; `feedId` 32 bytes of hex; `direction` `down` or
-  `up`; `barrier` and `payout` positive integer strings within i64; `expo` −8; `windowEnd` an integer;
-  `payout` at least 1 USDC.
+  `up`; `barrier` a positive integer string within i64 and `payout` within u64 (as on chain);
+  `expo` −8; `windowEnd` an integer; `payout` at least 1 USDC.
 - **Pricing and refusals:** [PRICING.md](PRICING.md) §3–4.
 
 ---
