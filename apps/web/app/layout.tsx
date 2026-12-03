@@ -22,7 +22,7 @@ const bricolage = Bricolage_Grotesque({
 });
 
 const description =
-  'Set a kiss at your liquidation price. Fully collateralized cover that pays if Pyth touches your trigger, quoted by competing makers, proven by anyone.';
+  'Set a kiss at your liquidation price. Fully collateralized cover for Solana perps, quoted by competing makers, paid on a signed Pyth proof anyone can post.';
 
 export const metadata: Metadata = {
   // Social cards need absolute URLs; a preview deployment can name itself.

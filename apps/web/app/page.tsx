@@ -39,10 +39,10 @@ export default function Home() {
               Set a <span className={styles.kiss}>kiss</span> at your liquidation price.
             </h1>
             <p className={styles.lead}>
-              Liquidation cover for Solana perps. Set the price and the window; competing makers
-              quote, and one transaction locks the whole payout on-chain. If a valid signed Pyth
-              proof at or beyond your line is posted by the grace deadline, the program pays the
-              buyer in that instruction.
+              Liquidation cover for Solana perps. Set the trigger and the window; competing makers
+              quote, and one transaction locks the whole payout on-chain before the cover exists. A
+              signed Pyth proof at your line, posted before the grace deadline, pays you in the
+              instruction that posts it.
             </p>
             <div className={styles.ctas}>
               <Link className="btn btn-primary btn-lg" href="/cover">
@@ -107,9 +107,9 @@ export default function Home() {
               No maker can default. Here is the vault, live.
             </h2>
             <p className={styles.body}>
-              There is no pool, no leverage on covers and no liquidation engine. Every payout is
-              escrowed when the cover is bought, so a consistent snapshot holds at least what it
-              owes. The ledger below is a sampled read from {CLUSTER} in your browser; the
+              Every payout is escrowed the moment a cover is bought, so the vault holds at least
+              what it owes. There is no pool to drain, no leverage on covers and no liquidation
+              engine. The ledger below is a sampled read from {CLUSTER} in your browser; the
               protocol’s randomized tests check the same invariant after every step.
             </p>
           </div>
@@ -131,10 +131,9 @@ export default function Home() {
               Cheap for a night. Expensive for a week.
             </h2>
             <p className={styles.body}>
-              The chance of touching your trigger is free to see before you buy, and the price
-              follows it honestly. Cover is cheap for a short window at moderate leverage and dear
-              for 20x or a week. It is built for the trader covering a night, a weekend or a CPI
-              print.
+              The chance of a touch is free to see before you buy, and the price follows it
+              honestly. What the chart shows is the model; the makers’ signed quotes are the real
+              prices. Built for the trader covering a night, a weekend or a CPI print.
             </p>
           </div>
           <PricingChart />
