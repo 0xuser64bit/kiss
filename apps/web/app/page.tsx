@@ -17,7 +17,7 @@ const FAQ = [
   ],
   [
     'Is this a prediction market?',
-    'The mechanism is a two-sided binary contract on a price event, with a fixed payout and verifiable resolution. Kiss points it at a trader’s own liquidation risk, so the terms are your trigger, window and payout — not a list of strikes.',
+    'The mechanism is a two-sided binary contract on a price event, with a fixed payout and verifiable resolution. Kiss aims it at your own liquidation risk: the terms are your trigger, your window and your payout, not a list of strikes.',
   ],
   [
     'Does Kiss touch my perp position?',
