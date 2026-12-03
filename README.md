@@ -3,7 +3,7 @@
 ![Kiss: set a kiss at your liquidation price](apps/web/app/opengraph-image.png)
 
 **Set a kiss at your liquidation price.** Kiss is liquidation cover for Solana perps: a fully
-collateralized contract that pays you if the price touches your trigger during a window you choose.
+collateralized contract that pays you if the price touches your trigger in a window you choose.
 Competing makers quote it over signed RFQ, one transaction buys it, and anyone can resolve it with a
 signed Pyth price.
 
@@ -22,10 +22,10 @@ signed Pyth price.
    and you buy the best in one transaction. The program verifies the maker's signature and escrows
    the whole payout before the cover exists.
 4. **A touch pays at once.** If the price touches the trigger during the window, anyone (the keeper,
-   you, a stranger) can post the signed Pyth update. The program checks it and pays the buyer in the
-   same instruction.
+   you, a stranger) can post the signed Pyth update. The program checks it and pays you in the same
+   instruction.
 5. **No touch, no payout.** After the window and a short grace period, the escrow returns to the
-   maker, and the buyer can close the cover to reclaim its rent.
+   maker, and you can close the cover to reclaim its rent.
 
 There's no pool, no liquidation engine and no insurance fund. Nothing can go into bad debt, because
 every payout is funded before its cover exists.
@@ -70,8 +70,8 @@ real position and sets the trigger just before its liquidation.
   on-chain, so a touch is a proof: not a committee vote, not one exchange's candle.
 - **The Ed25519 precompile and instruction introspection.** A maker's off-chain quote is verified
   on-chain and filled atomically: RFQ with competing makers, settled fully on-chain.
-- **Cheap transactions.** Every trader gets a contract with their own trigger and window, not a
-  shared market with a few fixed strikes.
+- **Cheap enough to be personal.** Every trader gets a contract with their own trigger and window,
+  not a shared market with a few fixed strikes.
 - **The positions are public.** Jupiter Perps custody and position accounts can be read directly,
   Phoenix's Hawkeye program answers any wallet's margin and liquidation price on-chain, and
   Hyperliquid's public info API returns its own liquidation price, so Kiss can read a real position
