@@ -36,7 +36,7 @@ export default function HowPage() {
     <div className="frame page">
       <PageHead
         title="How it works"
-        lead="Kiss sells cover to perps traders: a contract that pays a fixed amount of USDC if the Pyth price touches your trigger during a window you choose. It is fully collateralized, quoted by competing makers, and resolved by a signed price anyone can post."
+        lead="Cover for perps traders: a contract that pays a fixed amount of USDC if the Pyth price touches your trigger in a window you choose. Fully collateralized, quoted by competing makers, resolved by a signed price anyone can post."
       />
 
       <div className={styles.layout}>
@@ -136,8 +136,8 @@ export default function HowPage() {
             <p>
               There is no pool, no leverage on covers and no liquidation engine. At the moment you
               buy, the vault holds your whole payout: your premium plus the maker’s collateral. The
-              protocol checks, after every step of 12,800-step randomized tests, that the vault
-              always equals the makers’ free balances plus every armed payout, to the unit. The{' '}
+              protocol’s randomized tests check, after each of 12,800 steps, that the vault equals
+              the makers’ free balances plus every armed payout, to the unit. The{' '}
               <Link href="/makers">Makers page</Link> runs the same check against the live chain.
             </p>
           </section>
@@ -208,7 +208,7 @@ export default function HowPage() {
               </table>
             </section>
             <p className="source">
-              Model, not a prediction. Crypto gaps and jumps; makers price above the model for that.
+              A model, not a forecast. Crypto gaps and jumps; makers price above it for that.
             </p>
           </section>
 

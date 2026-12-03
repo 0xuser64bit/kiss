@@ -4,7 +4,7 @@
 // cover second. Every figure is a mainnet position, a live Pyth price, or the stated model.
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { READOUT_SIGMA } from '@/lib/config';
+import { CLUSTER, READOUT_SIGMA } from '@/lib/config';
 import { loadPositions, loadPrices, type Position } from '@/lib/data';
 import { percent, price, short } from '@/lib/format';
 import { usePoll } from '@/lib/hooks';
@@ -61,8 +61,8 @@ export function RiskReport({ wallet }: { wallet: string }) {
             <h1 className={styles.title}>No open perps positions for {short(wallet, 6)}.</h1>
           )}
           <p className="source">
-            Read-only from Jupiter and Phoenix Perps. Cover prices are quotes from makers on devnet.
-            The chance is a model, not a forecast.
+            Read-only from Jupiter and Phoenix Perps. Cover prices are quotes from makers on{' '}
+            {CLUSTER}. The chance is a model, not a forecast.
           </p>
         </div>
         <form
