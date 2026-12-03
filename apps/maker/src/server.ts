@@ -15,7 +15,7 @@ import { type Ed25519Signer, forwardedClient, type Logger, rateLimiter } from '@
 import { PublicKey } from '@solana/web3.js';
 import { type CoverRequest, type Policy, priceCover } from './policy.ts';
 
-export const API_VERSION = '1';
+const API_VERSION = '1';
 const MAX_BODY_BYTES = 4_096;
 const I64_MAX = (1n << 63n) - 1n;
 const U64_MAX = (1n << 64n) - 1n;

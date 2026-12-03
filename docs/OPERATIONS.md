@@ -40,7 +40,7 @@ node apps/keeper/src/cli.ts show --cover <address>                  # terms, sta
 node apps/keeper/src/cli.ts prove --cover <address> --push-feed     # prove with the cluster's push feed (keyless)
 node apps/keeper/src/cli.ts prove --cover <address> --at <unix>     # prove with Pyth's update at that second
 node apps/keeper/src/cli.ts prove --cover <address> --scan          # search the window so far for a touch
-node apps/keeper/src/cli.ts post --at <unix> [--feed SOL/USD]       # post any past update and read it back
+node apps/keeper/src/cli.ts post --at <unix> | --latest [--feed SOL/USD]  # post a signed update and read it back
 ```
 
 `--at`, `--scan` and `post` need `PYTH_API_KEY`; add `--dry-run` to any `prove` to check without

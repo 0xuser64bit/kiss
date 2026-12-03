@@ -30,7 +30,7 @@ import {
   pushFeedAddress,
   readPushFeeds,
 } from '@kiss/sdk';
-import { env, readKeypair } from '@kiss/sdk/node';
+import { env, envNumber, readKeypair } from '@kiss/sdk/node';
 import { Connection, PublicKey } from '@solana/web3.js';
 import { proofInstructions, send } from './chain.ts';
 import { postAndProve, receiverFor, sendInOrder } from './pyth-post.ts';
@@ -67,7 +67,7 @@ const deployment = {
   programId: new PublicKey(env('KISS_PROGRAM_ID')),
   usdcMint: new PublicKey(env('USDC_MINT')),
 };
-const priority = Number(process.env.KEEPER_PRIORITY_MICROLAMPORTS ?? 10_000);
+const priority = envNumber('KEEPER_PRIORITY_MICROLAMPORTS', 10_000, 0, 10_000_000);
 
 if (command === 'post') {
   const feed = FEEDS[values.feed as FeedSymbol];

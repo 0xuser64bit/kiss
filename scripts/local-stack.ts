@@ -55,8 +55,6 @@ export interface Stack {
   mintAuthority: Keypair;
   mintAuthorityPath: string;
   makers: [Keypair, Keypair];
-  keeper: Keypair;
-  children: ChildProcess[];
   /** Writes both push feeds with these prices, published at the chain's now. */
   setPrices(prices: Prices, confBps?: number): Promise<void>;
   /** Calls a Surfpool cheatcode. */
@@ -65,7 +63,7 @@ export interface Stack {
   stop(): void;
 }
 
-export function requireBuild() {
+function requireBuild() {
   const so = join(ROOT, 'target/deploy/kiss.so');
   if (!existsSync(so)) {
     console.error('Build the program first: pnpm program:build');
@@ -273,8 +271,6 @@ export async function startStack(
       mintAuthority,
       mintAuthorityPath: writeKeypair(o.dir, 'mint-authority', mintAuthority),
       makers: [makerA, makerB],
-      keeper,
-      children,
       setPrices,
       cheat,
       log,
