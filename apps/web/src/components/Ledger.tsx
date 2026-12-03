@@ -91,8 +91,9 @@ export function Ledger() {
           </h2>
           <p className={styles.note}>
             A cover’s price is its premium over its payout: what the market said the chance of a
-            touch was, plus the makers’ markup. An honest market touches a little less often than it
-            charges. {settled.length} covers have settled; small bands are small samples.
+            touch was, plus the makers’ markup. The markup is the margin, so covers touch a little
+            less often than they were priced for. {settled.length} covers have settled; small bands
+            are small samples.
           </p>
         </div>
         <table className={styles.bands}>

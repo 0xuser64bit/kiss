@@ -185,8 +185,8 @@ function Cover({ address }: { address: PublicKey }) {
           <div>
             <p className={styles.celebrateTitle}>Touched. The buyer was just paid.</p>
             <p>
-              Pyth printed ${price(coverPrice(c, c.tripPrice))} at {utc(c.tripPublishTime)}, the
-              keeper posted the signed price, and the program sent{' '}
+              Pyth printed ${price(coverPrice(c, c.tripPrice))} at {utc(c.tripPublishTime)}; the
+              signed price went on-chain, and the program sent{' '}
               <span className={styles.paid}>{usdc(c.payout)} USDC</span> to the buyer in the same
               instruction.
             </p>
@@ -214,7 +214,7 @@ function Cover({ address }: { address: PublicKey }) {
                   ? 'from inside its window before the grace period ended'
                   : `before ${utc(proofDeadline(c), true)}`}
                 , so the {usdc(c.payout)} USDC escrow was credited back to the maker. That is the
-                cover’s other outcome, and anyone can settle it.
+                cover’s other outcome, promised by its own terms.
               </p>
             </section>
           ) : (
