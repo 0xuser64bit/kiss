@@ -264,10 +264,13 @@ Remaining review observations are not confirmed exploits: maker chain-cache fres
 direct-versus-CPI fill policy, aggregate new-cover exposure limits, unassigned vault donations,
 artifact digest pinning and bounded memory during keeper persistence failure merit follow-up.
 The durable-storage change runs the services image as nonroot; other container hardening and actual
-volume ownership remain unverified. Wrong-cluster operator guards, existing secret-file modes,
-Vercel upload exclusions, live parsed-price sanitation/retention and delayed confirmation need
-separate evidence. No production exploit, leaked credential or unauthorized payout was established
-from these hypotheses, and no payout/exit restriction was added to make an audit checklist pass.
+volume ownership remain unverified. Several of these are now fixed: `pnpm ops` confirms by the
+cluster's genesis hash, not its URL host (wrong-cluster operator guard); the maker fails closed when
+its chain read is stale (chain-cache freshness); the keeper's in-memory journal is bounded and
+poisoned on overflow; and live Hermes ticks are domain-checked like history (S36). Existing
+secret-file modes, Vercel upload exclusions, delayed confirmation and the rest need separate
+evidence. No production exploit, leaked credential or unauthorized payout was established from
+these hypotheses, and no payout/exit restriction was added to make an audit checklist pass.
 
 Review-wide evidence: baseline verification passed 180 TypeScript, 12 Rust unit and 96 LiteSVM
 tests. An isolated expanded invariant run exercised 51,200 steps; removing a terminal-state guard

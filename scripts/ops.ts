@@ -185,7 +185,27 @@ export async function arm(
   return out;
 }
 
-const isLocal = (url: string) => ['127.0.0.1', 'localhost'].includes(new URL(url).hostname);
+export const DEVNET_GENESIS = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG';
+export const MAINNET_GENESIS = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
+
+/**
+ * The cluster a connection actually reaches, judged by its genesis hash, not its URL host. A wrong
+ * RPC URL that points at mainnet (a copied .env, a hijacked provider) must not let `--yes` send a
+ * real transaction to the wrong chain (SECURITY.md, wrong-cluster operator guards). Returns null
+ * when the hash is unavailable, so the caller can fail closed rather than guess.
+ */
+export async function clusterKind(
+  connection: Connection,
+): Promise<'devnet' | 'mainnet' | 'local' | null> {
+  try {
+    const genesis = await connection.getGenesisHash();
+    if (genesis === DEVNET_GENESIS) return 'devnet';
+    if (genesis === MAINNET_GENESIS) return 'mainnet';
+    return 'local';
+  } catch {
+    return null;
+  }
+}
 
 /** A service's /health body, with `ok` false if it can't be reached. */
 async function health(url: string): Promise<Record<string, unknown>> {
@@ -227,8 +247,20 @@ async function main() {
     },
   };
   const cluster = `${new URL(rpc).host} (program ${d.programId.toBase58()})`;
-  const confirm = (what: string) => {
-    if (values.yes || isLocal(rpc)) return true;
+  // Confirm by the cluster's real identity (genesis hash), never by the URL host: a .env that points
+  // at mainnet must not be confirmed by a hostname that merely looks local.
+  let kind: Awaited<ReturnType<typeof clusterKind>> = null;
+  const confirm = async (what: string) => {
+    kind ??= await clusterKind(connection);
+    if (kind === null)
+      console.log(`Could not read the genesis hash of ${rpc}; refusing to send. Check the RPC.`);
+    if (kind === 'local') return true;
+    // A named non-local cluster: devnet or mainnet or unknown, always needs an explicit --yes.
+    if (values.yes && kind !== null) {
+      if (kind === 'mainnet')
+        console.log('  (genesis is MAINNET: this sends a real transaction to mainnet)');
+      return true;
+    }
     console.log(`Would ${what} on ${cluster}. Run again with --yes to send it.`);
     return false;
   };
@@ -307,7 +339,7 @@ async function main() {
       };
       const admin = readKeypair(env('DEPLOYER_KEYPAIR', '~/.config/solana/id.json'));
       const what = `initialize with USDC mint ${d.usdcMint.toBase58()} (fixed forever), max payout ${formatUsdc(args.maxPayout)} USDC, conf ${args.maxConfBps} bps, start delay ${args.startDelaySecs} s, grace ${args.graceSecs} s, admin ${admin.publicKey.toBase58()}`;
-      if (!confirm(what)) return;
+      if (!(await confirm(what))) return;
       console.log(`initialized: ${await initialize(connection, d, admin, args)}`);
       return;
     }
@@ -317,7 +349,11 @@ async function main() {
       const units = parseUsdc(amount);
       if (units <= 0n) throw new Error('the amount must be positive');
       const maker = readKeypair(env('MAKER_KEYPAIR'));
-      if (!confirm(`${command} ${formatUsdc(units)} USDC for maker ${maker.publicKey.toBase58()}`))
+      if (
+        !(await confirm(
+          `${command} ${formatUsdc(units)} USDC for maker ${maker.publicKey.toBase58()}`,
+        ))
+      )
         return;
       const signature = await (command === 'deposit' ? deposit : withdraw)(
         connection,
@@ -334,7 +370,9 @@ async function main() {
     case 'create-mint': {
       const payer = readKeypair(env('DEPLOYER_KEYPAIR', '~/.config/solana/id.json'));
       const authority = readKeypair(env('FAUCET_KEYPAIR')).publicKey;
-      if (!confirm(`create a 6-decimal test USDC mint with authority ${authority.toBase58()}`))
+      if (
+        !(await confirm(`create a 6-decimal test USDC mint with authority ${authority.toBase58()}`))
+      )
         return;
       const mint = await createMint(connection, payer, authority);
       console.log(`tUSDC mint: ${mint.toBase58()} (set USDC_MINT and NEXT_PUBLIC_USDC_MINT to it)`);
@@ -346,7 +384,7 @@ async function main() {
       const to = new PublicKey(values.to);
       const payer = readKeypair(env('DEPLOYER_KEYPAIR', '~/.config/solana/id.json'));
       const authority = readKeypair(env('FAUCET_KEYPAIR'));
-      if (!confirm(`mint ${formatUsdc(units)} tUSDC to ${to.toBase58()}`)) return;
+      if (!(await confirm(`mint ${formatUsdc(units)} tUSDC to ${to.toBase58()}`))) return;
       const ata = await fund(connection, payer, d.usdcMint, authority, to, units);
       console.log(`minted ${formatUsdc(units)} tUSDC to ${ata.toBase58()}`);
       return;
@@ -354,7 +392,7 @@ async function main() {
     case 'pause':
     case 'resume': {
       const admin = readKeypair(env('DEPLOYER_KEYPAIR', '~/.config/solana/id.json'));
-      if (!confirm(`${command} new fills`)) return;
+      if (!(await confirm(`${command} new fills`))) return;
       console.log(
         `${command}d: ${await setPaused(connection, d.programId, admin, command === 'pause')}`,
       );
@@ -374,9 +412,9 @@ async function main() {
       const buyer = readKeypair(env('E2E_BUYER_KEYPAIR', '.keys/e2e-buyer.json'));
       const makers = envList('MAKER_URLS', 'http://127.0.0.1:8787,http://127.0.0.1:8788');
       if (
-        !confirm(
+        !(await confirm(
           `buy ${sides.join(' and ')} ${feed} covers ${bps} bps from spot, ${minutes} minutes, ${formatUsdc(payout)} USDC payout, as ${buyer.publicKey.toBase58()}`,
-        )
+        ))
       )
         return;
       for (const r of await arm(connection, d, buyer, makers, {

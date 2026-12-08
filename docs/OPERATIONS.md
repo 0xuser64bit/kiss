@@ -51,9 +51,12 @@ A cover's page in the web app has the same keyless button.
 
 `pnpm ops` runs a deployment. It reads `SOLANA_RPC_URL`, `KISS_PROGRAM_ID` and `USDC_MINT`; the
 admin signs with `DEPLOYER_KEYPAIR` (the program's upgrade authority), a maker with
-`MAKER_KEYPAIR`, the test mint's authority with `FAUCET_KEYPAIR`. On any cluster but a local
-validator it prints what it would do and stops unless you add `--yes`. The same functions set up
-every `pnpm e2e:local` run.
+`MAKER_KEYPAIR`, the test mint's authority with `FAUCET_KEYPAIR`. Confirmation is by the cluster's
+**genesis hash**, not its URL host: a command that sends a transaction stays read-only unless the
+connection reaches a local validator, or you pass `--yes`. A URL that merely masquerades as local
+(a copied `.env`, a hijacked provider) is caught because its genesis gives it away, and `--yes` on a
+mainnet genesis prints that it is sending to mainnet. A failed genesis read refuses to send rather
+than guess. The same functions set up every `pnpm e2e:local` run.
 
 ```bash
 pnpm program:build                                   # SBPF v2; never a bare `anchor build`
