@@ -815,7 +815,8 @@ The normative behaviour of `apps/keeper`.
   fails, if either age passes a minute, or below 0.01 SOL. With Benchmarks it also answers 503
   before persistence is ready, on persistence errors, a save more than 10 seconds old, or any
   recovery-at-risk cover; report checkpoint freshness, restored count and budget assumptions.
-  Graceful shutdown stops new work, awaits queued saves and attempts a final conservative save.
+  Graceful shutdown stops new work, awaits every in-flight proof and sweep step (so a transaction
+  already sent is not cut off), then awaits queued saves and attempts a final conservative save.
   The vault and the accounts are read in separate calls, so a proof landing between them
   looks like a shortfall once: solvency fails only on a shortfall seen in two consecutive cycles.
 

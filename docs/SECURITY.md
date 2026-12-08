@@ -267,9 +267,9 @@ The durable-storage change runs the services image as nonroot; other container h
 volume ownership remain unverified. Several of these are now fixed: `pnpm ops` confirms by the
 cluster's genesis hash, not its URL host (wrong-cluster operator guard); the maker fails closed when
 its chain read is stale (chain-cache freshness); the keeper's in-memory journal is bounded and
-poisoned on overflow; and live Hermes ticks are domain-checked like history (S36). Existing
-secret-file modes, Vercel upload exclusions, delayed confirmation and the rest need separate
-evidence. No production exploit, leaked credential or unauthorized payout was established from
+poisoned on overflow; live Hermes ticks are domain-checked like history (S36); and a graceful
+keeper stop awaits in-flight proofs before its final save. Existing secret-file modes, Vercel upload
+exclusions and the rest need separate evidence. No production exploit, leaked credential or unauthorized payout was established from
 these hypotheses, and no payout/exit restriction was added to make an audit checklist pass.
 
 Review-wide evidence: baseline verification passed 180 TypeScript, 12 Rust unit and 96 LiteSVM

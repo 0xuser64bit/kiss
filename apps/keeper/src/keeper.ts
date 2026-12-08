@@ -300,6 +300,14 @@ export function startKeeper(c: KeeperConfig) {
     return failed;
   }
 
+  // Proofs started from a stream callback run detached, but a graceful stop must not cut off a
+  // transaction already in flight: track them so stop() can await them before the final save.
+  const running = new Set<Promise<void>>();
+  const track = (p: Promise<void>) => {
+    running.add(p);
+    void p.finally(() => running.delete(p));
+  };
+
   /** Proves every cover `tick` trips, with the account at `priceUpdate` or by posting `data`. */
   async function onTick(tick: PriceTick, source: { account: PublicKey } | { data: string[] }) {
     if (!clockReady || abort.signal.aborted) return;
@@ -381,17 +389,20 @@ export function startKeeper(c: KeeperConfig) {
     // notification; inFlight and the per-cover backoff already prevent duplicate submissions.
     await onTick(tick, { account: pushFeedAddress(tick.feedId) });
   };
-  const unwatch = watchPushFeeds(c.connection, c.feeds, (tick) => void onPushTick(tick));
-  const pollPush = async () => {
-    try {
-      const ticks = await readPushFeeds(c.connection, c.feeds);
-      // A successful read counts even when the feed hasn't moved.
-      lastTickAt = Date.now();
-      for (const tick of ticks.values()) await onPushTick(tick);
-    } catch (e) {
-      c.log.warn('push_feed', { message: (e as Error).message });
-    }
-  };
+  const unwatch = watchPushFeeds(c.connection, c.feeds, (tick) => track(onPushTick(tick)));
+  const pollPush = () =>
+    track(
+      (async () => {
+        try {
+          const ticks = await readPushFeeds(c.connection, c.feeds);
+          // A successful read counts even when the feed hasn't moved.
+          lastTickAt = Date.now();
+          for (const tick of ticks.values()) await onPushTick(tick);
+        } catch (e) {
+          c.log.warn('push_feed', { message: (e as Error).message });
+        }
+      })(),
+    );
   void initialCycle?.then(pollPush);
   timers.push(setInterval(pollPush, c.pushPollMs));
 
@@ -413,7 +424,7 @@ export function startKeeper(c: KeeperConfig) {
             ...skipped,
             ...crossings,
           ]);
-          void onTick(tick, { data: update.data });
+          track(onTick(tick, { data: update.data }));
         }
       },
       (e) => c.log.warn('hermes', { message: e.message }),
@@ -423,14 +434,18 @@ export function startKeeper(c: KeeperConfig) {
 
   // One Benchmarks request at most every 1.2 s: within Pyth's 10 per 10 s per IP.
   let sweepTimer: NodeJS.Timeout | undefined;
-  const sweep = async () => {
-    let worked = false;
-    try {
-      worked = clockReady ? ((await sweeper?.step()) ?? false) : false;
-    } catch (e) {
-      c.log.warn('sweep', { message: (e as Error).message });
-    }
-    if (!abort.signal.aborted) sweepTimer = setTimeout(sweep, worked ? 1_200 : 5_000);
+  let sweeping: Promise<void> | undefined;
+  const sweep = () => {
+    sweeping = (async () => {
+      let worked = false;
+      try {
+        worked = clockReady ? ((await sweeper?.step()) ?? false) : false;
+      } catch (e) {
+        c.log.warn('sweep', { message: (e as Error).message });
+      }
+      if (!abort.signal.aborted) sweepTimer = setTimeout(sweep, worked ? 1_200 : 5_000);
+    })();
+    return sweeping;
   };
   if (sweeper) sweepTimer = setTimeout(sweep, 5_000);
   const save = async () => {
@@ -491,6 +506,9 @@ export function startKeeper(c: KeeperConfig) {
       for (const t of timers) clearInterval(t);
       clearTimeout(sweepTimer);
       await cycle;
+      // Aborting stops new work, but a proof or a sweep step already in flight must be allowed to
+      // finish (or fail) before the final save, so the durable picture includes whatever landed.
+      await Promise.allSettled([...running, sweeping].filter((p): p is Promise<void> => !!p));
       await save();
     },
   };
