@@ -15,13 +15,13 @@ allowBuilds:
 # jito-ts 3.0.1 (via the Pyth receiver SDK) pins @solana/web3.js 1.77, whose deep import of
 # rpc-websockets/dist/lib/client no longer resolves. One web3.js for the whole tree.
 # The other overrides are patched versions of the same packages (ws 8.23 and 7.5.14 fix the
-# automatic-pong memory exhaustion, cross-spawn 7.1.0 the batch-file injection, terser 5.51.3
-# the sourcemap leak), each within the range their dependents allow.
+# automatic-pong memory exhaustion, cross-spawn 7.1.2 the Windows batch-file argument injection,
+# terser 5.51.3 the sourcemap leak), each within the range their dependents allow.
 overrides:
   jito-ts>@solana/web3.js: 1.99.0
   ws@>=8.0.0 <8.23.0: 8.23.0
   ws@>=7.0.0 <7.5.14: 7.5.14
-  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
+  cross-spawn@>=7.0.0 <7.1.2: 7.1.2
   terser@>=5.0.0 <5.51.3: 5.51.3
 
 # Advisories assessed as unreachable here (SECURITY.md S26); pnpm audit fails on anything else.
