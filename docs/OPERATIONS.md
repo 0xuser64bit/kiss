@@ -162,8 +162,9 @@ Snapshots and journals are strict checksummed JSON, at most 16 MiB each, with 10
 100,000 ranges and 100,000 journal records. Excess fails visibly without evicting unknown ranges.
 Checksums detect accidental corruption, not a malicious host. No money status, keys or RPC URLs
 are persisted. Graceful SIGTERM/SIGINT awaits saves and attempts one final conservative checkpoint;
-SIGKILL depends on the prior checkpoint and journal. No new deployment was performed to validate
-these storage/health changes.
+SIGKILL depends on the prior checkpoint and journal. These storage/health changes were deployed to
+the devnet services on 8 Dec 2026: the keeper created `kiss_keeper-state` (a checksummed snapshot
+and journal, both owned by the nonroot user) and reports `sweep.persistence.ok` with a fresh age.
 
 ## End-to-end checks
 

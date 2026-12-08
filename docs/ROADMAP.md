@@ -51,7 +51,7 @@ and the on-chain evidence):
 - **The keeper**: proves touches from Pyth's live stream, sweeps Pyth's signed history for any
   second it didn't check live, settles expiries, and has a CLI that proves any cover by hand.
   Local remediation now preserves coverage across short restarts and reports recovery-capacity
-  shortfalls (ADR 0018); this change has not been deployed to the running devnet services.
+  shortfalls (ADR 0018); deployed to the running devnet services on 8 Dec 2026.
 - **Markets**: SOL/USD, ETH/USD and BTC/USD — the three markets both perp venues traded when
   this shipped. Positions are read from Jupiter Perps and, through Phoenix's Hawkeye views, from
   Phoenix Perps; both read-only, from mainnet. Hyperliquid's public info API adds its own

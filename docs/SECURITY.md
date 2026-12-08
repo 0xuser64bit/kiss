@@ -136,8 +136,11 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 
 Internal reviews, newest first. Scope and verification are recorded below; these do not replace an
 independent audit. `close_cover` was mutation-tested when it was added (removing either guard fails
-a test). Review 8's nine confirmed findings have separate local remediation commits. Unverified
-operational hypotheses and hardening observations remain; none of these changes was deployed.
+a test). Review 8's nine confirmed findings have separate remediation commits, now running: the
+keeper and ops code was deployed to the devnet services on 8 Dec 2026, and the web and SDK fixes
+ship in the Vercel deployment. No program upgrade was needed (none of Review 8's findings were in
+the program). Unverified operational hypotheses and hardening observations remain; they are not
+cleared by that deploy.
 
 ### Review 8, 25 Nov 2026: `3f918f2`, full local source review
 
