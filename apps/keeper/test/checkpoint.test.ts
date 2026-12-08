@@ -208,6 +208,26 @@ it('fails closed on directory fsync after journal replacement', async () => {
   expect(createCoverageStore(d, scope).restore(w, 1_206)?.gaps).toEqual([[1_010, 1_010]]);
 });
 
+it('bounds the in-memory journal and never certifies coverage after dropping an invalidation', async () => {
+  const d = dir();
+  // A tiny cap stands in for MAX_JOURNAL_RECORDS: ~100k invalidations while persistence is down
+  // would otherwise grow this array without limit (SECURITY.md, bounded memory).
+  const store = createCoverageStore(d, scope, { maxJournalRecords: 3 });
+  await store.save([record], 1_200);
+  store.invalidate(w, [1_050, 1_050]);
+  store.invalidate(w, [1_055, 1_055]);
+  store.invalidate(w, [1_060, 1_060]);
+  // The fourth overflows: it is dropped, and the store must stay closed to success forever.
+  store.invalidate(w, [1_065, 1_065]);
+  expect(store.health(1_200).ok).toBe(false);
+  // A later save must not clear the error nor claim the dropped second is checked.
+  await store.save([{ ...record, gaps: [[1_050, 1_050]] }], 1_201);
+  expect(store.health(1_201).ok).toBe(false);
+  const reopened = createCoverageStore(d, scope);
+  expect(reopened.health(1_202).ok).toBe(false);
+  expect(reopened.restore(w, 1_202)).toBeUndefined();
+});
+
 it('computes restart health without a cover-by-journal cross product', async () => {
   const d = dir();
   const covers = Array.from({ length: 2_000 }, () => watched({ windowEnd: 2_000_000 }));

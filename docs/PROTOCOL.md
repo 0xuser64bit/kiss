@@ -775,8 +775,11 @@ The normative behaviour of `apps/keeper`.
   erase concurrent invalidations. The input durability boundary is successful fsync, not callback
   entry. Snapshots and journal use bounded strict checksummed data and atomic fsynced replacement;
   a failed save never claims durable progress. Limits: 16 MiB each, 10,000 covers, 100,000 snapshot
-  ranges and 100,000 journal records. Never evict unknown coverage to meet a limit. One trusted
-  writer/directory; corrupt or unavailable storage fails health while proving continues best-effort.
+  ranges and 100,000 journal records. Never evict unknown coverage to meet a limit. The in-memory
+  journal is bounded by the record limit; on overflow the store is poisoned (health fails, no
+  snapshot is written) and the next start does a full recovery rather than certify dropped time. One
+  trusted writer/directory; corrupt or unavailable storage fails health while proving continues
+  best-effort.
 - **Recovery envelope.** Estimate restart work from the last durable coverage plus newer gaps,
   including busy covers, unsaved/replayed tail and 60 seconds of additional outage within each
   window. Sum `ceil(range_seconds / 60)` per range, conservatively counting peers separately. In

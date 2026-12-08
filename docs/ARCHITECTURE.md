@@ -181,6 +181,9 @@ flowchart TB
 - **Keeper storage.** Compose mounts `keeper-state` at `/app/.state/keeper`, writable by the
   nonroot node user. Redeploy preserves it; no shared writers or volume deletion while covers are
   armed. Checksums detect corruption, not a malicious host. Storage/capacity failures answer 503.
+  The in-memory invalidation journal is bounded by the record limit; if it ever overflows, the
+  keeper discards the durable state, fails health and does a full recovery on restart rather than
+  certify time it dropped (PROTOCOL.md §9).
 - **Secrets.** On the VM, one mode-600 env file per service; on Vercel, sensitive environment values.
   Never in the repository or an image. The names are in [`.env.example`](../.env.example).
 

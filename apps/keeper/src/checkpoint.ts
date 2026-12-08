@@ -18,8 +18,14 @@ import { addRange } from './sweep.ts';
 
 export type CoverageStore = ReturnType<typeof createCoverageStore>;
 
+export interface StoreLimits {
+  /** Overridable only for tests; production uses MAX_JOURNAL_RECORDS. */
+  maxJournalRecords?: number;
+}
+
 /** Trusted single-writer directory; state is coverage evidence, never authority or a receipt. */
-export function createCoverageStore(dir: string, scope: CheckpointScope) {
+export function createCoverageStore(dir: string, scope: CheckpointScope, limits: StoreLimits = {}) {
+  const maxJournalRecords = limits.maxJournalRecords ?? MAX_JOURNAL_RECORDS;
   const snapshotPath = join(dir, 'snapshot.json');
   const journalPath = join(dir, 'journal.jsonl');
   let saved: Snapshot | undefined;
@@ -28,6 +34,10 @@ export function createCoverageStore(dir: string, scope: CheckpointScope) {
   let error: string | null = null;
   let faults = 0;
   let usable = true;
+  // Set when an invalidation could not be appended: the in-memory journal is at its limit, so the
+  // drop never reached disk. The store must never again claim success (a later compaction would
+  // write a snapshot that over-claims checked time); only a full recovery clears it.
+  let truncated = false;
   let restored = 0;
   let queue = Promise.resolve();
   let latestCapture: Snapshot | undefined;
@@ -48,6 +58,25 @@ export function createCoverageStore(dir: string, scope: CheckpointScope) {
   const fail = () => {
     error = 'coverage persistence failed';
     faults++;
+  };
+  // The journal overflowed: uncertainty we cannot represent was dropped. A snapshot built from the
+  // remaining evidence would over-claim checked time, so discard the durable picture entirely.
+  // Health stays closed and the next start does a full recovery (ADR 0018: valid state or a full
+  // recovery, never fabricated gaps).
+  const poison = () => {
+    truncated = true;
+    usable = false;
+    fail();
+    saved = undefined;
+    journal = [];
+    durableRecords = new Map();
+    try {
+      fs.rmSync(snapshotPath, { force: true });
+      fs.rmSync(journalPath, { force: true });
+      syncDir();
+    } catch {
+      fail();
+    }
   };
 
   function syncDir() {
@@ -122,6 +151,17 @@ export function createCoverageStore(dir: string, scope: CheckpointScope) {
       return r;
     },
     invalidate(w: Watched, range: Range) {
+      // Bound the in-memory journal first: an unbounded array here is a memory-exhaustion vector
+      // when persistence stays down (SECURITY.md, bounded memory during persistence failure). Once
+      // the cap is hit, drop the record but keep the store closed to success forever: applyInvalidation
+      // can no longer represent the missing uncertainty, so a later save must not certify it.
+      if (truncated || journal.length >= maxJournalRecords) {
+        // Poison the store: the dropped uncertainty was never applied, so neither this process nor a
+        // restart may trust the durable picture. Fail health, stop writing, and remove the on-disk
+        // state so a restart performs a full recovery instead of certifying a second nobody checked.
+        poison();
+        return;
+      }
       const r: Invalidation = {
         version: 1,
         scope,
@@ -133,7 +173,7 @@ export function createCoverageStore(dir: string, scope: CheckpointScope) {
       journal.push(r); // retain uncertainty even if the fsync fails; health must stay closed
       applyInvalidation(r);
       try {
-        if (!usable || journal.length > MAX_JOURNAL_RECORDS) throw new Error('journal unavailable');
+        if (!usable) throw new Error('journal unavailable');
         const text = encodeInvalidation(r);
         const fd = fs.openSync(journalPath, 'a', 0o600);
         try {
@@ -150,6 +190,9 @@ export function createCoverageStore(dir: string, scope: CheckpointScope) {
       }
     },
     save(records: readonly Coverage[], now: number): Promise<void> {
+      // Once poisoned, never write: a snapshot from the remaining evidence would certify time we
+      // dropped. Health already fails; the operator must restart (full recovery) to resume.
+      if (truncated) return queue;
       // Capture synchronously; later callbacks receive larger sequences and cannot be pruned.
       const base = latestCapture ?? saved;
       const byAddress = new Map(
@@ -195,8 +238,10 @@ export function createCoverageStore(dir: string, scope: CheckpointScope) {
           journal = remaining;
           saved = capture;
           rebuildDurable();
-          usable = true;
-          if (faults === capturedFaults) error = null;
+          // A truncated journal can never be re-certified: the dropped seconds were never written,
+          // so a successful compaction must not clear the error the truncation set.
+          if (!truncated) usable = true;
+          if (!truncated && faults === capturedFaults) error = null;
         } catch {
           fail();
         }
