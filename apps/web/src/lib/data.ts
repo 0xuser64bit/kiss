@@ -68,6 +68,9 @@ export interface MakerHealth {
   maker?: string;
   free?: string | null;
   priceAgeMs?: number | null;
+  /** Feeds whose price is older than the maker's limit (PROTOCOL.md §8); a current maker names the
+   * market it cannot quote, so the UI gates that market rather than the whole maker. */
+  staleFeeds?: string[];
   priceSource?: string;
   error?: string;
 }

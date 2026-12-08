@@ -302,7 +302,12 @@ export function CoverTicket({ initial = {} }: { initial?: Terms }) {
             ? 'paused'
             : 'ready';
   const startDelay = config.data?.startDelaySecs;
-  const availability = buyingAvailability(health.data, programState, health.loading);
+  const availability = buyingAvailability(
+    health.data,
+    programState,
+    health.loading,
+    FEEDS[`${market}/USD`],
+  );
   const recipes = coverRecipes({
     market,
     side: direction === 'down' ? 'long' : 'short',

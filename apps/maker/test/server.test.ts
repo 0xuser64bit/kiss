@@ -218,6 +218,47 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
     expect(preflight.headers.get('access-control-allow-methods')).toContain('POST');
   });
 
+  it('reports per-feed freshness, and stays up while any advertised feed is fresh', async () => {
+    // ETH/USD's keyless push feed can be minutes old while SOL/USD and BTC/USD are seconds old
+    // (RESEARCH.md §1). One stale feed must not answer 503 for the whole maker.
+    const eth = FEEDS['ETH/USD'];
+    const sol = FEEDS['SOL/USD'];
+    const prices: Record<string, PriceTick> = {
+      [sol]: { ...tick, feedId: sol, publishTime: NOW - 2 },
+      [eth]: { ...tick, feedId: eth, publishTime: NOW - 250 },
+    };
+    const { base } = await start({
+      feeds: [sol, eth],
+      price: (id) => prices[id],
+      sigma: (id) => (id === sol || id === eth ? 0.6 : undefined),
+      machineNow: () => NOW,
+    });
+    const res = await fetch(`${base}/health`);
+    // Some feed is fresh, so the maker is up...
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.ok).toBe(true);
+    expect(body.feedPrices).toEqual([
+      { feedId: sol, priceAgeMs: 2000, ok: true },
+      { feedId: eth, priceAgeMs: 250000, ok: false },
+    ]);
+    // ...and the stale feed is named, so a client gates that market, not the maker.
+    expect(body.staleFeeds).toEqual([eth]);
+  });
+
+  it('answers 503 when every advertised feed is stale', async () => {
+    const sol = FEEDS['SOL/USD'];
+    const eth = FEEDS['ETH/USD'];
+    const { base } = await start({
+      feeds: [sol, eth],
+      price: (id) => ({ ...tick, feedId: id, publishTime: NOW - 3_600 }),
+      sigma: () => 0.6,
+    });
+    const res = await fetch(`${base}/health`);
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ ok: false, staleFeeds: [sol, eth] });
+  });
+
   it('reports health, and 503 when the price is stale', async () => {
     const { base } = await start();
     const res = await fetch(`${base}/health`);

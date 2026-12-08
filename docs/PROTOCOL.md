@@ -639,22 +639,24 @@ strings.
 **`GET /health`.** Returns 200:
 
 ```json
-{ "ok": true, "maker": "<base58>", "name": "A", "feeds": ["0xef0d…"], "free": "250.000000", "priceAgeMs": 412, "priceSource": "hermes", "hermesAgeMs": 409, "clockLagSecs": 0, "version": "1" }
+{ "ok": true, "maker": "<base58>", "name": "A", "feeds": ["0xef0d…"], "free": "250.000000", "priceAgeMs": 412, "feedPrices": [{"feedId":"0xef0d…","priceAgeMs":412,"ok":true}], "staleFeeds": [], "priceSource": "hermes", "hermesAgeMs": 409, "clockLagSecs": 0, "version": "1" }
 ```
 
-It returns 503 if any feed's price is older than `MAKER_MAX_PRICE_AGE_SECS` (default 10 s), the
-free balance hasn't been read yet, or the cluster clock lags by more than the start delay. `priceSource` is `hermes` (API key, ~400 ms) or `push-feed`
-(the keyless mainnet push feeds). With a key the push feeds still run beside Hermes: the
-newer tick per feed wins, so a dead or refused Hermes stream degrades prices to the push feed's
-age instead of stopping quotes. `hermesAgeMs`, the age of the last Hermes update, reports that
-degradation: `null` before the first update, absent when the maker runs keyless.
+Freshness is judged **per feed**. A feed whose price is older than `MAKER_MAX_PRICE_AGE_SECS`
+(default 10 s) is listed in `staleFeeds`, and `feedPrices` gives each feed's age and verdict.
+`priceAgeMs` stays the worst feed's age, for older clients. The maker returns 503 only when *every*
+advertised feed is stale (or the free balance hasn't been read, or the cluster clock lags by more
+than the start delay): a client gates the market named in `staleFeeds`, not the whole maker.
 
-  The push feeds' cadence is per feed, not uniform (RESEARCH.md §1, measured 8 Dec 2026): SOL/USD
-  and BTC/USD update every few seconds, but **ETH/USD's pro-compatible push feed only every
-  ~255 s**, so a keyless maker reading ETH/USD is always older than the 10 s
-  `MAKER_MAX_PRICE_AGE_SECS`. Because the age above is the maximum across every feed the maker
-  quotes, one slow feed answers 503 for the whole maker — the ETH/USD market has no working
-  keyless fallback, so a Pyth key is required to cover it.
+  This matters because the push feeds' cadence is per feed, not uniform (RESEARCH.md §1, measured
+  8 Dec 2026): SOL/USD and BTC/USD update every few seconds, but **ETH/USD's pro-compatible push
+  feed only every ~255 s**, so a keyless maker reading ETH/USD is always older than the 10 s limit
+  while SOL/USD and BTC/USD quote fine. A Pyth key (Hermes, ~400 ms, all three feeds) is what
+  actually covers ETH/USD. `priceSource` is `hermes` (API key, ~400 ms) or `push-feed` (the keyless
+  mainnet push feeds). With a key the push feeds still run beside Hermes: the newer tick per feed
+  wins, so a dead or refused Hermes stream degrades prices to the push feed's age instead of
+  stopping quotes. `hermesAgeMs`, the age of the last Hermes update, reports that degradation:
+  `null` before the first update, absent when the maker runs keyless.
 
 **`POST /quote`.** Request, body ≤ 4 KB:
 

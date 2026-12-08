@@ -24,15 +24,28 @@ const paused = (detail: string): Availability => ({
   canBuy: false,
 });
 
+/** A maker's health, with the per-feed freshness a current maker reports (PROTOCOL.md §8). */
+export interface MakerHealthView {
+  ok: boolean;
+  staleFeeds?: readonly string[];
+}
+
 /**
  * Derives the state a visitor should see before they try to buy. A maker that cannot price is a
  * maker that cannot sell, so a dead quote service stops the flow instead of showing a broken race.
+ *
+ * When `feedId` is given, a maker whose health names that feed stale is not counted as quoting it:
+ * a maker can be up for one market and down for another (ETH/USD's keyless push feed runs minutes
+ * behind the others, RESEARCH.md §1), and the visitor must see the answer for the market in hand.
  */
 export function buyingAvailability(
-  makers: readonly { ok: boolean }[] | undefined,
+  makers: readonly MakerHealthView[] | undefined,
   program: ProgramState,
   loading = false,
+  feedId?: string,
 ): Availability {
+  const quotes = (m: MakerHealthView) =>
+    m.ok && !(feedId !== undefined && (m.staleFeeds ?? []).includes(feedId));
   if (program === 'loading')
     return {
       level: 'loading',
@@ -63,9 +76,15 @@ export function buyingAvailability(
   }
   if (makers.length === 0) return paused('No makers are configured for this deployment.');
 
-  const healthy = makers.filter((m) => m.ok).length;
-  if (healthy === 0)
-    return paused('No maker can quote right now. Existing covers and proofs are unaffected.');
+  const healthy = makers.filter(quotes).length;
+  if (healthy === 0) {
+    // Distinguish "no maker is up" from "every maker is up but this market's feed is stale" so the
+    // visitor knows a different market may still work.
+    const allUp = makers.every((m) => m.ok);
+    return allUp
+      ? paused('No maker has a live price for this market right now. Try another market.')
+      : paused('No maker can quote right now. Existing covers and proofs are unaffected.');
+  }
   if (healthy === makers.length) {
     const who =
       makers.length === 2

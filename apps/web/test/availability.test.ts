@@ -57,6 +57,41 @@ describe('buyingAvailability', () => {
     expect(state.canBuy).toBe(false);
   });
 
+  it('does not count a maker whose named feed is stale, without pausing the whole maker', () => {
+    const eth = '0xethfeed';
+    const sol = '0xsolfeed';
+    const both = [
+      { ok: true, staleFeeds: [] as string[] },
+      { ok: true, staleFeeds: [eth] },
+    ];
+    // SOL: both makers quote it.
+    expect(buyingAvailability(both, 'ready', false, sol)).toMatchObject({
+      level: 'live',
+      canBuy: true,
+    });
+    // ETH: one maker names it stale, so it is degraded, not live.
+    const ethState = buyingAvailability(both, 'ready', false, eth);
+    expect(ethState.level).toBe('degraded');
+    expect(ethState.canBuy).toBe(true);
+    expect(ethState.detail).toContain('1 of 2');
+  });
+
+  it('says the market, not the makers, when every maker is up but the feed is stale', () => {
+    const eth = '0xethfeed';
+    const state = buyingAvailability(
+      [
+        { ok: true, staleFeeds: [eth] },
+        { ok: true, staleFeeds: [eth] },
+      ],
+      'ready',
+      false,
+      eth,
+    );
+    expect(state.level).toBe('unavailable');
+    expect(state.canBuy).toBe(false);
+    expect(state.detail).toContain('market');
+  });
+
   it('treats a missing or loading program as not buyable', () => {
     const states: ProgramState[] = ['missing', 'loading'];
     for (const program of states) {

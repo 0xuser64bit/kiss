@@ -141,15 +141,32 @@ export function createMakerServer(deps: MakerDeps): Server {
   };
 
   const health = () => {
-    const ages = deps.feeds.map((id) => {
-      const tick = deps.price(id);
-      return tick ? Date.now() - tick.publishTime * 1000 : Number.POSITIVE_INFINITY;
+    const maxAgeMs = deps.policy.maxPriceAgeSecs * 1000;
+    // Freshness is per feed: a slow push feed (ETH/USD's keyless one is ~255 s, RESEARCH.md §1)
+    // must not answer 503 for a maker whose other markets quote fine. `priceAgeMs` stays the worst
+    // feed's age for older clients; `feedPrices` names each feed and `staleFeeds` lists the ones
+    // over the limit, so a client gates the market, not the maker.
+    const machineSecs = machineNow();
+    const feedPrices = deps.feeds.map((id) => {
+      const t = deps.price(id);
+      const age = t ? machineSecs * 1000 - t.publishTime * 1000 : Number.POSITIVE_INFINITY;
+      return {
+        feedId: id,
+        priceAgeMs: Number.isFinite(age) ? Math.max(0, age) : null,
+        ok: age <= maxAgeMs,
+      };
     });
-    const priceAgeMs = Math.max(0, ...ages);
+    const staleFeeds = feedPrices.filter((f) => !f.ok).map((f) => f.feedId);
+    // The worst feed's age, a missing tick counting as infinitely old (kept for older clients).
+    const worstAgeMs = feedPrices.reduce(
+      (max, f) => Math.max(max, f.priceAgeMs ?? Number.POSITIVE_INFINITY),
+      0,
+    );
     const free = deps.free();
     const clockLagSecs = Math.max(0, machineNow() - chainNow());
+    // Up while at least one advertised feed is fresh: the maker can still quote the others.
     const ok =
-      priceAgeMs <= deps.policy.maxPriceAgeSecs * 1000 &&
+      staleFeeds.length < deps.feeds.length &&
       free !== undefined &&
       clockLagSecs <= deps.policy.startDelaySecs;
     return {
@@ -160,7 +177,9 @@ export function createMakerServer(deps: MakerDeps): Server {
         name: deps.name,
         feeds: deps.feeds,
         free: free === undefined ? null : formatUsdc(free),
-        priceAgeMs: Number.isFinite(priceAgeMs) ? priceAgeMs : null,
+        priceAgeMs: Number.isFinite(worstAgeMs) ? worstAgeMs : null,
+        feedPrices,
+        staleFeeds,
         priceSource: deps.priceSource,
         ...(deps.hermesAgeMs ? { hermesAgeMs: deps.hermesAgeMs() } : {}),
         clockLagSecs,
