@@ -3,7 +3,9 @@
 #   docker run --env-file <env> kiss-services node apps/maker/src/main.ts   (or apps/keeper/src/main.ts)
 # Keys arrive as environment secrets holding the JSON array (MAKER_KEYPAIR, KEEPER_KEYPAIR), never
 # in the image; .dockerignore keeps .keys/ and .env out of the build context.
-FROM node:24.21.0-slim
+# Pinned by the multi-arch manifest digest (SECURITY.md S24): the tag can move, the digest cannot,
+# so a rebuilt image cannot silently pick up a different base. Resolves per platform (amd64/arm64).
+FROM node:24.21.0-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
 WORKDIR /app
 RUN npm install -g pnpm@11.24.0
 

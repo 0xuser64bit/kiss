@@ -263,8 +263,10 @@ payout, quote-authentication or vault-drain bypass was established.
 Remaining review observations are not confirmed exploits: maker chain-cache freshness, explicit
 direct-versus-CPI fill policy, aggregate new-cover exposure limits, unassigned vault donations,
 artifact digest pinning and bounded memory during keeper persistence failure merit follow-up.
-The durable-storage change runs the services image as nonroot; other container hardening and actual
-volume ownership remain unverified. Several of these are now fixed: `pnpm ops` confirms by the
+The durable-storage change runs the services image as nonroot; the hardened Compose profile
+(read-only rootfs, `cap_drop: ALL`, `no-new-privileges`, tmpfs `/tmp`, digest-pinned base image) is
+now committed but actual volume ownership on a running host remains unverified. Several of these
+are now fixed: `pnpm ops` confirms by the
 cluster's genesis hash, not its URL host (wrong-cluster operator guard); the maker fails closed when
 its chain read is stale (chain-cache freshness); the keeper's in-memory journal is bounded and
 poisoned on overflow; live Hermes ticks are domain-checked like history (S36); and a graceful

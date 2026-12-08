@@ -178,6 +178,10 @@ flowchart TB
 
 - **Health.** Each service exposes `/health` (through Caddy: `/maker-a/health`, `/maker-b/health`,
   `/keeper/health`); `pnpm ops status` reads them all, with I1 and the faucet's float.
+- **Container hardening.** Each service runs as the nonroot `node` user with `cap_drop: [ALL]`,
+  `no-new-privileges`, `init: true` and a **read-only root filesystem** (only `/tmp` as tmpfs and the
+  keeper's volume are writable), so a compromised service cannot modify its image or the host
+  (SECURITY.md S24). The base image is pinned by manifest digest (S24).
 - **Keeper storage.** Compose mounts `keeper-state` at `/app/.state/keeper`, writable by the
   nonroot node user. Redeploy preserves it; no shared writers or volume deletion while covers are
   armed. Checksums detect corruption, not a malicious host. Storage/capacity failures answer 503.

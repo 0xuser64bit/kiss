@@ -13,6 +13,15 @@ x-service: &service
   logging:
     driver: json-file
     options: { max-size: 10m, max-file: "3" }
+  # Hardening (SECURITY.md S24): the image already runs as the nonroot `node` user. Drop every
+  # capability, forbid privilege escalation, and make the root filesystem read-only with small
+  # writable tmpfs mounts, so a compromised service cannot modify its own image or the host.
+  security_opt: ['no-new-privileges:true']
+  cap_drop: ['ALL']
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  init: true
 
 services:
   maker-a:
