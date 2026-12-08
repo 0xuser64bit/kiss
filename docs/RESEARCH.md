@@ -187,6 +187,15 @@ BTC/USD: `APgzQGGdv2qCgBkX6aHVkrGePtBVDDg68GiqaM7rmtf5` (pro-compatible),
 `42amVS4KgzR9rA28tkVYqVXjq9Qa8dcZQMbH5EYFX6XC` (legacy); both read at `Full` with exponent −8 on
 devnet and mainnet (3 Oct 2026).
 
+**The ~5 s cadence is SOL/USD's, not the flavour's** (CONFIRMED, 8 Dec 2026). Over 5,000 mainnet
+updates each: SOL/USD pro updates every ~1.8 s (median 1 s, p90 5 s, max 6 s, 100 % under 10 s) and
+BTC/USD pro every ~5 s, but **ETH/USD pro updates only every ~255 s** (5000 updates over 309 h,
+16.2/h, median 255 s, p90 256 s, max 600 s, 4 % under 10 s). So a maker reading ETH/USD keylessly
+from the push feeds is always older than the 10 s `MAKER_MAX_PRICE_AGE_SECS`, and `GET /health` —
+which takes the maximum age across every feed — answers 503 for the whole maker even while SOL and
+BTC quote fine (PROTOCOL.md §8). The legacy ETH/USD feed is no better (~132 s median). This is why
+a Pyth key matters even for reads: Hermes covers all three feeds at ~400 ms.
+
 What that means for Kiss:
 - **Makers and the web app read spot keylessly** from the mainnet pro-compatible push feeds (same
   Pyth price on every cluster). Measured live: quotes priced at a price age of ~1–7 s.
