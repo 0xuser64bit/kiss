@@ -731,7 +731,9 @@ The normative behaviour of `apps/keeper`.
   - `conf × 10,000 ≤ max_conf_bps × price`
 
   1. Hermes, when there is an API key (server-side): the keeper posts the signed update through the
-     receiver, then proves against the posted account.
+     receiver, then proves against the posted account. A live Hermes entry is domain-checked like a
+     historical one (positive i64 price, u64 confidence, i32 exponent, safe-integer publish time, a
+     requested feed): a malformed stream event is skipped and reported, never applied.
   2. The sponsored push-feed account on the program's cluster, subscribed to (each update as the
      cluster confirms it) and polled every `KEEPER_PUSH_POLL_MS` (10 s) as the fallback for a
      dropped socket: keyless, and the account itself is the proof, so nothing is posted. If the feed moves on before

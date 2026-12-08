@@ -81,29 +81,64 @@ export interface HermesUpdate {
   data: string[];
 }
 
-interface HermesParsed {
-  id: string;
-  price: { price: string; conf: string; expo: number; publish_time: number };
-}
-
-function parseHermes(body: unknown): HermesUpdate {
-  const b = body as { binary?: { data?: string[] }; parsed?: HermesParsed[] };
-  return {
-    ticks: (b.parsed ?? []).map((p) => ({
-      feedId: normalizeFeedId(p.id),
-      price: BigInt(p.price.price),
-      conf: BigInt(p.price.conf),
-      expo: p.price.expo,
-      publishTime: p.price.publish_time,
-    })),
-    data: b.binary?.data ?? [],
-  };
-}
-
 const record = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
+
+/**
+ * One `parsed` entry's price as a domain-checked tick, or throw. Both the live path and the history
+ * path feed decisions (the maker prices on a tick, the keeper proves with it), so both must fail
+ * closed on the same shape: a hostile or broken upstream cannot smuggle a zero/negative price, an
+ * out-of-i32 exponent or a non-integer publish time into a quote or a proof (SECURITY.md S36).
+ */
+function parsedTick(entry: unknown, want?: ReadonlySet<string>): PriceTick {
+  const p = record(entry);
+  const price = record(p?.price);
+  if (
+    typeof p?.id !== 'string' ||
+    typeof price?.price !== 'string' ||
+    !/^[1-9]\d{0,18}$/.test(price.price) ||
+    typeof price.conf !== 'string' ||
+    !/^(0|[1-9]\d{0,19})$/.test(price.conf) ||
+    typeof price.expo !== 'number' ||
+    !Number.isInteger(price.expo) ||
+    price.expo < -(2 ** 31) ||
+    price.expo >= 2 ** 31 ||
+    typeof price.publish_time !== 'number' ||
+    !Number.isSafeInteger(price.publish_time)
+  )
+    throw new Error('malformed update');
+  const feedId = normalizeFeedId(p.id);
+  if (want && !want.has(feedId)) throw new Error('malformed update');
+  return {
+    feedId,
+    price: BigInt(price.price),
+    conf: BigInt(price.conf),
+    expo: price.expo,
+    publishTime: price.publish_time,
+  };
+}
+
+function parseHermes(body: unknown, want?: ReadonlySet<string>): HermesUpdate {
+  const b = record(body);
+  if (!Array.isArray(b?.parsed)) throw new Error('Hermes: malformed update');
+  const ticks = b.parsed.map((entry) => {
+    try {
+      return parsedTick(entry, want);
+    } catch {
+      throw new Error('Hermes: malformed update');
+    }
+  });
+  const rawData = record(b.binary)?.data;
+  const data = Array.isArray(rawData)
+    ? rawData.map((d) => {
+        if (typeof d !== 'string') throw new Error('Hermes: malformed binary');
+        return d;
+      })
+    : [];
+  return { ticks, data };
+}
 
 /** History can retire unchecked time, so missing/invalid fields must fail closed, not become []. */
 function parseHistory(body: unknown, feedIds: ReadonlySet<string>): HermesUpdate {
@@ -127,37 +162,18 @@ function parseHistory(body: unknown, feedIds: ReadonlySet<string>): HermesUpdate
   const seen = new Map<string, PriceTick>();
   const ticks: PriceTick[] = [];
   for (const entry of b.parsed) {
-    const p = record(entry);
-    const price = record(p?.price);
-    if (
-      typeof p?.id !== 'string' ||
-      typeof price?.price !== 'string' ||
-      !/^[1-9]\d{0,18}$/.test(price.price) ||
-      typeof price.conf !== 'string' ||
-      !/^(0|[1-9]\d{0,19})$/.test(price.conf) ||
-      typeof price.expo !== 'number' ||
-      !Number.isInteger(price.expo) ||
-      price.expo < -(2 ** 31) ||
-      price.expo >= 2 ** 31 ||
-      typeof price.publish_time !== 'number' ||
-      !Number.isSafeInteger(price.publish_time)
-    )
+    let tick: PriceTick;
+    try {
+      tick = parsedTick(entry, feedIds);
+    } catch {
       throw invalid();
-    const feedId = normalizeFeedId(p.id);
-    const amount = BigInt(price.price);
-    const conf = BigInt(price.conf);
-    if (!feedIds.has(feedId) || amount >= 2n ** 63n || conf >= 2n ** 64n) throw invalid();
-    const tick: PriceTick = {
-      feedId,
-      price: amount,
-      conf,
-      expo: price.expo,
-      publishTime: price.publish_time,
-    };
+    }
+    // The signed i64 price and u64 conf must fit the receiver's field widths.
+    if (tick.price >= 2n ** 63n || tick.conf >= 2n ** 64n) throw invalid();
     // Benchmarks sometimes repeats a feed within one entry, always with identical terms (measured
     // 8 Dec 2026: both `parsed` and the accumulator carry the same update twice). One feed, one
     // tick. A repeat with different terms is a revision the keeper cannot disambiguate: fail closed.
-    const previous = seen.get(feedId);
+    const previous = seen.get(tick.feedId);
     if (previous) {
       if (
         previous.price !== tick.price ||
@@ -168,7 +184,7 @@ function parseHistory(body: unknown, feedIds: ReadonlySet<string>): HermesUpdate
         throw invalid();
       continue;
     }
-    seen.set(feedId, tick);
+    seen.set(tick.feedId, tick);
     ticks.push(tick);
   }
   if (seen.size !== feedIds.size) throw invalid();
@@ -193,7 +209,7 @@ async function hermesGet(
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`Hermes ${path}: HTTP ${res.status}`);
-  return parseHermes(await res.json());
+  return parseHermes(await res.json(), new Set(feedIds.map(normalizeFeedId)));
 }
 
 export const hermesLatest = (h: Hermes, feedIds: readonly string[]) =>
@@ -251,6 +267,7 @@ export async function streamHermes(
   onError: (error: Error) => void,
   signal: AbortSignal,
 ): Promise<void> {
+  const want = new Set(feedIds.map(normalizeFeedId));
   let backoff = 500;
   while (!signal.aborted) {
     try {
@@ -275,7 +292,14 @@ export async function streamHermes(
             .filter((line) => line.startsWith('data:'))
             .map((line) => line.slice(5).trim())
             .join('');
-          if (data) onUpdate(parseHermes(JSON.parse(data)));
+          if (data) {
+            // A single malformed event must not tear down the stream: skip it, keep reading.
+            try {
+              onUpdate(parseHermes(JSON.parse(data), want));
+            } catch (e) {
+              onError(e as Error);
+            }
+          }
           end = buffer.indexOf('\n\n');
         }
       }
