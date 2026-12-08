@@ -1796,6 +1796,7 @@ dependencies = [
  "solana-account",
  "solana-instructions-sysvar 3.0.1",
  "solana-keypair",
+ "solana-program-runtime",
  "solana-sdk-ids",
  "solana-signer",
  "solana-transaction",

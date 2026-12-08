@@ -542,6 +542,13 @@ verify a genuine signature elsewhere in the transaction while our program reads 
 2. Bounds-check every offset and length against this instruction's data.
 3. Read the public key and the message from this instruction's data.
 
+**Top-level only.** `fill_quote` must be a top-level transaction instruction
+(`get_stack_height() == 1`), else `FillNotTopLevel`. The instructions sysvar's "current index" is the
+*top-level* instruction's index, so under CPI it no longer points at the instruction being executed:
+`load_current_index_checked − 1` would resolve against the outer transaction's instruction list, not
+the CPI's, and the "directly before" guarantee breaks. Requiring top level keeps the guarantee exact
+and is what the web app and CLI already do; no in-tree caller fills through CPI.
+
 The precompile has already verified the signature, or the transaction wouldn't be executing.
 Implement the parser as pure functions in `ed25519.rs`, with unit tests on the golden bytes and each
 malformed variant.

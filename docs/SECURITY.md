@@ -35,7 +35,7 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 
 | ID | Threat | Control | Where | Test |
 |---|---|---|---|---|
-| S1 | Forged or altered quote | The Ed25519 precompile verifies; the program reads the verified bytes and binds the public key to `quote.maker` and the maker account | `fill_quote`, `ed25519.rs` | `fill_quote.rs`: other signer, altered byte, corrupted signature |
+| S1 | Forged or altered quote | The Ed25519 precompile verifies; the program reads the verified bytes and binds the public key to `quote.maker` and the maker account. `fill_quote` must be top-level (`get_stack_height() == 1`), because under CPI the instructions sysvar's "current index" is the outer transaction's, so "directly before this one" would resolve against the wrong list | `fill_quote`, `ed25519.rs` | `fill_quote.rs`: other signer, altered byte, corrupted signature; `cpi.rs`: a real cross-program invocation is rejected |
 | S2 | Offset redirection (precompile verifies bytes in another instruction) | All three instruction-index fields must be `0xFFFF`; offsets bounds-checked; key and message read from this instruction | `ed25519.rs` | `src/ed25519.rs` unit tests; `fill_quote.rs` offset redirection |
 | S3 | Quote replay | Cover PDA from (maker, nonce): `init` fails while the cover exists. A cover closes only after `window_end + grace`, when its quote's window has ended, so the old quote can't arm it again (ADR 0017) | `fill_quote`, `close_cover` | `fill_quote.rs`, `close_cover.rs` |
 | S4 | A copier front-runs the buyer's fill | `quote.buyer == signer` | `fill_quote` | `fill_quote.rs` |
@@ -269,9 +269,10 @@ now committed but actual volume ownership on a running host remains unverified. 
 are now fixed: `pnpm ops` confirms by the
 cluster's genesis hash, not its URL host (wrong-cluster operator guard); the maker fails closed when
 its chain read is stale (chain-cache freshness); the keeper's in-memory journal is bounded and
-poisoned on overflow; live Hermes ticks are domain-checked like history (S36); and a graceful
-keeper stop awaits in-flight proofs before its final save. Existing secret-file modes, Vercel upload
-exclusions and the rest need separate evidence. No production exploit, leaked credential or unauthorized payout was established from
+poisoned on overflow; live Hermes ticks are domain-checked like history (S36); a graceful keeper
+stop awaits in-flight proofs before its final save; and `fill_quote` is top-level only, with a real
+CPI test (S1). Existing secret-file modes, Vercel upload exclusions and the rest need separate
+evidence. No production exploit, leaked credential or unauthorized payout was established from
 these hypotheses, and no payout/exit restriction was added to make an audit checklist pass.
 
 Review-wide evidence: baseline verification passed 180 TypeScript, 12 Rust unit and 96 LiteSVM

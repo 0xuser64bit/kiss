@@ -48,6 +48,14 @@ pub(crate) fn handler(ctx: Context<FillQuote>, nonce: u64) -> Result<()> {
     let config = &ctx.accounts.config;
     require!(!config.paused, KissError::Paused);
 
+    // Top level only: under CPI the instructions sysvar's "current index" is the outer
+    // transaction's, so "directly before this one" would resolve against the wrong list and the
+    // Ed25519-binding guarantee would not hold (PROTOCOL.md §6.3, `TRANSACTION_LEVEL_STACK_HEIGHT`).
+    require!(
+        anchor_lang::solana_program::instruction::get_stack_height() == 1,
+        KissError::FillNotTopLevel
+    );
+
     // The Ed25519 instruction must sit directly before this one.
     let instructions = ctx.accounts.instructions.to_account_info();
     let current = load_current_index_checked(&instructions)?;

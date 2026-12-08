@@ -36,6 +36,7 @@ export const KISS_ERRORS = [
   ['GraceNotElapsed', 'Too early to settle'],
   ['MathOverflow', 'Arithmetic overflow'],
   ['CoverArmed', 'The cover is still armed'],
+  ['FillNotTopLevel', 'fill_quote must be a top-level instruction'],
 ] as const;
 
 export type KissErrorName = (typeof KISS_ERRORS)[number][0];

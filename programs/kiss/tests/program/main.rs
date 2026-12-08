@@ -8,6 +8,7 @@ mod harness;
 
 mod aliasing;
 mod close_cover;
+mod cpi;
 mod fill_quote;
 mod initialize;
 mod invariants;

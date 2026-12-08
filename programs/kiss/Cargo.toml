@@ -40,6 +40,10 @@ solana-keypair = "3.0.1"
 solana-signer = "3.0.0"
 solana-transaction = "3.0.2"
 solana-transaction-error = "3.0.0"
+# For the CPI test: a test-only native builtin that invokes `fill_quote` cross-program, so the
+# top-level-only guard is exercised, not just asserted in a unit test. Already in the tree through
+# litesvm; naming it here pins the version the test compiles against, without adding a new crate.
+solana-program-runtime = "=3.1.14"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

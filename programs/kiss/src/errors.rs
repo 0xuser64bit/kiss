@@ -69,4 +69,6 @@ pub enum KissError {
     MathOverflow,
     #[msg("The cover is still armed")]
     CoverArmed,
+    #[msg("fill_quote must be a top-level instruction")]
+    FillNotTopLevel,
 }

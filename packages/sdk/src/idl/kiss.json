@@ -775,6 +775,11 @@
       "code": 6032,
       "name": "CoverArmed",
       "msg": "The cover is still armed"
+    },
+    {
+      "code": 6033,
+      "name": "FillNotTopLevel",
+      "msg": "fill_quote must be a top-level instruction"
     }
   ],
   "types": [
