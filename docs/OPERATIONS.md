@@ -9,7 +9,7 @@ key custody in [SECURITY.md](SECURITY.md).
 | | |
 |---|---|
 | Web app | [setakiss.vercel.app](https://setakiss.vercel.app): a burner wallet and a test-USDC faucet work without an extension |
-| Program | [`KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ`](https://explorer.solana.com/address/KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ?cluster=devnet), upgradeable, SBPF v2 |
+| Program | [`2Rg7a72ScjSoZhcwbAEm2pNxkJbtAimtZdCmQs1qL4N7`](https://explorer.solana.com/address/2Rg7a72ScjSoZhcwbAEm2pNxkJbtAimtZdCmQs1qL4N7?cluster=devnet), upgradeable, SBPF v2 |
 | Upgrade authority and admin | `3bdgsL3Cipcq98aMWCw1c1G7W5KQ1yv4NfwieK8xb6CP` (can pause and tune new covers only; ADR 0012) |
 | USDC | tUSDC, a test mint: [`DL1xgagZwvqrYQdtoDvs6Jikovk42ip6ZyoqReAciqRb`](https://explorer.solana.com/address/DL1xgagZwvqrYQdtoDvs6Jikovk42ip6ZyoqReAciqRb?cluster=devnet) (6 decimals) |
 | Config | max payout 1,000 USDC · confidence limit 50 bps · start delay 3 s · grace 600 s |

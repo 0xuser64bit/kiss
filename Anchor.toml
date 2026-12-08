@@ -6,17 +6,17 @@ package_manager = "pnpm"
 resolution = true
 skip-lint = false
 
-[programs.localnet]
-kiss = "KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ"
-
 [programs.devnet]
-kiss = "KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ"
+kiss = "2Rg7a72ScjSoZhcwbAEm2pNxkJbtAimtZdCmQs1qL4N7"
 
-# Localnet by default, so a stray `anchor deploy` never reaches a shared cluster. Deploy with
-# `solana program deploy` and the cluster named (docs/OPERATIONS.md).
+[programs.localnet]
+kiss = "2Rg7a72ScjSoZhcwbAEm2pNxkJbtAimtZdCmQs1qL4N7"
+
 [provider]
 cluster = "localnet"
 wallet = "~/.config/solana/id.json"
 
 [scripts]
 test = "cargo test"
+
+[hooks]

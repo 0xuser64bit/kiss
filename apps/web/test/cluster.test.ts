@@ -40,7 +40,7 @@ describe('public cluster configuration (SECURITY.md A3-7)', () => {
       checkedCluster({
         NEXT_PUBLIC_SOLANA_CLUSTER: 'mainnet',
         NEXT_PUBLIC_SOLANA_RPC_URL: 'https://api.mainnet-beta.solana.com',
-        NEXT_PUBLIC_KISS_PROGRAM_ID: 'KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ',
+        NEXT_PUBLIC_KISS_PROGRAM_ID: '2Rg7a72ScjSoZhcwbAEm2pNxkJbtAimtZdCmQs1qL4N7',
         NEXT_PUBLIC_USDC_MINT: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
       }),
     ).toBe('mainnet');

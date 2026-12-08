@@ -9,7 +9,7 @@ const open = () =>
     maxInFlight: 10,
     trustProxy: false,
   });
-const KISS = 'KissVNBhvRaKfTsdiSBuGGRF9TVq9bhaip4P64pMdzJ';
+const KISS = '2Rg7a72ScjSoZhcwbAEm2pNxkJbtAimtZdCmQs1qL4N7';
 const call = (body: unknown) =>
   new Request('http://site/api/rpc', { method: 'POST', body: JSON.stringify(body) });
 
