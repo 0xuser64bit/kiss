@@ -123,8 +123,9 @@ function parseHistory(body: unknown, feedIds: ReadonlySet<string>): HermesUpdate
     if (bytes.length === 0 || toBase64(bytes) !== text) throw invalid();
     return text;
   });
-  const seen = new Set<string>();
-  const ticks = b.parsed.map((entry: unknown): PriceTick => {
+  const seen = new Map<string, PriceTick>();
+  const ticks: PriceTick[] = [];
+  for (const entry of b.parsed) {
     const p = record(entry);
     const price = record(p?.price);
     if (
@@ -144,11 +145,31 @@ function parseHistory(body: unknown, feedIds: ReadonlySet<string>): HermesUpdate
     const feedId = normalizeFeedId(p.id);
     const amount = BigInt(price.price);
     const conf = BigInt(price.conf);
-    if (!feedIds.has(feedId) || seen.has(feedId) || amount >= 2n ** 63n || conf >= 2n ** 64n)
-      throw invalid();
-    seen.add(feedId);
-    return { feedId, price: amount, conf, expo: price.expo, publishTime: price.publish_time };
-  });
+    if (!feedIds.has(feedId) || amount >= 2n ** 63n || conf >= 2n ** 64n) throw invalid();
+    const tick: PriceTick = {
+      feedId,
+      price: amount,
+      conf,
+      expo: price.expo,
+      publishTime: price.publish_time,
+    };
+    // Benchmarks sometimes repeats a feed within one entry, always with identical terms (measured
+    // 8 Dec 2026: both `parsed` and the accumulator carry the same update twice). One feed, one
+    // tick. A repeat with different terms is a revision the keeper cannot disambiguate: fail closed.
+    const previous = seen.get(feedId);
+    if (previous) {
+      if (
+        previous.price !== tick.price ||
+        previous.conf !== tick.conf ||
+        previous.expo !== tick.expo ||
+        previous.publishTime !== tick.publishTime
+      )
+        throw invalid();
+      continue;
+    }
+    seen.set(feedId, tick);
+    ticks.push(tick);
+  }
   if (seen.size !== feedIds.size) throw invalid();
   return { ticks, data };
 }

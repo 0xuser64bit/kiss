@@ -73,7 +73,18 @@ describe('Benchmarks (PROTOCOL.md §9, sweep)', () => {
     ['bad base64', [{ ...valid, binary: { encoding: 'base64', data: ['!'] } }]],
     ['empty bytes', [{ ...valid, binary: { encoding: 'base64', data: [''] } }]],
     ['wrong feed', [{ ...valid, parsed: [{ id: FEEDS['BTC/USD'], price }] }]],
-    ['duplicate feed', [{ ...valid, parsed: [...valid.parsed, ...valid.parsed] }]],
+    [
+      'conflicting duplicate feed',
+      [
+        {
+          ...valid,
+          parsed: [
+            ...valid.parsed,
+            { id: FEEDS['SOL/USD'], price: { ...price, price: '11944000000' } },
+          ],
+        },
+      ],
+    ],
     ...[
       { price: '0' },
       { price: '9223372036854775808' },
@@ -100,6 +111,32 @@ describe('Benchmarks (PROTOCOL.md §9, sweep)', () => {
         60,
       ),
     ).rejects.toThrow();
+  });
+
+  it('accepts an identical repeated feed, yielding one tick, and keeps its signed bytes', async () => {
+    // Benchmarks repeated a feed within one entry with the same terms on 8 Dec 2026; the sweep
+    // must still read the entry (PROTOCOL.md §9).
+    const repeated = { ...valid, parsed: [...valid.parsed, ...valid.parsed] };
+    const [update] = await benchmarksRange(
+      {
+        baseUrl: BENCHMARKS_URL,
+        apiKey: 'test',
+        fetch: async () => Response.json([repeated]),
+      },
+      [FEEDS['SOL/USD']],
+      1_000,
+      60,
+    );
+    expect(update?.ticks).toEqual([
+      {
+        feedId: FEEDS['SOL/USD'],
+        price: 11_943_000_000n,
+        conf: 1_583_468n,
+        expo: -8,
+        publishTime: 1_010,
+      },
+    ]);
+    expect(update?.data).toEqual(repeated.binary.data);
   });
 
   it('requires every requested feed and accepts exact integer-domain boundaries', async () => {

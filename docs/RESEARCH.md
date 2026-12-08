@@ -130,6 +130,14 @@ second. A proof with a push-feed account is one transaction (`prove_touch` 18,79
   binary is a PNAU accumulator update (`504e4155`) that posts through the receiver and reads at
   `Full`, one entry carrying every requested feed. History went back at least 7 days. The
   TradingView shim (`/v1/shims/tradingview/history`) answers 404 on that host.
+  - **Repeated feed within one entry** (CONFIRMED, 8 Dec 2026). Some entries carry the requested
+    feed twice: `parsed.length` is 2 and the accumulator's `numUpdates` is 2, with byte-identical
+    `price.conf.expo.publish_time` in both copies (55 of 805 entries, across SOL/USD, ETH/USD and
+    BTC/USD; 0 of them differed). The receiver's accumulator parser keys accounts by feed id, so a
+    repeat posts one update account. Kiss keeps one tick per feed and treats a repeat with different
+    terms as malformed (PROTOCOL.md §9).
+  - **Rate limit** (CONFIRMED, 8 Dec 2026). A burst of ~10 requests in a second answers `429`; the
+    keeper's 1.2 s spacing stays inside it.
 - **Proving a touch from history.** Scan Benchmarks one minute at a time: at the rate limit, a
   one-day window is 1,440 requests, about 24 minutes. Streaming live and posting on the first
   crossing is far better, and it's the keeper's primary path; the keeper's sweep scans only the

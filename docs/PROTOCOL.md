@@ -747,8 +747,11 @@ The normative behaviour of `apps/keeper`.
   it like a live one. Seconds less than 5 s old are left to the stream. A historical response must
   be a nonempty list of updates, each with exactly the requested feeds, positive i64 prices, u64
   confidence, i32 exponents, safe-integer publish times and nonempty canonical-base64 binary data
-  labelled `base64`. A malformed or empty response is not evidence of checked time: leave the
-  requested span queued. These are schema checks, not off-chain signature verification or proof
+  labelled `base64`. Benchmarks may repeat a requested feed within one entry with identical terms
+  (measured 8 Dec 2026: both `parsed` and the accumulator carry the same update twice); that is one
+  tick, kept once. A repeat with different terms is a revision the keeper cannot disambiguate, so it
+  is malformed, not a licence to guess. A malformed or empty response is not evidence of checked
+  time: leave the requested span queued. These are schema checks, not off-chain signature verification or proof
   of provider completeness; the receiver and program still verify every submitted proof.
   A successfully checked non-crossing span retires those seconds only; failed proof seconds stay
   queued. Only a proof that landed, or `NotArmed`, retires all of a cover's ranges.

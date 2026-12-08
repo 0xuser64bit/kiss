@@ -70,6 +70,7 @@ Test files are under `programs/kiss/tests/program/` unless another path is given
 | S33 | Address-mention spam hides a receipt, or unavailable transactions/logs produce a false reconstruction | Paginate newest-first in 25-mention pages, stopping at the latest fill; at most 200 mentions per attempt. Missing transactions, truncated/unbalanced logs, target lifecycle instructions without matching events, incomplete lifetimes, repeated pages and ambiguous same-slot order fail unavailable. Proof links use that lifetime and match the displayed cover; RPC completeness remains a trust assumption | `packages/sdk/src/history.ts`, `apps/web/src/lib/covers.ts` | `packages/sdk/test/history.test.ts`, `apps/web/test/cover-history.test.ts`, `cover-view.test.ts` |
 | S34 | A short keeper restart exhausts grace replaying already checked long windows | Persist scoped/lifetime-bound conservative coverage and a fsynced invalidation journal, including pending-snapshot and late-tick invalidations; fail health on storage errors/staleness or infeasible cumulative restart work | `apps/keeper/src/{checkpoint,sweep,recovery,keeper}.ts` | `apps/keeper/test/{checkpoint,checkpoint-recovery,sweep-coverage,recovery,keeper-coverage}.test.ts` |
 | S35 | A hostile or lying mainnet RPC fabricates Phoenix position data (Hawkeye return data) to steer a buyer's trigger | The return-data program id must be Hawkeye's before decoding; decodes fail closed on magic, version or length mismatches; and the data only ever *suggests* a trigger the buyer sees and confirms — covers are bought on the signed quote's terms, never on position data | `packages/phoenix/src/hawkeye.ts`, `apps/web/app/api/positions/route.ts` | `packages/phoenix/test/phoenix.test.ts` (foreign and malformed returns) |
+| S36 | A malformed or repeated Benchmarks entry makes the keeper's sweep treat unchecked seconds as checked, or refuse to sweep at all (a real touch goes unproven) | History parses fail closed on any invalid field, range or unexpected feed. A feed repeated with identical terms becomes one tick; a repeat with different terms is malformed. A rejected or empty response leaves the span queued, never retired. The submitted proof is still verified on chain | `packages/sdk/src/prices.ts` | `packages/sdk/test/benchmarks.test.ts`, `apps/keeper/test/history-validation.test.ts` |
 
 ## Key custody
 
@@ -141,6 +142,20 @@ keeper and ops code was deployed to the devnet services on 8 Dec 2026, and the w
 ship in the Vercel deployment. No program upgrade was needed (none of Review 8's findings were in
 the program). Unverified operational hypotheses and hardening observations remain; they are not
 cleared by that deploy.
+
+### Review 9, 8 Dec 2026: `1834139`, the Pyth key restored
+
+Turning the Pyth API key back on (it had been answering HTTP 403, so the keyless fallback hid this)
+exercised the keeper's Benchmarks sweep for the first time in a while and the live services logged
+`Benchmarks: malformed update`. Root cause: Benchmarks repeats a requested feed within one entry,
+with identical terms (55 of 805 entries across SOL/USD, ETH/USD and BTC/USD; none differed —
+RESEARCH.md §1). The history parser rejected any repeated feed, so a genuine response read as
+malformed and the sweep could not check those seconds; only the live stream and the keyless path
+were proving at all. Not a funds bug: a submitted proof is verified on chain regardless, and the
+seconds stayed queued rather than being retired as checked. The sweep parser now keeps one tick per
+feed from identical repeats and still fails closed on a conflicting repeat (S36). Fixed in the
+parser used by both the sweep and `cli.ts prove --scan`. No on-chain or money-path bypass was
+established; the failure mode was a missed-but-recoverable historical proof, not a false one.
 
 ### Review 8, 25 Nov 2026: `3f918f2`, full local source review
 
