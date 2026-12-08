@@ -64,10 +64,13 @@ export function priceCover(
   sigma: number | undefined,
   free: bigint,
   policy: Policy,
-  clock: { chain: number; machine: number },
+  clock: { chain: number; machine: number; stale?: boolean },
 ): { ok: true; priced: Priced } | { ok: false; reason: Refusal } {
   const now = clock.chain;
   const refuse = (reason: Refusal) => ({ ok: false as const, reason });
+  // A chain read too old to trust leaves the clock offset and free balance unknown, exactly like a
+  // lagging cluster clock (they are read together): refuse, so no window opens on a stale clock.
+  if (clock.stale) return refuse('clock_lag');
   if (sigma === undefined || !tick) return refuse('unsupported_feed');
   if (tick.expo !== request.expo) return refuse('unsupported_feed');
   if (clock.machine - tick.publishTime > policy.maxPriceAgeSecs) return refuse('stale_price');

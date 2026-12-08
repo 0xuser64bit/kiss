@@ -32,6 +32,12 @@ export interface MakerDeps {
   sigma: (feedId: string, tSeconds: number) => number | undefined;
   /** The maker's last-read free balance, or undefined before the first read. */
   free: () => bigint | undefined;
+  /**
+   * True when the free balance, start delay and clock offset come from a chain read too old to
+   * trust (a failed or stalled RPC). The maker fails closed: /health 503 and quotes refuse, so it
+   * never promises collateral it may not have or opens a window on a stale clock (ADR 0018 spirit).
+   */
+  chainStale?: () => boolean;
   priceSource: string;
   /**
    * The age of the last Hermes update in ms, when this maker streams Hermes: null before the
@@ -164,10 +170,12 @@ export function createMakerServer(deps: MakerDeps): Server {
     );
     const free = deps.free();
     const clockLagSecs = Math.max(0, machineNow() - chainNow());
+    const chainStale = deps.chainStale?.() ?? false;
     // Up while at least one advertised feed is fresh: the maker can still quote the others.
     const ok =
       staleFeeds.length < deps.feeds.length &&
       free !== undefined &&
+      !chainStale &&
       clockLagSecs <= deps.policy.startDelaySecs;
     return {
       status: ok ? 200 : 503,
@@ -177,6 +185,7 @@ export function createMakerServer(deps: MakerDeps): Server {
         name: deps.name,
         feeds: deps.feeds,
         free: free === undefined ? null : formatUsdc(free),
+        ...(deps.chainStale ? { chainStale } : {}),
         priceAgeMs: Number.isFinite(worstAgeMs) ? worstAgeMs : null,
         feedPrices,
         staleFeeds,
@@ -237,7 +246,7 @@ export function createMakerServer(deps: MakerDeps): Server {
         deps.sigma(request.feedId, request.parsed.windowEnd - t),
         deps.free() ?? 0n,
         deps.policy,
-        { chain: t, machine: machineNow() },
+        { chain: t, machine: machineNow(), stale: deps.chainStale?.() ?? false },
       );
       if (!result.ok) {
         deps.log.info('refused', { reason: result.reason, feed: request.feedId });

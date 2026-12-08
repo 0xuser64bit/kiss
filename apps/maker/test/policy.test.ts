@@ -125,6 +125,15 @@ describe('maker policy (PRICING.md §3–4)', () => {
     expect(price({}, { publishTime: NOW - 11 })).toEqual({ ok: false, reason: 'stale_price' });
   });
 
+  it('refuses when the chain-derived clock and balance are too old to trust', () => {
+    // A failed chain read makes the offset and free balance unknown: refuse like a lagging clock.
+    expect(priceCover(p1, tick, 0.6, 10n ** 12n, policy, { ...CLOCK, stale: true })).toEqual({
+      ok: false,
+      reason: 'clock_lag',
+    });
+    expect(priceCover(p1, tick, 0.6, 10n ** 12n, policy, { ...CLOCK, stale: false }).ok).toBe(true);
+  });
+
   it('checks the feed before staleness, confidence and clock lag', () => {
     const wrongExpo = { ...tick, expo: -6, publishTime: NOW - 1_000 };
     expect(priceCover(p1, wrongExpo, 0.6, 10n ** 12n, policy, CLOCK)).toEqual({

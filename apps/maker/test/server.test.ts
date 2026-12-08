@@ -303,6 +303,18 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
     expect(await res.json()).toEqual({ error: 'no_quote', reason: 'clock_lag' });
   });
 
+  it('stops quoting and reports 503 while the chain read is stale', async () => {
+    // A failed refreshChain must fail closed: quoting against a free balance (and clock offset)
+    // that could be minutes old would promise collateral the maker may no longer have.
+    const { base, quote } = await start({ chainStale: () => true });
+    const health = await fetch(`${base}/health`);
+    expect(health.status).toBe(503);
+    expect(await health.json()).toMatchObject({ ok: false, chainStale: true });
+    const res = await quote(request);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'no_quote', reason: 'clock_lag' });
+  });
+
   it('answers 404 elsewhere', async () => {
     const { base } = await start();
     expect((await fetch(`${base}/quote`)).status).toBe(404);

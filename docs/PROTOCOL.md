@@ -688,6 +688,11 @@ than the start delay): a client gates the market named in `staleFeeds`, not the 
 - **`model` is informational.** Clients **decode `message`**, check that every field matches the
   request (`buyer`, `feed_id`, `direction`, `barrier`, `expo`, `window_end`, `payout`), and display
   the decoded premium. They never display the JSON `premium`.
+A failed or stalled chain read (the balance, start delay and clock offset come from the same read)
+makes the maker fail closed: `/health` answers 503 and every quote refuses with `clock_lag`, so it
+never promises collateral it may no longer hold or opens a window on a stale clock. The read is
+retried every 5 s; `MAKER_CHAIN_MAX_AGE_SECS` (default 30) bounds how long it stays trusted.
+
 - **Errors:**
   - `400 {"error":"bad_request","detail":"…"}`
   - `409 {"error":"no_quote","reason":…}`, where `reason` is one of `unsupported_feed`,

@@ -85,8 +85,14 @@ setInterval(() => void priceSource.pollPush(), pushPollMs).unref();
 // window and clock-lag checks use; and the cluster clock's offset from this machine's, which quotes
 // expire and windows open by (PROTOCOL.md §6.2). One read for all three.
 const cluster = new Connection(env('SOLANA_RPC_URL', 'https://api.devnet.solana.com'), 'confirmed');
+// How long a chain read stays usable. The refresh runs every 5 s; 30 s tolerates a few failed
+// polls, then the maker fails closed rather than quote against a stale free balance or clock
+// (SECURITY.md, maker chain-cache freshness; PROTOCOL.md §8).
+const CHAIN_MAX_AGE_MS = envNumber('MAKER_CHAIN_MAX_AGE_SECS', 30, 5, 600) * 1_000;
 let free: bigint | undefined;
 let clockOffset = 0;
+let lastChainReadAt = 0;
+const chainStale = () => free === undefined || Date.now() - lastChainReadAt > CHAIN_MAX_AGE_MS;
 const refreshChain = async () => {
   try {
     const [config, maker, clock] = await cluster.getMultipleAccountsInfo([
@@ -101,6 +107,7 @@ const refreshChain = async () => {
     policy.startDelaySecs = decodeConfig(config.data).startDelaySecs;
     free = maker?.owner.equals(deployment.programId) ? decodeMaker(maker.data).free : 0n;
     clockOffset = decodeClock(clock.data) - Math.floor(Date.now() / 1000);
+    lastChainReadAt = Date.now();
   } catch (e) {
     log.warn('chain_read', { message: (e as Error).message });
   }
@@ -122,6 +129,7 @@ const server = createMakerServer({
     return volMode === 'ewma' && now !== undefined ? termSigma(now, long, t) : long;
   },
   free: () => free,
+  chainStale,
   priceSource: useHermes ? 'hermes' : 'push-feed',
   ...(useHermes ? { hermesAgeMs: () => priceSource.hermesAgeMs() ?? null } : {}),
   feeds,
