@@ -1,6 +1,7 @@
 // The maker's prices (PROTOCOL.md §8): Hermes as the primary when a Pyth API key is configured,
 // with the keyless mainnet push feeds always running beside it as the fallback. The newer tick
-// per feed wins, so a dead or refused Hermes stream degrades prices to ~5 s old instead of
+// per feed wins, so a dead or refused Hermes stream degrades prices to the push feed's age
+// (a few seconds for SOL/USD and BTC/USD, ~255 s for ETH/USD, RESEARCH.md §1) instead of
 // stopping quotes; /health reports the degradation through hermesAgeMs.
 import {
   type Hermes,

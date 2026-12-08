@@ -374,7 +374,8 @@ export function startKeeper(c: KeeperConfig) {
 
   // Push feeds on the program's cluster: keyless, and a valid proof account whenever they trip. A
   // subscription hears each update as the cluster confirms it; the poll is the fallback for a
-  // dropped socket, and what keeps /health current while a feed is still (devnet: ~5 minutes).
+  // dropped socket, and what keeps /health current while a feed is still (ETH/USD on mainnet:
+  // ~255 s; devnet: ~5 minutes; RESEARCH.md §1).
   const onPushTick = async (tick: PriceTick) => {
     // The account is still a valid proof on later polls. Retry after a failure or a late cover
     // notification; inFlight and the per-cover backoff already prevent duplicate submissions.

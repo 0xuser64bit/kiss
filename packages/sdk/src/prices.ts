@@ -1,5 +1,6 @@
 // Pyth prices for makers, the keeper and the web app, from two sources:
-// - the sponsored push-feed accounts on chain: keyless, `Full`, every ~5 s on mainnet;
+// - the sponsored push-feed accounts on chain: keyless, `Full`; a few seconds on mainnet for
+//   SOL/USD and BTC/USD, ~255 s for ETH/USD (RESEARCH.md §1);
 // - Hermes, which needs `Authorization: Bearer <PYTH_API_KEY>` since 26 Aug 2026, streams every
 //   ~400 ms and serves signed updates by timestamp (RESEARCH.md §1).
 import type { Connection } from '@solana/web3.js';

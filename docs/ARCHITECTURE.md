@@ -29,7 +29,7 @@ flowchart LR
     PH["Phoenix Perps<br/>Hawkeye views"]
   end
   H["Pyth Hermes / Benchmarks<br/>API key"]
-  PF["Pyth push feeds<br/>mainnet, keyless, ~5 s"]
+  PF["Pyth push feeds<br/>mainnet, keyless, per feed"]
 
   W -- "POST /quote" --> MA & MB
   W --> RH
@@ -109,9 +109,10 @@ sequenceDiagram
 ```
 
 Without a Pyth key the keeper uses the keyless path. It polls the sponsored push-feed account on
-the program's cluster, which is itself a `Full` `PriceUpdateV2`, and passes that account straight to
-`prove_touch`, with nothing to post. If the feed moves on before the transaction lands, the proof
-fails harmlessly and the next tick is tried (PROTOCOL.md §9).
+the program's cluster (its cadence is per feed — SOL/USD and BTC/USD every few seconds on mainnet,
+ETH/USD only every ~255 s; RESEARCH.md §1), which is itself a `Full` `PriceUpdateV2`, and passes
+that account straight to `prove_touch`, with nothing to post. If the feed moves on before the
+transaction lands, the proof fails harmlessly and the next tick is tried (PROTOCOL.md §9).
 
 With a Pyth key the keeper also sweeps: for every armed cover it keeps the seconds of the window it
 hasn't checked tick by tick (a restart, a dropped stream, a proof that failed) and re-checks them from
@@ -220,7 +221,7 @@ kiss/
 | Keeper down | Touches aren't proven in real time | Restart rebuilds from chain; historical proofs are accepted until `window_end + grace`; anyone can use the CLI; health alerting |
 | One maker down | Fewer quotes | The UI shows maker health; the other maker still quotes |
 | All makers down | No new covers | Existing covers are unaffected |
-| Pyth API down or key expired | Makers refuse (`stale_price`); the keeper can't stream | Existing covers wait; proofs accepted until `window_end + grace` (10 min); renew the key |
+| Pyth API down or key expired | Makers fall back to the push feeds: SOL/USD and BTC/USD keep quoting a few seconds old, but ETH/USD's feed is ~255 s so that maker answers 503 and, with no key, the site shows no maker can quote; the keeper can't stream or sweep | Existing covers wait; proofs accepted until `window_end + grace` (10 min); renew the key |
 | RPC rate-limited | Slow fills and proofs | Provider RPC; retries with backoff; priority fees |
 | Pyth post succeeds, `prove_touch` fails | Update account left open | Retry `prove_touch` with the same account; reclaim its rent later |
 | Buyer's USDC account closed | `prove_touch` fails | The keeper prepends an idempotent ATA create |

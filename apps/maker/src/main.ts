@@ -54,7 +54,8 @@ checkPolicy(policy);
 
 // Prices: Hermes as the primary when there is an API key, with the keyless mainnet push feeds
 // always running beside it as the fallback (PROTOCOL.md §8): the newer tick per feed wins, so a
-// dead or refused stream degrades prices to ~5 s instead of stopping quotes.
+// dead or refused stream degrades prices to the push feed's age (a few seconds for SOL/USD and
+// BTC/USD, ~255 s for ETH/USD, RESEARCH.md §1) instead of stopping quotes.
 const ewma = new Map(feeds.map((id) => [id, ewmaTracker(fixedSigma[id] ?? 0.65)]));
 const apiKey = process.env.PYTH_API_KEY?.trim();
 const sourceSetting = env('MAKER_PRICE_SOURCE', 'auto');

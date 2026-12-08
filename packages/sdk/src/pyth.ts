@@ -37,8 +37,9 @@ export function feedSymbol(feedId: string): FeedSymbol | undefined {
 
 /**
  * The sponsored push-feed account Pyth keeps updated for a feed: PDA `[shard u16 LE, feed id]`
- * of the push oracle. On mainnet the pro-compatible feeds update every ~5 s; on devnet every
- * ~5 minutes (RESEARCH.md §1, measured 27 Sep 2026).
+ * of the push oracle. Cadence is per feed, not per flavour: on mainnet the pro-compatible SOL/USD
+ * and BTC/USD feeds update every few seconds, but ETH/USD only every ~255 s; on devnet all of them
+ * every ~5 minutes (RESEARCH.md §1, measured 27 Sep and 8 Dec 2026).
  */
 export function pushFeedAddress(
   feedId: string,

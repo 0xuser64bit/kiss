@@ -644,10 +644,17 @@ strings.
 
 It returns 503 if any feed's price is older than `MAKER_MAX_PRICE_AGE_SECS` (default 10 s), the
 free balance hasn't been read yet, or the cluster clock lags by more than the start delay. `priceSource` is `hermes` (API key, ~400 ms) or `push-feed`
-(the keyless mainnet push feeds, ~5 s). With a key the push feeds still run beside Hermes: the
-newer tick per feed wins, so a dead or refused Hermes stream degrades prices to ~5 s old instead
-of stopping quotes. `hermesAgeMs`, the age of the last Hermes update, reports that degradation:
-`null` before the first update, absent when the maker runs keyless.
+(the keyless mainnet push feeds). With a key the push feeds still run beside Hermes: the
+newer tick per feed wins, so a dead or refused Hermes stream degrades prices to the push feed's
+age instead of stopping quotes. `hermesAgeMs`, the age of the last Hermes update, reports that
+degradation: `null` before the first update, absent when the maker runs keyless.
+
+  The push feeds' cadence is per feed, not uniform (RESEARCH.md §1, measured 8 Dec 2026): SOL/USD
+  and BTC/USD update every few seconds, but **ETH/USD's pro-compatible push feed only every
+  ~255 s**, so a keyless maker reading ETH/USD is always older than the 10 s
+  `MAKER_MAX_PRICE_AGE_SECS`. Because the age above is the maximum across every feed the maker
+  quotes, one slow feed answers 503 for the whole maker — the ETH/USD market has no working
+  keyless fallback, so a Pyth key is required to cover it.
 
 **`POST /quote`.** Request, body ≤ 4 KB:
 
