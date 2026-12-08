@@ -140,6 +140,19 @@ export function createMakerServer(deps: MakerDeps): Server {
   const nonce = deps.nonce ?? randomNonce;
   const allow = rateLimiter({ ...deps.rateLimit, maxClients: 50_000 });
   const maker = deps.signer.publicKey.toBase58();
+  // Collateral promised by quotes signed but not yet filled, keyed by nonce with the quote's expiry.
+  // A quote can fill within its TTL, so the free balance read from chain (which excludes only armed
+  // covers) overstates what is available: without this, many concurrent quotes each pass the free
+  // check and all can fill, overcommitting the maker (SECURITY.md, aggregate new-cover exposure).
+  const reserved = new Map<bigint, { collateral: bigint; until: number }>();
+  const reservedNow = (now: number) => {
+    let total = 0n;
+    for (const [n, r] of reserved) {
+      if (r.until < now) reserved.delete(n);
+      else total += r.collateral;
+    }
+    return total;
+  };
 
   const send = (res: ServerResponse, status: number, body: unknown) => {
     res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
@@ -171,6 +184,9 @@ export function createMakerServer(deps: MakerDeps): Server {
     const free = deps.free();
     const clockLagSecs = Math.max(0, machineNow() - chainNow());
     const chainStale = deps.chainStale?.() ?? false;
+    // Collateral promised to quotes that haven't filled yet: the maker's real headroom is
+    // free − reserved, which is what a client should read before sizing a quote.
+    const reservedCollateral = reservedNow(chainNow());
     // Up while at least one advertised feed is fresh: the maker can still quote the others.
     const ok =
       staleFeeds.length < deps.feeds.length &&
@@ -185,6 +201,11 @@ export function createMakerServer(deps: MakerDeps): Server {
         name: deps.name,
         feeds: deps.feeds,
         free: free === undefined ? null : formatUsdc(free),
+        reserved: formatUsdc(reservedCollateral),
+        available:
+          free === undefined
+            ? null
+            : formatUsdc(free > reservedCollateral ? free - reservedCollateral : 0n),
         ...(deps.chainStale ? { chainStale } : {}),
         priceAgeMs: Number.isFinite(worstAgeMs) ? worstAgeMs : null,
         feedPrices,
@@ -240,11 +261,14 @@ export function createMakerServer(deps: MakerDeps): Server {
       }
       const request = parseRequest(body);
       const t = chainNow();
+      // Available = on-chain free minus collateral already promised to unfilled quotes.
+      const free = deps.free() ?? 0n;
+      const available = free > reservedNow(t) ? free - reservedNow(t) : 0n;
       const result = priceCover(
         request.parsed,
         deps.price(request.feedId),
         deps.sigma(request.feedId, request.parsed.windowEnd - t),
-        deps.free() ?? 0n,
+        available,
         deps.policy,
         { chain: t, machine: machineNow(), stale: deps.chainStale?.() ?? false },
       );
@@ -272,6 +296,11 @@ export function createMakerServer(deps: MakerDeps): Server {
       };
       const message = encodeQuote(quote);
       const signature = deps.signer.sign(message);
+      // Reserve the collateral this quote commits for its TTL: it can fill any time until then.
+      reserved.set(quote.nonce, {
+        collateral: quote.payout - quote.premium,
+        until: quote.validUntil,
+      });
       deps.log.info('quoted', {
         buyer: request.buyer,
         feed: request.feedId,

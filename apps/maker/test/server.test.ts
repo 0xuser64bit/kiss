@@ -303,6 +303,39 @@ describe('maker HTTP API (PROTOCOL.md §8)', () => {
     expect(await res.json()).toEqual({ error: 'no_quote', reason: 'clock_lag' });
   });
 
+  it('reserves collateral for signed quotes, so concurrent fills cannot overdraw free', async () => {
+    // free is read from chain, which excludes *armed* covers but not quotes signed in the last ttl
+    // that haven't filled yet. Without a reservation, N concurrent 90-USDC quotes each pass the
+    // free check and all can fill against 100 USDC of free (SECURITY.md, aggregate exposure).
+    const free = 100_000_000n; // 100 USDC
+    let chain = NOW;
+    const { quote } = await start({
+      free: () => free,
+      policy: {
+        ...DEFAULT_POLICY,
+        minDistanceBps: 50,
+        maxConfBps: 50,
+        maxPayout: 100_000_000n,
+        maxPriceAgeSecs: 10,
+        startDelaySecs: 3,
+      },
+      ttlSecs: 60,
+      price: (id) => (id === tick.feedId ? { ...tick, publishTime: chain - 1 } : undefined),
+      chainNow: () => chain,
+      machineNow: () => chain,
+    });
+    const big = { ...request, payout: '90000000', barrier: '18300000000' };
+
+    // The first quote reserves ~90 USDC of the 100; a second cannot also fit.
+    expect((await quote(big)).status).toBe(200);
+    const second = await quote(big);
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({ error: 'no_quote', reason: 'insufficient_capital' });
+    // Once the reservation's TTL lapses, the collateral is free again.
+    chain = NOW + 61;
+    expect((await quote(big)).status).toBe(200);
+  });
+
   it('stops quoting and reports 503 while the chain read is stale', async () => {
     // A failed refreshChain must fail closed: quoting against a free balance (and clock offset)
     // that could be minutes old would promise collateral the maker may no longer have.

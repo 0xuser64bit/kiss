@@ -658,6 +658,12 @@ than the start delay): a client gates the market named in `staleFeeds`, not the 
   stopping quotes. `hermesAgeMs`, the age of the last Hermes update, reports that degradation:
   `null` before the first update, absent when the maker runs keyless.
 
+  `reserved` is the collateral promised to quotes signed in the last TTL that have not filled yet,
+  and `available` is `free − reserved` (bounded at zero): the headroom a client should size a quote
+  against. The maker will not sign a quote whose collateral exceeds `available`, so concurrent
+  quotes cannot each pass the free check and then all fill past the maker's balance (the aggregate
+  new-cover exposure a per-quote check alone cannot catch).
+
 **`POST /quote`.** Request, body ≤ 4 KB:
 
 ```json
